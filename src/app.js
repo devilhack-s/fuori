@@ -3,7 +3,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "672";
+const VERSION = "676";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -571,8 +571,8 @@ function renderCats() {
   // ordine: prima le categorie dei tuoi interessi, poi quelle che adesso hanno
   // almeno un evento, in fondo quelle senza niente (dentro ogni gruppo, chi ha
   // piu' eventi sta davanti)
-  const mieiInteressi = catsDaInteressi();
-  // gli interessi valgono anche se arrivano dal profilo e non dalla registrazione
+  // le categorie dei tuoi interessi: dal profilo o dalla registrazione, con lo stesso confronto
+  const mieiInteressi = new Set();
   for (const g of mieiGusti()) {
     const a = (taxonomy.activities || []).find((x) => String(x.it).toLowerCase().trim() === g);
     if (a) mieiInteressi.add(a.cat);
@@ -695,9 +695,6 @@ function openCatSheet(id) {
   if (title) title.textContent = catName(id);
   if (sub) sub.textContent = t("cat.sheetSub", { n: d.n || 0 });
   const rows = [];
-  if (cat === id && !actFilter) {
-    rows.push(`<button class="cs-row clear" type="button" data-cs-cat="" data-cs-act=""><span class="cs-name">${esc(t("cat.clear"))}</span><span class="cs-go" aria-hidden="true">✕</span></button>`);
-  }
   rows.push(`<button class="cs-row all ${cat === id && !actFilter ? "on" : ""}" type="button" data-cs-cat="${id}" data-cs-act=""><span class="cs-name">${esc(t("cat.all"))}</span><span class="cs-n">${d.n || 0}</span><span class="cs-go" aria-hidden="true">›</span></button>`);
   for (const a of d.atts || []) {
     rows.push(`<button class="cs-row ${cat === id && actFilter === a.a ? "on" : ""}" type="button" data-cs-cat="${id}" data-cs-act="${esc(a.a)}"><span class="cs-name">${esc(a.a)}</span><span class="cs-n">${a.n}</span><span class="cs-go" aria-hidden="true">›</span></button>`);
@@ -705,16 +702,16 @@ function openCatSheet(id) {
   if (!(d.atts || []).length) rows.push(`<div class="empty small"><b>${esc(t("cat.empty"))}</b></div>`);
   rows.push(`<button class="cs-row cs-go-list" type="button" data-cs-go="1"><span class="cs-name">${esc(t("cat.see"))}</span><span class="cs-go" aria-hidden="true">↓</span></button>`);
   if (list) {
+    list.dataset.cat = id;
     list.innerHTML = rows.join("");
     // sotto le attività, gli eventi di questa categoria: foto se ci sono,
     // titolo, che genere è e di cosa si tratta. Toccandone uno si apre.
-    const evs = events.filter((e) => e && e.category === id).slice(0, 24);
-    if (evs.length) {
-      list.insertAdjacentHTML(
-        "beforeend",
-        `<div class="cs-events">${evs.map(eventRow).join("")}</div>`
-      );
-    }
+    // la lista la prende dal server per questa categoria: stessi eventi del numero
+    api("/events?" + new URLSearchParams({ limit: "40", cat: id })).then((data) => {
+      const evs = (data && data.events || []).filter((e) => e && e.category === id).slice(0, 24);
+      if (!evs.length || list.dataset.cat !== id) return;
+      list.insertAdjacentHTML("beforeend", `<div class="cs-events">${evs.map(eventRow).join("")}</div>`);
+    }).catch(() => {});
     list.onclick = (e) => {
       // un evento della lista: si chiude la finestra e si apre la sua scheda
       const evb = e.target.closest("[data-ev]");
@@ -727,8 +724,9 @@ function openCatSheet(id) {
       // "vedi gli eventi": chiude solo quando lo chiedi tu
       const vai = e.target.closest("[data-cs-go]");
       if (vai) {
-        hide("catSheet");
-        setTimeout(() => { const l = $("#list"); if (l) l.scrollIntoView({ behavior: "smooth", block: "start" }); }, 80);
+        // scorre fino agli eventi sotto la finestra: la finestra resta aperta
+        const evs = list.querySelector(".cs-events");
+        if (evs) evs.scrollIntoView({ behavior: "smooth", block: "start" });
         return;
       }
       const b = e.target.closest("[data-cs-cat]");
@@ -744,8 +742,9 @@ function openCatSheet(id) {
       renderCats();
       renderList();
       loadEvents(true);
-      // la sotto-matrice resta aperta: scegli e togli quanto vuoi
+      // la finestra resta aperta: scegli e togli quanto vuoi
       openCatSheet(id);
+      show("catSheet");
     };
   }
   // aprirla vuol dire che l'hai vista: il "New" di quella categoria sparisce
@@ -2375,7 +2374,7 @@ function renderDetail(d) {
     : "";
   const chatBar = (d.imIn || d.owner)
     ? `<button class="chatbar" id="chatBtn"><span><b>${esc(t("detail.chat"))}</b><br><span>${esc(t("chat.members", { n: going.length }))}</span></span><span>${unread[ev.id] ? `<span class="unread">${unread[ev.id] > 9 ? "9+" : unread[ev.id]}</span>` : ""}›</span></button>`
-    : `<div class="chatbar" style="opacity:.55"><span><b>${esc(t("detail.chat"))}</b><br><span>${esc(t("detail.chatLocked"))}</span></span></div>`;
+    : `<button class="chatbar" id="chatLocked" type="button" style="opacity:.6"><span><b>${esc(t("detail.chat"))}</b><br><span>${esc(t("detail.chatLocked"))}</span></span><span>🔒</span></button>`;
 
   const requests = waiting.length
     ? `<p class="sec">${esc(t("detail.requests"))} · ${waiting.length}</p>` + waiting.map((p, i) => {
@@ -2446,6 +2445,8 @@ function renderDetail(d) {
   if (editBtn) editBtn.onclick = () => openEdit(ev);
   const chatBtn = $("#chatBtn");
   if (chatBtn) chatBtn.onclick = () => openChat(ev.id, ev.title);
+  const chatLock = $("#chatLocked");
+  if (chatLock) chatLock.onclick = () => toast(t("detail.chatLocked"));
   const unlockB = $("#unlockBtn");
   if (unlockB) unlockB.onclick = () => { hide("detail"); openRegister(); };
   const dirB = $("#dirBtn");
@@ -2620,8 +2621,21 @@ function openPerson(p) {
     p.since && p.since > 946684800000 ? "su FUORI dal " + new Date(p.since).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }) : "",
   ].filter(Boolean);
   più.push(`<p class="hint">${esc(num.join(" · "))}</p>`);
-  if ((p.titoli || []).length) più.push(`<p class="sec">I suoi eventi</p><p class="about">${esc(p.titoli.join(" · "))}</p>`);
+  const suoiTitoli = (p.titoli || []).filter(Boolean);
+  if (suoiTitoli.length) {
+    const primi = suoiTitoli.slice(0, 3);
+    const resto = suoiTitoli.slice(3);
+    più.push(`<p class="sec">I suoi eventi · ${suoiTitoli.length}</p>
+      <p class="about">${esc(primi.join(" · "))}${resto.length ? `<span class="suoi-resto" hidden> · ${esc(resto.join(" · "))}</span>` : ""}</p>
+      ${resto.length ? `<button class="btn ghost wide" id="suoiTutti" type="button">Vedi tutti i suoi eventi (${suoiTitoli.length})</button>` : ""}`);
+  }
   $("#personBody").insertAdjacentHTML("beforeend", più.join(""));
+  const suoiBtn = $("#suoiTutti");
+  if (suoiBtn) suoiBtn.onclick = () => {
+    const resto = document.querySelector("#personBody .suoi-resto");
+    if (resto) resto.hidden = false;
+    suoiBtn.remove();
+  };
   show("person");
   caricaEventiPassati(p);
 }
@@ -9044,6 +9058,14 @@ function bind() {
     (e) => {
       const img = e.target.closest && e.target.closest("img");
       if (!img || img.closest("#fotoBig")) return;
+      // il tap sulla foto del bottone profilo: la prima volta apre il profilo, la seconda la foto
+      const bottoneMe = img.closest("#meBtn");
+      if (bottoneMe && person && !openSheets.has("profile")) {
+        e.preventDefault();
+        e.stopPropagation();
+        openProfile();
+        return;
+      }
       // le foto di scena (le mani della home) non si aprono: non sono contenuti
       if (img.hasAttribute("data-nozoom")) return;
       const url = img.currentSrc || img.src;
@@ -11973,14 +11995,4 @@ function startNotif() {
   if (ianX) ianX.onclick = nascondiInApp;
   const ianO = $("#ianOpen");
   if (ianO) ianO.onclick = () => { nascondiInApp(); try { location.href = ianUrl || "/"; } catch {} };
-  const test = $("#notifTestBtn");
-  if (test) test.onclick = async () => {
-    const out = $("#notifTestOut");
-    try {
-      const d = await api("/push/test", { method: "POST", body: JSON.stringify({ email: person?.email || "", device }) });
-      if (out) out.textContent = d.ok ? `Prova inviata: il server l'ha accettata (${(d.statuses || []).join(", ") || "ok"}). Se hai il telefono in mano la vedi sopra; se non arriva, il blocco e' nelle impostazioni del telefono (Impostazioni > App > Chrome > Notifiche), non nell'app.` : (d.error || "Non riesco a mandarla.");
-    } catch (e) {
-      if (out) out.textContent = "Non riesco a mandarla: controlla la connessione e riprova.";
-    }
-  };
 }

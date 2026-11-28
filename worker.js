@@ -39,7 +39,7 @@ const SCHEMA_V = 14;
 
 // la versione dell'app: la aggiorna build.sh da sola leggendo src/app.js.
 // I telefoni la chiedono ogni minuto e, se è cambiata, si aggiornano da soli.
-const CLIENT_V = "672";
+const CLIENT_V = "676";
 
 async function initDb(env) {
   if (ready) return;
@@ -4517,11 +4517,13 @@ async function eventDetail(env, id, url) {
       `SELECT l.first_name, l.last_name, l.photo, l.bio, l.looking_for, l.done, l.email_verified,
               l.phone_verified, l.age, l.sex, l.city, l.interests, l.goals, l.outings, l.meet,
               l.verified_face, l.created_at,
+                            (SELECT group_concat(title, ' · ') FROM
+                (SELECT title FROM events e4 WHERE e4.device = ? ORDER BY starts_at DESC LIMIT 100)) AS titoli,
               (SELECT COUNT(*) FROM participants p2 WHERE p2.device = ? AND p2.status = 'going') AS dentro,
               (SELECT COUNT(*) FROM events e3 WHERE e3.device = ?) AS organizza
        FROM leads l WHERE l.device = ? LIMIT 1`
     )
-      .bind(row.device, row.device, row.device)
+    .bind(row.device, row.device, row.device, row.device)
       .first()
       .catch(() => null),
   ]);
@@ -4564,7 +4566,7 @@ async function eventDetail(env, id, url) {
       meet: parseList(org?.meet),
       dentro: Number(org?.dentro) || 0,
       organizza: Number(org?.organizza) || 1,
-      titoli: [row.title].filter(Boolean),
+      titoli: (org?.titoli ? String(org.titoli).split(" · ") : []).concat(row.title ? [row.title] : []).filter((v, i, a) => v && a.indexOf(v) === i),
     };
   }
 
@@ -6240,6 +6242,7 @@ function askPrompt(lang, eventsBlock, nowIso, nowLocal = "", timeLocal = "", chi
         ? "Chi ti scrive è una donna: parla di lei al femminile (sei stanca, sei contenta)."
         : "Non sai se chi ti scrive è un uomo o una donna: usa frasi neutre.",
     "Non puoi iscrivere nessuno a un evento, non puoi creare eventi e non puoi invitare persone al posto loro: sono cose che fa la persona dall'app. Se te lo chiede, dillo in una frase semplice, per esempio «Devi toccare Partecipo tu: io non posso farlo per te», e spiegale dove sta il pulsante.",
+    "Se la persona vuole CREARE un evento, usa sempre il verbo «creare»: per esempio «Tocca il + e crea il tuo evento». Non dire mai «si apre» o «apri un evento» per una creazione: un evento non si apre, si crea.",
     "Resti dentro FUORI: non apri altre app, mappe o collegamenti e non dai indicazioni stradali. Se serve, dì alla persona dove toccare nell'app.",
     "Non scrivere mai comandi, codice o JSON nel testo: la persona deve leggere solo frasi normali.",
     `Rispondi SEMPRE in ${LANG_NAMES[lang] || "italiano"}, anche se la domanda è in un'altra lingua.`,
