@@ -3,7 +3,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "676";
+const VERSION = "677";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -9129,6 +9129,7 @@ function bind() {
   if (creaCta) creaCta.onclick = () => { if (possoFareEventi()) openCreate(); };
   // v639: toccarla non la mette a tacere per sempre, apre solo la chat
   $("#aiBtn").onclick = () => { chiudiBolla(); openAi(); };
+  mascotteTrascina();
   const mascotX = $("#mascotClose");
   if (mascotX) mascotX.onclick = (e) => { e.stopPropagation(); nascondiMascotte(true); };
   const mascotB = $("#mascotBubble");
@@ -11359,6 +11360,76 @@ function mascotCiclo(attivo) {
     mascotExprTimer = setTimeout(passo, Math.round(posa.ms * 2.6) + Math.floor(Math.random() * 1200));
   };
   passo();
+}
+
+// v676: la mascotte si prende col dito e si posa dove vuoi; resta li' anche dopo
+function mascotteTrascina() {
+  const el = $("#aiBtn");
+  if (!el || el.dataset.trascina === "1") return;
+  el.dataset.trascina = "1";
+  const CHIAVE = "fuori.mascotPos";
+  let inizio = null, spostata = false, appena = false;
+  const metti = (x, y) => {
+    const w = el.offsetWidth || 56, h = el.offsetHeight || 56;
+    const cx = Math.min(Math.max(6, x), Math.max(6, innerWidth - w - 6));
+    const cy = Math.min(Math.max(6, y), Math.max(6, innerHeight - h - 6));
+    el.style.left = cx + "px";
+    el.style.top = cy + "px";
+    el.style.right = "auto";
+    el.style.bottom = "auto";
+  };
+  const bolla = () => {
+    const b = $("#mascotBubble");
+    if (!b || !el.style.top) return;
+    const yTop = parseFloat(el.style.top) || 0;
+    // la bolla si mette sopra la mascotte, senza uscire dallo schermo
+    b.style.left = "auto";
+    b.style.right = "14px";
+    b.style.bottom = Math.min(Math.max(96, innerHeight - yTop + 8), innerHeight - 96) + "px";
+  };
+  try {
+    const p = JSON.parse(localStorage.getItem(CHIAVE) || "null");
+    if (p && typeof p.x === "number") { metti(p.x, p.y); bolla(); }
+  } catch {}
+  addEventListener("resize", () => {
+    if (!el.style.left) return;
+    metti(parseFloat(el.style.left) || 0, parseFloat(el.style.top) || 0);
+    bolla();
+  });
+  el.addEventListener("pointerdown", (e) => {
+    if (e.button) return;
+    const r = el.getBoundingClientRect();
+    inizio = { x: r.left, y: r.top, px: e.clientX, py: e.clientY };
+    spostata = false;
+    el.classList.add("in-mano");
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!inizio) return;
+    const dx = e.clientX - inizio.px, dy = e.clientY - inizio.py;
+    if (!spostata && Math.hypot(dx, dy) < 7) return;
+    if (!spostata) { spostata = true; try { el.setPointerCapture(e.pointerId); } catch {} }
+    metti(inizio.x + dx, inizio.y + dy);
+  });
+  const fine = () => {
+    if (!inizio) return;
+    inizio = null;
+    el.classList.remove("in-mano");
+    if (!spostata) return;
+    appena = true;
+    setTimeout(() => { appena = false; }, 350);
+    try { localStorage.setItem(CHIAVE, JSON.stringify({ x: parseFloat(el.style.left), y: parseFloat(el.style.top) })); } catch {}
+    el.classList.add("posata");
+    setTimeout(() => el.classList.remove("posata"), 380);
+    bolla();
+  };
+  el.addEventListener("pointerup", fine);
+  el.addEventListener("pointercancel", fine);
+  // trascinarla non deve aprire la chat: dopo uno spostamento il tocco e' ignorato
+  el.addEventListener("click", (e) => {
+    if (!appena) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
 }
 
 // v636/v638: la mascotte cambia posa e guance secondo quello che sta facendo

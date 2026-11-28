@@ -2324,3 +2324,8 @@ h1 .why{vertical-align:middle;margin-left:5px;width:18px;height:18px;font-size:1
 .tools-radius .radius-box #radiusNote{color:#cfe6a0}
 .hand-row.pills-hero .hand-pill{box-shadow:0 0 0 1px rgba(255,255,255,.2),0 0 18px currentColor;opacity:1;filter:saturate(1.35) brightness(1.08)}
 .hand-row.pills-hero .hand-pill .hp-sub,.hand-row.pills-hero .hand-pill span{opacity:1;color:#fff;text-shadow:0 0 8px rgba(255,255,255,.7)}
+/* v676: la mascotte si trascina e si posa dove vuoi */
+.ai-bubble.mascot{touch-action:none;transition:transform .18s ease}
+.ai-bubble.mascot.in-mano{transform:scale(1.12) rotate(-5deg);cursor:grabbing}
+.ai-bubble.mascot.posata{animation:mfPosata .38s cubic-bezier(.2,1.6,.4,1)}
+@keyframes mfPosata{0%{transform:scale(1.14)}55%{transform:scale(.9)}100%{transform:scale(1)}}
