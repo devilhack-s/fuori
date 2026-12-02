@@ -11778,7 +11778,7 @@ function mascotteRispondi(si) {
     const n = mascotEventiVicini.length;
     aiBubble(n === 1 ? "Ecco l'evento vicino a te:" : `Ecco i ${n} eventi vicino a te:`, "bot", mascotEventiVicini);
   } else {
-    aiBubble(`Nel raggio di ${mascotRaggio()} km che hai scelto non c'è ancora niente in programma. Se ti va possiamo inventarlo: un aperitivo, una camminata, una partita a carte. Dimmi che aria ti va e ti aiuto a crearlo.`, "bot");
+    aiBubble(`Non c'è ancora niente in programma ${mascotRaggioTesto()}. Se ti va possiamo inventarlo: un aperitivo, una camminata, una partita a carte. Dimmi che aria ti va e ti aiuto a crearlo.`, "bot");
   }
 }
 
@@ -11786,6 +11786,11 @@ function mascotteRispondi(si) {
 // se hai detto 30 km, non può dire "qui non c'è niente" guardando 10 km
 function mascotRaggio() {
   return radiusKm > 0 ? radiusKm : 10;
+}
+
+// come si dice il raggio: se non ne hai scelto uno, non posso dire "che hai scelto"
+function mascotRaggioTesto() {
+  return radiusKm > 0 ? `nel raggio di ${radiusKm} km che hai scelto` : "nella zona che stai guardando";
 }
 
 async function mascotteCerca() {
@@ -11828,7 +11833,7 @@ function mascotteFrase(n) {
   // con un filtro acceso il vuoto può essere del filtro, non della zona
   if (cat || actFilter) return "Con il filtro che hai scelto non c'è ancora niente in programma. Toglilo e guarda tutta la zona: di sicuro c'è qualcosa.";
   // niente bugie: qui non c'è nulla, quindi propone cose da fare o da creare
-  return `Nel raggio di ${mascotRaggio()} km che hai scelto non c'è ancora niente in programma. Ti va un caffè, una camminata o una partita a carte con qualcuno della zona? Puoi crearlo tu in un minuto.`;
+  return `Non c'è ancora niente in programma ${mascotRaggioTesto()}. Ti va un caffè, una camminata o una partita a carte con qualcuno della zona? Puoi crearlo tu in un minuto.`;
 }
 
 async function mascotteAvvia() {
