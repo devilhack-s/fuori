@@ -11645,18 +11645,21 @@ function mascotteTrascina() {
       Math.max(2, Math.min((innerHeight || 640) - l - 2, Math.round(y))),
     ];
   };
-  // l'unico modo di spostarla: le variabili che il CSS già usa per il transform
+  // l'unico modo di spostarla: le variabili che il CSS già usa per il transform.
+  // La posizione resta sull'elemento (dataset), non nelle variabili del modulo 56:
+  // all'avvio questa funzione gira prima che quelle esistano, e scriverle le rompeva.
   const metti = (x, y) => {
     const [cx, cy] = dentro(x, y);
     el.classList.add("mf-mobile");
     el.style.setProperty("--mx", cx + "px");
     el.style.setProperty("--my", cy + "px");
-    mfX = cx;
-    mfY = cy;
+    el.dataset.mx = String(cx);
+    el.dataset.my = String(cy);
     // la bolla si riposiziona da sola sopra o sotto, sempre dentro lo schermo
     if (typeof mfBollaDove === "function") mfBollaDove();
     return [cx, cy];
   };
+  const dove = () => [Number(el.dataset.mx) || 0, Number(el.dataset.my) || 0];
   // riprendo dove l'avevi lasciata; se lo schermo è più piccolo la riporto dentro
   try {
     const p = JSON.parse(localStorage.getItem(CHIAVE) || "null");
@@ -11690,7 +11693,7 @@ function mascotteTrascina() {
     if (!spostata) return;
     appena = true;
     setTimeout(() => { appena = false; }, 350);
-    const [cx, cy] = metti(mfX, mfY);
+    const [cx, cy] = metti(...dove());
     el.dataset.posata = "1";
     try { localStorage.setItem(CHIAVE, JSON.stringify({ x: cx, y: cy })); } catch {}
     el.classList.add("posata");
@@ -11700,7 +11703,7 @@ function mascotteTrascina() {
   el.addEventListener("pointercancel", fine);
   // ruotando il telefono la posizione salvata può non stare più nello schermo
   addEventListener("resize", () => {
-    if (el.dataset.posata === "1") metti(mfX, mfY);
+    if (el.dataset.posata === "1") metti(...dove());
   });
   // trascinarla non deve aprire la chat: dopo uno spostamento il tocco è ignorato
   el.addEventListener("click", (e) => {
@@ -12002,7 +12005,7 @@ function mascotteSegui() {
   btn.classList.add("mf-mobile");
   // se l'hai posata tu, resta dove l'hai messa: non torna al suo angolo
   if (btn.dataset.posata === "1") {
-    mfVai(mfX, mfY);
+    mfVai(Number(btn.dataset.mx) || 0, Number(btn.dataset.my) || 0);
     return;
   }
   const lato = mfLato();

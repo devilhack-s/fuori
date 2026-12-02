@@ -159,7 +159,7 @@ function mascotteSegui() {
   btn.classList.add("mf-mobile");
   // se l'hai posata tu, resta dove l'hai messa: non torna al suo angolo
   if (btn.dataset.posata === "1") {
-    mfVai(mfX, mfY);
+    mfVai(Number(btn.dataset.mx) || 0, Number(btn.dataset.my) || 0);
     return;
   }
   const lato = mfLato();
