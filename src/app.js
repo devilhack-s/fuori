@@ -5,7 +5,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "678";
+const VERSION = "679";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -11629,40 +11629,43 @@ function mascotCiclo(attivo) {
   passo();
 }
 
-// v676: la mascotte si prende col dito e si posa dove vuoi; resta li' anche dopo
+// v678b: la mascotte si prende col dito e si posa dove vuoi.
+// La posizione passa dalle stesse variabili che usa l'app (--mx/--my): prima
+// scrivevo left/top e cambiavo il transform, e le due cose si cancellavano
+// (sparita, poi il testo della bolla finiva fuori posto).
 function mascotteTrascina() {
   const el = $("#aiBtn");
   if (!el || el.dataset.trascina === "1") return;
   el.dataset.trascina = "1";
   const CHIAVE = "fuori.mascotPos";
-  let inizio = null, spostata = false, appena = false;
+  const dentro = (x, y) => {
+    const l = el.offsetWidth || 54;
+    return [
+      Math.max(2, Math.min((innerWidth || 360) - l - 2, Math.round(x))),
+      Math.max(2, Math.min((innerHeight || 640) - l - 2, Math.round(y))),
+    ];
+  };
+  // l'unico modo di spostarla: le variabili che il CSS già usa per il transform
   const metti = (x, y) => {
-    const w = el.offsetWidth || 56, h = el.offsetHeight || 56;
-    const cx = Math.min(Math.max(6, x), Math.max(6, innerWidth - w - 6));
-    const cy = Math.min(Math.max(6, y), Math.max(6, innerHeight - h - 6));
-    el.style.left = cx + "px";
-    el.style.top = cy + "px";
-    el.style.right = "auto";
-    el.style.bottom = "auto";
+    const [cx, cy] = dentro(x, y);
+    el.classList.add("mf-mobile");
+    el.style.setProperty("--mx", cx + "px");
+    el.style.setProperty("--my", cy + "px");
+    mfX = cx;
+    mfY = cy;
+    // la bolla si riposiziona da sola sopra o sotto, sempre dentro lo schermo
+    if (typeof mfBollaDove === "function") mfBollaDove();
+    return [cx, cy];
   };
-  const bolla = () => {
-    const b = $("#mascotBubble");
-    if (!b || !el.style.top) return;
-    const yTop = parseFloat(el.style.top) || 0;
-    // la bolla si mette sopra la mascotte, senza uscire dallo schermo
-    b.style.left = "auto";
-    b.style.right = "14px";
-    b.style.bottom = Math.min(Math.max(96, innerHeight - yTop + 8), innerHeight - 96) + "px";
-  };
+  // riprendo dove l'avevi lasciata; se lo schermo è più piccolo la riporto dentro
   try {
     const p = JSON.parse(localStorage.getItem(CHIAVE) || "null");
-    if (p && typeof p.x === "number") { metti(p.x, p.y); bolla(); }
+    if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) {
+      metti(p.x, p.y);
+      el.dataset.posata = "1";
+    }
   } catch {}
-  addEventListener("resize", () => {
-    if (!el.style.left) return;
-    metti(parseFloat(el.style.left) || 0, parseFloat(el.style.top) || 0);
-    bolla();
-  });
+  let inizio = null, spostata = false, appena = false;
   el.addEventListener("pointerdown", (e) => {
     if (e.button) return;
     const r = el.getBoundingClientRect();
@@ -11674,7 +11677,10 @@ function mascotteTrascina() {
     if (!inizio) return;
     const dx = e.clientX - inizio.px, dy = e.clientY - inizio.py;
     if (!spostata && Math.hypot(dx, dy) < 7) return;
-    if (!spostata) { spostata = true; try { el.setPointerCapture(e.pointerId); } catch {} }
+    if (!spostata) {
+      spostata = true;
+      try { el.setPointerCapture(e.pointerId); } catch {}
+    }
     metti(inizio.x + dx, inizio.y + dy);
   });
   const fine = () => {
@@ -11684,14 +11690,19 @@ function mascotteTrascina() {
     if (!spostata) return;
     appena = true;
     setTimeout(() => { appena = false; }, 350);
-    try { localStorage.setItem(CHIAVE, JSON.stringify({ x: parseFloat(el.style.left), y: parseFloat(el.style.top) })); } catch {}
+    const [cx, cy] = metti(mfX, mfY);
+    el.dataset.posata = "1";
+    try { localStorage.setItem(CHIAVE, JSON.stringify({ x: cx, y: cy })); } catch {}
     el.classList.add("posata");
     setTimeout(() => el.classList.remove("posata"), 380);
-    bolla();
   };
   el.addEventListener("pointerup", fine);
   el.addEventListener("pointercancel", fine);
-  // trascinarla non deve aprire la chat: dopo uno spostamento il tocco e' ignorato
+  // ruotando il telefono la posizione salvata può non stare più nello schermo
+  addEventListener("resize", () => {
+    if (el.dataset.posata === "1") metti(mfX, mfY);
+  });
+  // trascinarla non deve aprire la chat: dopo uno spostamento il tocco è ignorato
   el.addEventListener("click", (e) => {
     if (!appena) return;
     e.preventDefault();
@@ -11764,18 +11775,39 @@ function mascotteRispondi(si) {
     const n = mascotEventiVicini.length;
     aiBubble(n === 1 ? "Ecco l'evento vicino a te:" : `Ecco i ${n} eventi vicino a te:`, "bot", mascotEventiVicini);
   } else {
-    aiBubble("Qui intorno non c'è ancora niente in programma. Se ti va possiamo inventarlo: un aperitivo, una camminata, una partita a carte. Dimmi che aria ti va e ti aiuto a crearlo.", "bot");
+    aiBubble(`Nel raggio di ${mascotRaggio()} km che hai scelto non c'è ancora niente in programma. Se ti va possiamo inventarlo: un aperitivo, una camminata, una partita a carte. Dimmi che aria ti va e ti aiuto a crearlo.`, "bot");
   }
+}
+
+// il raggio che guarda la mascotte è lo stesso che hai scelto tu per la lista:
+// se hai detto 30 km, non può dire "qui non c'è niente" guardando 10 km
+function mascotRaggio() {
+  return radiusKm > 0 ? radiusKm : 10;
 }
 
 async function mascotteCerca() {
   mascotteUmore("pensa");
   mascotEventiVicini = [];
-  const pos = myPos || lastPos();
-  if (!pos) return null;
+  // guardo dallo stesso punto della lista: la tua posizione o la città che hai scelto
+  const centro = filterCenter() || (myPos || lastPos());
+  if (!centro) {
+    // senza sapere dove sei non affermo niente
+    mascotViciniQuando = Date.now();
+    mascotViciniStato = "?";
+    return null;
+  }
+  const raggio = mascotRaggio();
   try {
-    const data = await api(`/map?device=${encodeURIComponent(device)}&lat=${pos.lat}&lng=${pos.lng}&r=10`);
-    mascotEventiVicini = (data.events || []).filter((e) => e.distance <= 10000);
+    const data = await api(
+      `/map?device=${encodeURIComponent(device)}&lat=${centro.lat}&lng=${centro.lng}&r=${raggio}`
+    );
+    mascotEventiVicini = (data.events || []).filter((e) => {
+      const d = Number(e.distance);
+      return Number.isFinite(d) ? d <= raggio * 1000 + 60 : false;
+    });
+    // se la mappa non risponde ma sotto hai degli eventi, non dico "niente":
+    // quello che vedi tu vale più di una risposta vuota
+    if (!mascotEventiVicini.length && events.length) mascotEventiVicini = events.slice(0, 3);
     mascotViciniQuando = Date.now();
     mascotViciniStato = mascotEventiVicini.length ? "si" : "no";
     return mascotEventiVicini.length;
@@ -11787,10 +11819,13 @@ async function mascotteCerca() {
 }
 
 function mascotteFrase(n) {
-  if (n === null) return mascotteOra();
-  if (n > 0) return `Ci sono ${n === 1 ? "un evento" : n + " eventi"} a meno di 10 km da te. Vuoi che te li mostri?`;
+  // "?" vuol dire che non lo so: non invento, dico che mi serve la posizione
+  if (n === null) return "Non so ancora dove sei: attiva la posizione e ti dico subito cosa c'è qui intorno.";
+  if (n > 0) return `Ci sono ${n === 1 ? "un evento" : n + " eventi"} nella zona che stai guardando. Vuoi che te li mostri?`;
+  // con un filtro acceso il vuoto può essere del filtro, non della zona
+  if (cat || actFilter) return "Con il filtro che hai scelto non c'è ancora niente in programma. Toglilo e guarda tutta la zona: di sicuro c'è qualcosa.";
   // niente bugie: qui non c'è nulla, quindi propone cose da fare o da creare
-  return "Qui intorno non c'è ancora niente in programma. Ti va un caffè, una camminata o una partita a carte con qualcuno della zona? Puoi crearlo tu in un minuto.";
+  return `Nel raggio di ${mascotRaggio()} km che hai scelto non c'è ancora niente in programma. Ti va un caffè, una camminata o una partita a carte con qualcuno della zona? Puoi crearlo tu in un minuto.`;
 }
 
 async function mascotteAvvia() {
@@ -11832,16 +11867,16 @@ const MF_HINT = {
    c'era niente. Adesso: "si" solo con eventi trovati ora, "no" con consigli
    su cosa fare o creare, "?" senza affermare nulla. Mai due volte di fila. */
 const MF_IDLE_PIENO = [
-  "Ho controllato: c'è qualcosa a meno di 10 km. Ti va di vederlo?",
+  "Ho controllato la zona che stai guardando: c'è qualcosa. Ti va di vederlo?",
   "Ci sono eventi qui vicino, non tanti ma veri. Te li mostro?",
   "Prima di parlare ho guardato la mappa: qualcosa c'è. Lo apriamo?",
 ];
 
 const MF_IDLE_VUOTO = [
-  "Qui non c'è ancora niente in programma. Un caffè con qualcuno del quartiere? Puoi crearlo tu.",
-  "Zona tranquilla: nessun evento. Se ti va una camminata o una partita a carte, la apri tu in un minuto.",
-  "Niente in programma qui intorno. Un aperitivo, una mostra, un giro in bici: scegli tu e lo crei.",
-  "Non ci sono eventi vicini. È il momento buono per inventarne uno piccolo, con due persone.",
+  "Nella zona che stai guardando non c'è ancora niente in programma. Un caffè con qualcuno del quartiere? Puoi crearlo tu.",
+  "Con il raggio che hai scelto non c'è nessun evento. Se ti va una camminata o una partita a carte, la apri tu in un minuto.",
+  "Niente in programma nella zona che stai guardando. Un aperitivo, una mostra, un giro in bici: scegli tu e lo crei.",
+  "Non ci sono eventi dentro il raggio che hai scelto. È il momento buono per inventarne uno piccolo, con due persone.",
 ];
 
 const MF_IDLE_NOTO = [
@@ -11965,6 +12000,11 @@ function mascotteSegui() {
   const btn = $("#aiBtn");
   if (!btn) return;
   btn.classList.add("mf-mobile");
+  // se l'hai posata tu, resta dove l'hai messa: non torna al suo angolo
+  if (btn.dataset.posata === "1") {
+    mfVai(mfX, mfY);
+    return;
+  }
   const lato = mfLato();
   const vw = window.innerWidth || 360;
   const sopra = strati[strati.length - 1];

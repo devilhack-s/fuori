@@ -39,7 +39,7 @@ const SCHEMA_V = 14;
 
 // la versione dell'app: la aggiorna build.sh da sola leggendo src/app.js.
 // I telefoni la chiedono ogni minuto e, se è cambiata, si aggiornano da soli.
-const CLIENT_V = "678";
+const CLIENT_V = "679";
 
 async function initDb(env) {
   if (ready) return;
@@ -5858,7 +5858,7 @@ Rispondi solo con la trascrizione, niente virgolette e niente commenti.`;
         ],
       },
     ],
-    generationConfig: { temperature: 0, maxOutputTokens: 260, thinkingConfig: { thinkingBudget: 0 } },
+    generationConfig: { temperature: 0, maxOutputTokens: 160, thinkingConfig: { thinkingBudget: 0 } },
   };
 
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -5877,12 +5877,13 @@ Rispondi solo con la trascrizione, niente virgolette e niente commenti.`;
           .replace(/\s+/g, " ")
           .trim()
           .slice(0, 400);
-        if (!text || /^vuoto$/i.test(text)) continue;
+        const pulito = ripulisciDettato(text);
+        if (!pulito || pulito.length < 2 || /^vuoto$/i.test(pulito)) continue;
         await logAsk(env, device, now);
         if (Math.random() < 0.02) {
           await env.DB.prepare(`DELETE FROM ask_log WHERE created_at < ?`).bind(now - 7 * 864e5).run();
         }
-        return json({ ok: true, text });
+        return json({ ok: true, text: pulito });
       } catch {}
     }
   }
@@ -6498,6 +6499,61 @@ function senzaDuePunti(t) {
   return s.replace(/\u0001/g, ":").replace(/\u0002/g, ":");
 }
 
+/* ---------- testi che devono restare corti e leggibili ---------- */
+// Il dettato di alcuni telefoni si incarta: la stessa parola o la stessa frase
+// ripetuta, oppure un fiume di parole senza punteggiatura. Qui si sistema.
+function ripulisciDettato(t) {
+  let s = String(t || "").replace(/\s+/g, " ").trim();
+  if (!s) return "";
+  // parole ripetute di fila ("ciao ciao ciao", "sì sì sì") diventano una.
+  // Niente \b: con le lettere accentate non scatta, e "sì" restava triplicato.
+  s = s.replace(/(^|\s)([a-zà-ÿ]+)(?:\s+\2)+(?=\s|$|[,.!?;:])/gi, "$1$2");
+  // pezzi ripetuti di fila ("come stai come stai", "andiamo al mare, andiamo al mare"):
+  // confronto le parole una per una e tolgo la copia, finché ce ne sono
+  const parole = () => s.split(/\s+/);
+  const chiave = (w) => String(w || "").toLowerCase().replace(/[^\wà-ÿ'’]/g, "");
+  for (let giro = 0; giro < 8; giro++) {
+    const w = parole().map(chiave);
+    let tolto = false;
+    for (let n = Math.min(12, Math.floor(w.length / 2)); n >= 2 && !tolto; n--) {
+      for (let i = 0; i + 2 * n <= w.length; i++) {
+        let uguale = true;
+        for (let k = 0; k < n; k++) {
+          if (!w[i + k] || w[i + k] !== w[i + n + k]) { uguale = false; break; }
+        }
+        if (uguale) {
+          const orig = parole();
+          orig.splice(i + n, n);
+          s = orig.join(" ");
+          tolto = true;
+          break;
+        }
+      }
+    }
+    if (!tolto) break;
+  }
+  s = s.replace(/\s+([,.!?;:])/g, "$1").replace(/([,.!?;:])\1+/g, "$1");
+  s = s.replace(/\s+/g, " ").replace(/[\s,;:]+$/, "").trim();
+  // oltre i 240 caratteri non è più un messaggio: taglio alla frase intera
+  if (s.length > 240) {
+    const taglio = s.slice(0, 240);
+    const punto = Math.max(taglio.lastIndexOf("."), taglio.lastIndexOf("!"), taglio.lastIndexOf("?"));
+    s = (punto > 100 ? taglio.slice(0, punto + 1) : taglio.replace(/\s+\S*$/, "") + "…").trim();
+  }
+  return s;
+}
+
+// Le risposte dell'assistente: due frasi, poi basta. Se il modello si allunga
+// chiudo all'ultimo punto utile invece di lasciare una frase a metà.
+function rispostaBreve(t, max) {
+  const s = String(t || "").replace(/\s+/g, " ").trim();
+  const limite = Number(max) > 80 ? Number(max) : 300;
+  if (s.length <= limite) return s;
+  const taglio = s.slice(0, limite);
+  const punto = Math.max(taglio.lastIndexOf("."), taglio.lastIndexOf("!"), taglio.lastIndexOf("?"));
+  return (punto > limite * 0.4 ? taglio.slice(0, punto + 1) : taglio.replace(/\s+\S*$/, "") + "…").trim();
+}
+
 // una risposta scritta bene si sente anche ad alta voce: maiuscola e punto finale
 function rifinisci(t) {
   let s = domandeGiuste(paroleGiuste(senzaDuePunti(String(t || "").replace(/\n?\s*AZIONE\s*[=:]?\s*\{[\s\S]*$/i, "").replace(/\n?\s*AZIONE\s*[=:]?\s*$/im, "").trim())));
@@ -6942,7 +6998,7 @@ async function askGeminiStream(env, request) {
       if (!testo) continue;
       if (askCache.size > 300) askCache.clear();
       const pulito = pulisciMeteo(rifinisci(testo), blocco.includes("Meteo adesso"));
-      askCache.set(cacheKey, { answer: pulito.slice(0, 1200), at: Date.now() });
+      askCache.set(cacheKey, { answer: rispostaBreve(pulito), at: Date.now() });
       return new Response(pulito, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
     } catch {}
   }
@@ -7008,7 +7064,7 @@ async function askGemini(env, request) {
         if (askCache.size > 300) askCache.clear();
         askCache.set(cacheKey, { answer, at: Date.now() });
         await logAsk(env, device, now);
-        return json({ answer: pulisciMeteo(rifinisci(answer), blocco.includes("Meteo adesso")).slice(0, 1200) });
+        return json({ answer: rispostaBreve(pulisciMeteo(rifinisci(answer), blocco.includes("Meteo adesso"))) });
       } catch {}
     }
   }
@@ -7061,7 +7117,7 @@ async function askGemini(env, request) {
       if (Math.random() < 0.02) {
         await env.DB.prepare(`DELETE FROM ask_log WHERE created_at < ?`).bind(now - 7 * 864e5).run();
       }
-      return json({ answer: rifinisci(answer).slice(0, 1200) });
+      return json({ answer: rispostaBreve(rifinisci(answer)) });
     } catch {}
   }
   if (attempt === 0) await new Promise((r) => setTimeout(r, 350));

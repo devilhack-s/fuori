@@ -2324,11 +2324,18 @@ h1 .why{vertical-align:middle;margin-left:5px;width:18px;height:18px;font-size:1
 .tools-radius .radius-box #radiusNote{color:#cfe6a0}
 .hand-row.pills-hero .hand-pill{box-shadow:0 0 0 1px rgba(255,255,255,.2),0 0 18px currentColor;opacity:1;filter:saturate(1.35) brightness(1.08)}
 .hand-row.pills-hero .hand-pill .hp-sub,.hand-row.pills-hero .hand-pill span{opacity:1;color:#fff;text-shadow:0 0 8px rgba(255,255,255,.7)}
-/* v676: la mascotte si trascina e si posa dove vuoi */
-.ai-bubble.mascot{touch-action:none;transition:transform .18s ease}
-.ai-bubble.mascot.in-mano{transform:scale(1.12) rotate(-5deg);cursor:grabbing}
-.ai-bubble.mascot.posata{animation:mfPosata .38s cubic-bezier(.2,1.6,.4,1)}
-@keyframes mfPosata{0%{transform:scale(1.14)}55%{transform:scale(.9)}100%{transform:scale(1)}}
+/* v676/v678b: la mascotte si trascina e si posa dove vuoi.
+   La posizione è sempre il translate3d(--mx/--my): scale e rimbalzo si
+   aggiungono a quello, se no il transform si cancellava e spariva. */
+.ai-bubble.mascot{touch-action:none}
+.ai-bubble.mascot.mf-mobile{transition:transform .28s cubic-bezier(.22,.9,.24,1.12)}
+.ai-bubble.mascot.mf-mobile.in-mano{transition:none;cursor:grabbing;transform:translate3d(var(--mx,0px),var(--my,0px),0) scale(1.1)}
+.ai-bubble.mascot.mf-mobile.posata{animation:mfPosata .38s cubic-bezier(.2,1.6,.4,1)}
+@keyframes mfPosata{
+  0%{transform:translate3d(var(--mx,0px),var(--my,0px),0) scale(1.14)}
+  55%{transform:translate3d(var(--mx,0px),var(--my,0px),0) scale(.92)}
+  100%{transform:translate3d(var(--mx,0px),var(--my,0px),0) scale(1)}
+}
 /* v678: la scheda di una persona come un profilo */
 .stories{display:flex;gap:12px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
 .stories::-webkit-scrollbar{display:none}

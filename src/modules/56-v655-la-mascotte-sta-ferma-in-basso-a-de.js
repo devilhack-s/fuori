@@ -24,16 +24,16 @@ const MF_HINT = {
    c'era niente. Adesso: "si" solo con eventi trovati ora, "no" con consigli
    su cosa fare o creare, "?" senza affermare nulla. Mai due volte di fila. */
 const MF_IDLE_PIENO = [
-  "Ho controllato: c'è qualcosa a meno di 10 km. Ti va di vederlo?",
+  "Ho controllato la zona che stai guardando: c'è qualcosa. Ti va di vederlo?",
   "Ci sono eventi qui vicino, non tanti ma veri. Te li mostro?",
   "Prima di parlare ho guardato la mappa: qualcosa c'è. Lo apriamo?",
 ];
 
 const MF_IDLE_VUOTO = [
-  "Qui non c'è ancora niente in programma. Un caffè con qualcuno del quartiere? Puoi crearlo tu.",
-  "Zona tranquilla: nessun evento. Se ti va una camminata o una partita a carte, la apri tu in un minuto.",
-  "Niente in programma qui intorno. Un aperitivo, una mostra, un giro in bici: scegli tu e lo crei.",
-  "Non ci sono eventi vicini. È il momento buono per inventarne uno piccolo, con due persone.",
+  "Nella zona che stai guardando non c'è ancora niente in programma. Un caffè con qualcuno del quartiere? Puoi crearlo tu.",
+  "Con il raggio che hai scelto non c'è nessun evento. Se ti va una camminata o una partita a carte, la apri tu in un minuto.",
+  "Niente in programma nella zona che stai guardando. Un aperitivo, una mostra, un giro in bici: scegli tu e lo crei.",
+  "Non ci sono eventi dentro il raggio che hai scelto. È il momento buono per inventarne uno piccolo, con due persone.",
 ];
 
 const MF_IDLE_NOTO = [
@@ -157,6 +157,11 @@ function mascotteSegui() {
   const btn = $("#aiBtn");
   if (!btn) return;
   btn.classList.add("mf-mobile");
+  // se l'hai posata tu, resta dove l'hai messa: non torna al suo angolo
+  if (btn.dataset.posata === "1") {
+    mfVai(mfX, mfY);
+    return;
+  }
   const lato = mfLato();
   const vw = window.innerWidth || 360;
   const sopra = strati[strati.length - 1];
