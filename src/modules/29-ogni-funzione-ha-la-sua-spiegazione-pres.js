@@ -1,0 +1,81 @@
+/* ---------- ogni funzione ha la sua spiegazione, presa dalla guida ---------- */
+const HELP = {
+  home: { t: "🏠 Home", g: "home", s: "È il punto di partenza per esplorare le attività. Da qui puoi creare un evento, partecipare a uno esistente, scegliere come ti senti, esplorare le categorie, aprire la mappa o chiedere qualche idea. Puoi filtrare gli eventi per distanza, categoria e preferenze oppure esplorarli tutti." },
+  "home.crea": { t: "Crea un evento", g: "home", s: "Organizza qualcosa di nuovo e invita altre persone. Premi il pulsante + al centro per scegliere titolo, fotografie, categoria, date, luogo e descrizione." },
+  "home.partecipa": { t: "Partecipa a un evento", g: "home", s: "Scopri le attività disponibili e unisciti a quelle che preferisci." },
+  "home.umore": { t: "Come ti senti oggi", g: "home", s: "Scegli il tuo stato d'animo e ricevi suggerimenti di attività già pronti." },
+  "home.categorie": { t: "Categorie", g: "home", s: "Esplora eventi per argomento, dalle attività sportive alla musica, dai viaggi alla cultura." },
+  "home.mappa": { t: "Mappa", g: "home", s: "Visualizza gli eventi in base alla loro posizione." },
+  "home.idee": { t: "Vuoi qualche idea?", g: "home", s: "Consulta tante proposte per trovare ispirazione." },
+  "home.filtri": { t: "Filtri", g: "home", s: "Puoi filtrare gli eventi per distanza, categoria e preferenze oppure esplorarli tutti." },
+
+  crea: { t: "➕ Crea un evento", g: "crea", s: "Premi il pulsante + al centro per organizzare la tua attività. Scegli titolo, fotografie, categoria, date, luogo e descrizione. Puoi anche stabilire il numero di partecipanti, i requisiti di accesso, le modalità di approvazione e la scadenza delle iscrizioni." },
+  "crea.titolo": { t: "Titolo", g: "crea", s: "Scegli il titolo del tuo evento: è la prima cosa che gli altri leggono." },
+  "crea.foto": { t: "Fotografie", g: "crea", s: "Scegli le fotografie del tuo evento. Puoi anche stabilire titolo, categoria, date, luogo e descrizione." },
+  "crea.categoria": { t: "Categoria", g: "crea", s: "Scegli la categoria giusta: aiuta gli altri a trovare il tuo evento tra le attività sportive, la musica, i viaggi e la cultura." },
+  "crea.date": { t: "Date", g: "crea", s: "Scegli le date dell'evento. Puoi anche stabilire titolo, fotografie, categoria, luogo e descrizione." },
+  "crea.luogo": { t: "Luogo", g: "crea", s: "Scegli il luogo dell'evento. Con Portami lì chi partecipa può aprire direttamente il navigatore e raggiungerlo." },
+  "crea.descrizione": { t: "Descrizione", g: "crea", s: "Scrivi una breve descrizione: cosa farete, cosa portare e quello che serve per stare bene insieme." },
+  "crea.partecipanti": { t: "Numero di partecipanti", g: "crea", s: "Puoi stabilire il numero di partecipanti. Una volta pubblicato, gli altri utenti potranno scoprirlo e partecipare secondo le condizioni che hai stabilito." },
+  "crea.accesso": { t: "Requisiti di accesso", g: "crea", s: "Puoi stabilire i requisiti di accesso all'evento. Gli altri potranno partecipare secondo le condizioni che hai scelto." },
+  "crea.approvazione": { t: "Modalità di approvazione", g: "crea", s: "Puoi decidere le modalità di approvazione delle richieste di partecipazione." },
+  "crea.scadenza": { t: "Scadenza delle iscrizioni", g: "crea", s: "Puoi stabilire la scadenza delle iscrizioni: dopo quel momento non si entra più, secondo le condizioni che hai scelto." },
+  "crea.pubblica": { t: "Pubblica l'evento", g: "crea", s: "Una volta pubblicato, gli altri utenti potranno scoprirlo e partecipare secondo le condizioni che hai stabilito." },
+
+  partecipa: { t: "📅 Partecipa a un evento", g: "partecipa", s: "Apri un evento per conoscere tutti i dettagli e richiedere la partecipazione, quando necessario. Una volta ammesso, potrai accedere alla chat di gruppo, conoscere gli altri partecipanti e organizzarti prima dell'incontro." },
+  "partecipa.chat": { t: "Chat di gruppo", g: "partecipa", s: "Una volta ammesso, potrai accedere alla chat di gruppo, conoscere gli altri partecipanti e organizzarti prima dell'incontro." },
+  "partecipa.naviga": { t: "Portami lì", g: "partecipa", s: "Con Portami lì puoi aprire direttamente il navigatore e raggiungere il luogo dell'evento." },
+  "partecipa.richiesta": { t: "Richiesta di partecipazione", g: "partecipa", s: "Apri un evento per conoscere tutti i dettagli e richiedere la partecipazione, quando necessario." },
+
+  community: { t: "👥 Community", g: "community", s: "Condividi fotografie dei tuoi eventi, scopri quelle pubblicate dagli altri utenti, commenta e rivivi insieme i momenti più belli." },
+  "community.pubblica": { t: "Pubblica", g: "community", s: "Condividi fotografie dei tuoi eventi e racconta quello che avete fatto. Quello che pubblichi lo vedono gli altri utenti." },
+  "community.commenta": { t: "Commenta", g: "community", s: "Commenta le fotografie e scopri quelle pubblicate dagli altri utenti. Così rivivete insieme i momenti più belli." },
+  "community.cuore": { t: "Cuore", g: "community", s: "Metti il cuore alle fotografie che ti piacciono e scopri quelle pubblicate dagli altri utenti." },
+
+  ricordi: { t: "🕒 Ricordi", g: "ricordi", s: "Qui trovi gli eventi conclusi, puoi vedere chi ha partecipato e lasciare una valutazione. I tuoi giudizi aiutano gli altri a scegliere le esperienze e gli organizzatori." },
+  "ricordi.voto": { t: "Valutazione", g: "ricordi", s: "Lascia una valutazione sugli eventi conclusi: i tuoi giudizi aiutano gli altri a scegliere le esperienze e gli organizzatori." },
+  "ricordi.filtri": { t: "Filtri dei Ricordi", g: "ricordi", s: "Sono disponibili filtri per trovare facilmente ciò che cerchi tra gli eventi conclusi." },
+  "ricordi.chi": { t: "Chi ha partecipato", g: "ricordi", s: "Qui trovi gli eventi conclusi e puoi vedere chi ha partecipato." },
+
+  preferiti: { t: "♡ Preferiti", g: "preferiti", s: "Ritrova tutti gli eventi che hai salvato per consultarli o partecipare in un secondo momento." },
+
+  profilo: { t: "👤 Profilo", g: "profilo", s: "Completa il tuo profilo con una fotografia personale, età, genere e una breve descrizione di te, delle tue passioni e dei tuoi interessi. La verifica tramite selfie conferma che la fotografia del profilo ti rappresenta." },
+  "profilo.foto": { t: "Fotografia personale", g: "profilo", s: "Completa il tuo profilo con una fotografia personale. La verifica tramite selfie conferma che la fotografia del profilo ti rappresenta." },
+  "profilo.eta": { t: "Età", g: "profilo", s: "Completa il tuo profilo con la tua età, insieme a fotografia, genere e una breve descrizione di te." },
+  "profilo.genere": { t: "Genere", g: "profilo", s: "Completa il tuo profilo con il tuo genere, insieme a fotografia, età e una breve descrizione di te." },
+  "profilo.descrizione": { t: "Descrizione di te", g: "profilo", s: "Scrivi una breve descrizione di te, delle tue passioni e dei tuoi interessi." },
+  "profilo.selfie": { t: "Verifica tramite selfie", g: "profilo", s: "La verifica tramite selfie conferma che la fotografia del profilo ti rappresenta. È richiesta per partecipare e organizzare eventi e contribuisce a rendere gli incontri più trasparenti." },
+  "profilo.interessi": { t: "I tuoi interessi", g: "profilo", s: "Dalle impostazioni puoi aggiornare i tuoi interessi e gestire le preferenze dell'app." },
+  "profilo.impostazioni": { t: "Impostazioni", g: "profilo", s: "Dalle impostazioni puoi aggiornare i tuoi interessi e gestire le preferenze dell'app." },
+  "profilo.registrazione": { t: "Il tuo profilo", g: "profilo", s: "Per partecipare e organizzare eventi serve un profilo completo: fotografia personale, età, genere, una breve descrizione di te e la verifica tramite selfie." },
+
+  ai: { t: "✨ Assistente AI", g: "ai", s: "Hai bisogno di un'idea? Chiedi all'assistente! Puoi ricevere suggerimenti su eventi, attività, luoghi, sport, esperienze, organizzazione e preparazione delle tue iniziative. Puoi chiedere consigli, esplorare nuove possibilità e trovare ispirazione." },
+  "ai.voce": { t: "Voce e microfono", g: "ai", s: "Puoi chiedere consigli all'assistente anche con la voce. Il microfono serve per utilizzare le funzioni vocali dell'assistente." },
+  "ai.idee": { t: "Suggerimenti", g: "ai", s: "Puoi ricevere suggerimenti su eventi, attività, luoghi, sport, esperienze, organizzazione e preparazione delle tue iniziative." },
+
+  privacy: { t: "🔒 Privacy e autorizzazioni", g: "privacy", s: "Puoi consultare le condizioni di utilizzo, l'informativa sulla privacy e gestire le autorizzazioni dalle impostazioni. Ogni autorizzazione viene richiesta quando serve alla relativa funzionalità." },
+  "privacy.posizione": { t: "Posizione", g: "privacy", s: "La posizione serve per trovare eventi vicino a te." },
+  "privacy.fotocamera": { t: "Fotocamera", g: "privacy", s: "La fotocamera serve per scattare foto e verificare il profilo." },
+  "privacy.galleria": { t: "Galleria", g: "privacy", s: "La galleria serve per caricare le tue fotografie." },
+  "privacy.microfono": { t: "Microfono", g: "privacy", s: "Il microfono serve per utilizzare le funzioni vocali dell'assistente." },
+  "privacy.notifiche": { t: "Notifiche", g: "privacy", s: "Le notifiche servono per ricevere aggiornamenti su eventi, messaggi e partecipazioni." },
+  "privacy.autorizzazioni": { t: "Autorizzazioni", g: "privacy", s: "Ogni autorizzazione viene richiesta quando serve alla relativa funzionalità. Puoi gestirla anche dalle impostazioni del telefono." },
+  "privacy.condizioni": { t: "Condizioni di utilizzo", g: "privacy", s: "Puoi consultare le condizioni di utilizzo dalle impostazioni." },
+  "privacy.informativa": { t: "Informativa sulla privacy", g: "privacy", s: "Puoi consultare l'informativa sulla privacy dalle impostazioni. I tuoi dati vengono trattati secondo l'informativa e i consensi prestati." },
+  "privacy.dati": { t: "I tuoi dati", g: "privacy", s: "I tuoi dati vengono trattati secondo l'informativa sulla privacy e i consensi prestati." },
+};
+
+const HELP_ALIAS = {
+  "Posti": "crea.partecipanti",
+  "Età minima e massima": "crea.accesso",
+  "Come si entra": "crea.accesso",
+  "Richieste da approvare": "crea.approvazione",
+  "Scadenza iscrizioni": "crea.scadenza",
+  "Ripetizione": "crea.date",
+  "Posizione": "privacy.posizione",
+  "Fotocamera": "privacy.fotocamera",
+  "Galleria": "privacy.galleria",
+  "Microfono": "privacy.microfono",
+  "Notifiche": "privacy.notifiche",
+};
+

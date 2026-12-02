@@ -1,9 +1,11 @@
-/* FUORI — client. Nessuna dipendenza esterna. */
+/* FUORI — client. Nessuna dipendenza esterna.
+   Il codice vive qui, nei moduli di src/modules: build.sh li unisce in src/app.js
+   (che è un file generato) e poi lo minifica. Le modifiche si fanno nei moduli. */
 "use strict";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "677";
+const VERSION = "678";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -207,6 +209,8 @@ async function askStreamed(text, history, onDelta) {
 }
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// la spunta blu: una sola forma in tutta l'app
+const vcheck = (on) => (on ? '<span class="vcheck" title="Utente verificato">✓</span>' : "");
 // un solo cuore per tutta l'app: stessa forma, stessa misura, mai schiacciato
 const heartIcon = (pieno) => `<svg class="ic-heart" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20.6C9.1 18.6 2.8 13.9 2.8 8.9c0-3 2.2-5.1 4.9-5.1 1.8 0 3.5 1 4.3 2.6.8-1.6 2.5-2.6 4.3-2.6 2.7 0 4.9 2.1 4.9 5.1 0 5-6.3 9.7-9.2 11.7z" fill="${pieno ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>`;
 
@@ -1033,6 +1037,45 @@ function renderList() {
   }
   $("#moreBtn").hidden = !cursor || Boolean(term);
   paintMoodSay();
+  caricaHomePassati();
+}
+
+// in fondo alla home: quello che è appena successo, senza rubare il posto a quello che arriva
+let homePastAt = 0;
+async function caricaHomePassati() {
+  const box = $("#homePast");
+  if (!box) return;
+  // con un filtro o una ricerca accesa i ricordi non c'entrano
+  if (cat || actFilter || q.trim() || onlySaved || onlyMood) { box.hidden = true; return; }
+  if (Date.now() - homePastAt < 10 * 60 * 1000) { box.hidden = !box.innerHTML; return; }
+  homePastAt = Date.now();
+  let d = null;
+  try {
+    d = await api("/past?limit=4");
+  } catch {
+    return;
+  }
+  const lista = (d && d.passati) || [];
+  if (!lista.length) {
+    box.hidden = true;
+    return;
+  }
+  const giorno = (ms) => new Intl.DateTimeFormat(LOCALES[lang], { day: "numeric", month: "short" }).format(new Date(ms));
+  box.innerHTML =
+    `<p class="sec">Appena successo</p>` +
+    lista
+      .map(
+        (x) =>
+          `<button class="hp-row" type="button" data-ricordi="1"><span class="hp-em" aria-hidden="true">${catIcon(x.cat)}</span><span class="hp-t"><b>${esc(x.cosa || "Evento")}</b><span>${esc(
+            [giorno(x.quando), x.zona, x.persone ? x.persone + (x.persone === 1 ? " persona" : " persone") : ""].filter(Boolean).join(" · ")
+          )}</span></span></button>`
+      )
+      .join("") +
+    `<button class="btn ghost wide" type="button" data-ricordi="1">Vedi tutti i ricordi</button>`;
+  box.hidden = false;
+  box.onclick = (e) => {
+    if (e.target.closest("[data-ricordi]")) openPassati();
+  };
 }
 
 // "salsa", "laser game": se è un'attività che conosciamo, non è una ricerca a vuoto
@@ -2598,6 +2641,9 @@ function openPerson(p) {
       <span class="avatar">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : esc((p.name || "?")[0].toUpperCase())}</span>
       <div class="prof-id"><p class="prof-name">${esc(p.name)}${p.verified ? '<span class="vcheck" title="Utente verificato">✓</span>' : ""}</p><p class="hint">${esc(meta)}</p></div>
     </div>
+    <div id="profStorie"></div>
+    <div id="profTrofei"></div>
+    <div id="profGriglia"></div>
     ${p.bio ? `<p class="sec">${esc(t("prof.bio"))}</p><p class="about">${esc(p.bio)}</p>` : ""}
     ${p.lookingFor ? `<p class="sec">${esc(t("prof.looking"))}</p><p class="about">${esc(p.lookingFor)}</p>` : ""}
     ${p.done ? `<p class="sec">${esc(t("prof.done"))}</p><p class="about">${esc(p.done)}</p>` : ""}`;
@@ -2637,6 +2683,7 @@ function openPerson(p) {
     suoiBtn.remove();
   };
   show("person");
+  caricaExtraPersona(p);
   caricaEventiPassati(p);
 }
 
@@ -2667,6 +2714,211 @@ async function caricaEventiPassati(p) {
       )
       .join("");
   box.insertAdjacentHTML("beforeend", html);
+}
+
+/* ---------- la scheda di una persona: numeri, trofei, storie, foto ---------- */
+// Una sola richiesta riempie tutto: la scheda si apre subito e si completa da sola.
+let personaAperta = "";
+
+async function caricaExtraPersona(p) {
+  personaAperta = (p && p.device) || "";
+  if (!p || !p.device) return;
+  const storie = $("#profStorie");
+  const trofei = $("#profTrofei");
+  const griglia = $("#profGriglia");
+  let d = null;
+  try {
+    d = await api(`/person/extra?device=${encodeURIComponent(p.device)}&viewer=${encodeURIComponent(device)}`);
+  } catch {
+    return;
+  }
+  // se nel frattempo hai aperto un'altra persona, quello che è arrivato non serve più
+  if (!d || personaAperta !== p.device) return;
+
+  // storie: "ora" (la persona) e poi i momenti vissuti
+  if (storie) {
+    const frames = [];
+    frames.push({
+      photo: p.photo || "",
+      name: p.name || "",
+      title: p.name || "",
+      sub: [p.city, p.age ? p.age + " anni" : ""].filter(Boolean).join(" · ") || "Su FUORI",
+      emoji: "✨",
+    });
+    for (const s of d.storie || []) {
+      frames.push({
+        photo: s.photo || "",
+        name: p.name || "",
+        title: s.title || "",
+        sub: [s.role === "host" ? "l'ha creato" : "c'era", s.place || "", s.startsAt ? new Date(s.startsAt).toLocaleDateString("it-IT", { month: "short", year: "numeric" }) : ""]
+          .filter(Boolean)
+          .join(" · "),
+        emoji: catIcon(s.category),
+      });
+    }
+    storie.innerHTML = `<div class="stories">${frames
+      .map(
+        (f, i) =>
+          `<button class="story" type="button" data-story="${i}" aria-label="${esc(f.title || "Storia")}"><span class="s-ring${f.photo ? " has" : ""}"><span class="s-in">${f.photo ? `<img src="${esc(f.photo)}" alt="" loading="lazy" decoding="async">` : esc(f.emoji || "✨")}</span></span><span class="s-lab">${esc(i === 0 ? "Ora" : f.title || "Momento")}</span></button>`
+      )
+      .join("")}</div>`;
+    storie.querySelectorAll("[data-story]").forEach((b) => {
+      b.onclick = () => apriStoria(frames, Number(b.dataset.story) || 0);
+    });
+  }
+
+  // trofei: quelli presi si accendono, gli altri dicono cosa manca
+  if (trofei) {
+    const lista = d.trophies || [];
+    const presi = lista.filter((x) => x.got).length;
+    trofei.innerHTML = lista.length
+      ? `<p class="sec">Trofei · ${presi}/${lista.length}</p><div class="troph-row">${lista
+          .map(
+            (x) =>
+              `<button class="troph ${x.got ? "got" : "off"}" type="button" data-trofeo="${esc(x.id)}" title="${esc(x.che || "")}"><span class="t-emoji">${x.emoji}</span><span class="t-name">${esc(x.nome)}</span></button>`
+          )
+          .join("")}</div>`
+      : "";
+    trofei.querySelectorAll("[data-trofeo]").forEach((b) => {
+      const x = lista.find((y) => y.id === b.dataset.trofeo);
+      if (!x) return;
+      b.onclick = () =>
+        toast(
+          x.got
+            ? `${x.emoji} ${x.nome}: ${x.che}`
+            : `${x.emoji} ${x.nome} — ${x.che} (${Math.min(x.now || 0, x.need || 1)}/${x.need || 1})`
+        );
+    });
+  }
+
+  // le foto pubblicate: tre per fila, come una griglia
+  if (griglia) {
+    const posts = d.posts || [];
+    griglia.innerHTML = posts.length
+      ? `<p class="sec">Foto · ${posts.length}</p><div class="pgrid">${posts
+          .map(
+            (x, i) =>
+              `<button class="pg" type="button" data-pg="${i}"><img src="${esc(x.photo)}" alt="${esc(x.caption || "Foto")}" loading="lazy" decoding="async"><span class="pg-l">${heartIcon(true)} ${x.likes || 0}</span></button>`
+          )
+          .join("")}</div>`
+      : `<p class="hint">Non ha ancora pubblicato foto nella community.</p>`;
+    griglia.querySelectorAll("[data-pg]").forEach((b) => {
+      b.onclick = () => {
+        const x = posts[Number(b.dataset.pg) || 0];
+        if (!x) return;
+        vediFoto(x.photo, x.caption || "", b.querySelector("img"));
+      };
+    });
+  }
+}
+
+// le storie a tutto schermo: si guardano da sole e si toccano per cambiare
+let storiaDati = [];
+let storiaIdx = 0;
+let storiaT = null;
+
+function apriStoria(dati, inizio) {
+  if (!dati || !dati.length) return;
+  storiaDati = dati;
+  storiaIdx = Math.max(0, Number(inizio) || 0);
+  let box = $("#storyView");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "storyView";
+    box.className = "story-view";
+    box.innerHTML = `<div class="sv-bars"></div><div class="sv-top"><span class="sv-name"></span><button class="sv-x" type="button" aria-label="Chiudi">×</button></div><div class="sv-photo"></div><div class="sv-cap"><b></b><span></span></div><button class="sv-nav sv-prev" type="button" aria-label="Prima">‹</button><button class="sv-nav sv-next" type="button" aria-label="Dopo">›</button>`;
+    document.body.appendChild(box);
+    box.querySelector(".sv-x").onclick = chiudiStoria;
+    box.querySelector(".sv-prev").onclick = (e) => { e.stopPropagation(); passoStoria(-1); };
+    box.querySelector(".sv-next").onclick = (e) => { e.stopPropagation(); passoStoria(1); };
+  }
+  box.hidden = false;
+  document.body.style.overflow = "hidden";
+  disegnaStoria();
+}
+
+function disegnaStoria() {
+  const box = $("#storyView");
+  if (!box) return;
+  const f = storiaDati[storiaIdx] || {};
+  box.querySelector(".sv-bars").innerHTML = storiaDati
+    .map((_, i) => `<span class="sv-bar ${i < storiaIdx ? "done" : i === storiaIdx ? "on" : ""}"><i></i></span>`)
+    .join("");
+  box.querySelector(".sv-name").textContent = f.name || "";
+  box.querySelector(".sv-photo").innerHTML = f.photo
+    ? `<img src="${esc(f.photo)}" alt="" decoding="async">`
+    : `<span class="sv-emoji">${f.emoji || "✨"}</span>`;
+  box.querySelector(".sv-cap b").textContent = f.title || "";
+  box.querySelector(".sv-cap span").textContent = f.sub || "";
+  clearTimeout(storiaT);
+  const on = box.querySelector(".sv-bar.on i");
+  if (on) on.style.animation = "svFill 6s linear forwards";
+  storiaT = setTimeout(() => passoStoria(1), 6000);
+}
+
+function passoStoria(d) {
+  const n = storiaDati.length;
+  if (!n) return chiudiStoria();
+  storiaIdx += d;
+  if (storiaIdx < 0) { storiaIdx = 0; return disegnaStoria(); }
+  if (storiaIdx >= n) return chiudiStoria();
+  disegnaStoria();
+}
+
+function chiudiStoria() {
+  clearTimeout(storiaT);
+  const box = $("#storyView");
+  if (box) {
+    box.hidden = true;
+    const i = box.querySelector(".sv-photo img");
+    if (i) i.removeAttribute("src");
+  }
+  storiaDati = [];
+  storiaIdx = 0;
+  const big = $("#fotoBig");
+  if (!openSheets.size && (!big || big.hidden)) document.body.style.overflow = "";
+}
+
+// il tuo profilo: numeri, trofei e le tue foto, senza uscire dalla finestra
+async function caricaMioProfilo() {
+  const box = $("#myProfileExtra");
+  if (!box || !person) return;
+  box.innerHTML = `<p class="hint">Un attimo: carico i tuoi numeri.</p>`;
+  let d = null;
+  try {
+    d = await api(`/person/extra?device=${encodeURIComponent(device)}&viewer=${encodeURIComponent(device)}`);
+  } catch {}
+  if (!box.isConnected) return;
+  if (!d) { box.innerHTML = ""; return; }
+  const c = d.counts || {};
+  const lista = d.trophies || [];
+  const presi = lista.filter((x) => x.got).length;
+  const posts = d.posts || [];
+  box.innerHTML = `
+    <div class="my-num">
+      <span><b>${c.creati || 0}</b>creati</span>
+      <span><b>${c.dentro || 0}</b>partecipati</span>
+      <span><b>${c.post || 0}</b>foto</span>
+      <span><b>${c.like || 0}</b>❤</span>
+    </div>
+    ${lista.length ? `<p class="sec">Trofei · ${presi}/${lista.length}</p><div class="troph-row">${lista.map((x) => `<button class="troph ${x.got ? "got" : "off"}" type="button" title="${esc(x.che || "")}"><span class="t-emoji">${x.emoji}</span><span class="t-name">${esc(x.nome)}</span></button>`).join("")}</div>` : ""}
+    ${posts.length ? `<p class="sec">Le tue foto · ${posts.length}</p><div class="pgrid">${posts.map((x) => `<button class="pg" type="button"><img src="${esc(x.photo)}" alt="${esc(x.caption || "Foto")}" loading="lazy" decoding="async"><span class="pg-l">${heartIcon(true)} ${x.likes || 0}</span></button>`).join("")}</div>` : `<p class="hint">Non hai ancora pubblicato foto: dalla Community puoi aggiungerne una.</p>`}`;
+  box.querySelectorAll(".troph").forEach((b, i) => {
+    const x = lista[i];
+    if (!x) return;
+    b.onclick = () =>
+      toast(
+        x.got
+          ? `${x.emoji} ${x.nome}: ${x.che}`
+          : `${x.emoji} ${x.nome} — ${x.che} (${Math.min(x.now || 0, x.need || 1)}/${x.need || 1})`
+      );
+  });
+  box.querySelectorAll(".pg").forEach((b, i) => {
+    const x = posts[i];
+    const img = b.querySelector("img");
+    if (!x || !img) return;
+    b.onclick = () => vediFoto(x.photo, x.caption || "", img);
+  });
 }
 
 /* ---------- chat ---------- */
@@ -3785,6 +4037,7 @@ function openProfile() {
   const img = $("#profilePhoto");
   if (person.photo) { img.src = person.photo; img.style.display = "block"; } else { img.removeAttribute("src"); img.style.display = "none"; }
   renderProfileBadges();
+  caricaMioProfilo();
   show("profile");
   // il pannello deve essere visibile per misurare il nome
   requestAnimationFrame(() => fitProfileName());
@@ -4196,6 +4449,8 @@ const HELP_ALIAS = {
 
 /* ---------- un "?" in ogni zona e accanto a ogni funzione ---------- */
 const AIUTO_ZONA = {
+  create: "crea",
+  post: "community",
   profile: "profilo",
   register: "profilo.registrazione",
   login: "profilo.registrazione",
@@ -7938,7 +8193,7 @@ let fotoScorsa = false;
 // le foto dello stesso gruppo: la scheda in home, il dettaglio, la griglia delle verifiche
 function fotoDelGruppo(img) {
   try {
-    const gruppo = img && img.closest && img.closest(".det-photos, .ev-photos, .foto-grid");
+    const gruppo = img && img.closest && img.closest(".det-photos, .ev-photos, .foto-grid, .pgrid");
     if (gruppo) {
       const imgs = [...gruppo.querySelectorAll("img")].filter((i) => i.getAttribute("src"));
       if (imgs.length > 1) return imgs;
@@ -8257,6 +8512,8 @@ function cardSegnalazione(s) {
     segBlocco("Come si risolve", s.come, "") +
     (s.cosa && s.testo !== s.cosa ? segBlocco("La segnalazione", s.testo, "piccola") : "");
 
+  // la stessa cosa segnalata dieci volte è una sola cosa da sistemare
+  const volte = Number(s.volte) > 1 ? `<span class="seg-stato volte" title="Segnalata ${s.volte} volte">×${s.volte}</span>` : "";
   const richiesta = richiestaSeg(s);
 
   const pulsanti = [];
@@ -8275,7 +8532,7 @@ function cardSegnalazione(s) {
   }
 
   return `<div class="seg-card${stato === "risolta" ? " chiusa" : ""}" data-seg="${s.id}">
-    <div class="seg-top">${chi}<b>${esc(s.chi)}</b>${etichettaStato}<span class="seg-tipo ${esc(s.tipo)}">${esc(tipo)}</span></div>
+    <div class="seg-top">${chi}<b>${esc(s.chi)}</b>${etichettaStato}${volte}<span class="seg-tipo ${esc(s.tipo)}">${esc(tipo)}</span></div>
     <div class="seg-quando">${dayShort(s.quando)} ${oraShort(s.quando)}${s.dove ? ` · ${esc(s.dove)}` : ""}${
       s.email && s.email !== s.chi ? ` · ${esc(s.email)}` : ""
     }</div>
@@ -8334,7 +8591,17 @@ async function disegnaSegnalazioni(zitta) {
     box.innerHTML = `<p class="muted">${esc(t("seg.vuoto"))}</p>`;
     return;
   }
-  const lista = tutte.filter((s) => (s.stato || "nuova") === segTab);
+  // la stessa segnalazione arrivata più volte diventa una sola riga: tengo la più recente
+  // e dico quante volte è arrivata, così la lista resta leggibile
+  const gruppi = new Map();
+  for (const s of tutte.filter((x) => (x.stato || "nuova") === segTab)) {
+    const chiave =
+      String(s.testo || "").toLowerCase().replace(/\s+/g, " ").trim().slice(0, 160) + "|" + String(s.tipo || "");
+    const gia = gruppi.get(chiave);
+    if (gia) gia.volte = (Number(gia.volte) || 1) + 1;
+    else gruppi.set(chiave, { ...s, volte: 1 });
+  }
+  const lista = [...gruppi.values()];
   const mie = tutte.filter((s) => s.azione && s.stato !== "risolta");
   box.innerHTML =
     (mie.length

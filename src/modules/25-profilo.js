@@ -1,0 +1,255 @@
+/* ---------- profilo ---------- */
+function renderPhotoBad() {
+  const box = $("#photoBadBox");
+  if (box) box.hidden = !person?.photoBad;
+}
+
+function renderProfileBadges() {
+  renderPhotoBad();
+  const box = $("#profileBadges");
+  if (!box) return;
+  box.innerHTML =
+    `<span class="badge ${person?.photo ? "ok" : "todo"}">${esc(person?.photo ? t("prof.withPhoto") : t("prof.noPhoto"))}</span>` +
+    (person?.verified
+      ? `<span class="badge ok">${esc(t("badge.verified"))}</span>`
+      : person?.facePending
+      ? `<span class="badge todo">${esc(t("verify.pending"))}</span>`
+      : "");
+}
+
+// il nome si adatta alla sua lunghezza: la spunta resta sempre sulla stessa riga
+function fitProfileName() {
+  const el = $("#profileName");
+  if (!el) return;
+  const txt = el.querySelector(".pn-text");
+  el.style.fontSize = "20px";
+  if (!txt) return;
+  let size = 20;
+  // scende mezzo punto per volta finché nome e spunta stanno insieme
+  while (size > 13.5 && txt.scrollWidth > txt.clientWidth + 1) {
+    size -= 0.5;
+    el.style.fontSize = size + "px";
+  }
+}
+
+function openProfile() {
+  if (!person) { openRegister(); return; }
+  const set = (sel, v) => { const el = $(sel); if (el) el.value = v || ""; };
+  $("#profileName").innerHTML =
+    `<span class="pn-text">${esc([person.firstName, person.lastName].filter(Boolean).join(" ") || t("prof.title"))}</span>` +
+    (person.verified ? '<span class="vcheck" title="Utente verificato">✓</span>' : "");
+  set("#profileBio", person.bio);
+  set("#profileLooking", person.lookingFor);
+  set("#profileDone", person.done);
+  set("#profileAge", person.age);
+  $("#profileSex").value = person.sex || "n";
+  const img = $("#profilePhoto");
+  if (person.photo) { img.src = person.photo; img.style.display = "block"; } else { img.removeAttribute("src"); img.style.display = "none"; }
+  renderProfileBadges();
+  caricaMioProfilo();
+  show("profile");
+  // il pannello deve essere visibile per misurare il nome
+  requestAnimationFrame(() => fitProfileName());
+  ricordaPannello("profile");
+}
+
+async function saveProfile() {
+  if (!person) return;
+  const body = {
+    email: person.email,
+    bio: $("#profileBio").value.trim(),
+    lookingFor: $("#profileLooking").value.trim(),
+    done: $("#profileDone").value.trim(),
+    age: Number($("#profileAge").value) || null,
+    sex: $("#profileSex").value,
+    device,
+  };
+  try {
+    await api("/profile", { method: "POST", body: JSON.stringify(body) });
+    person = { ...person, ...body };
+    save(K.person, person);
+    toast(t("prof.saved"));
+    hide("profile");
+    if (active) openDetail(active.event.id);
+  } catch (err) {
+    toastErr(err.data?.error || t("toast.error"));
+  }
+}
+
+let cropState = null;
+
+function openCrop(file) {
+  if (!person) return;
+  const fr = new FileReader();
+  fr.onerror = () => toast(t("prof.photoErr"));
+  fr.onload = () => {
+    const img = new Image();
+    img.onerror = () => toast(t("prof.photoErr"));
+    img.onload = async () => {
+      cropState = { img, z: 1, ox: 0, oy: 0 };
+      const zoom = $("#cropZoom");
+      if (zoom) zoom.value = "1";
+      hide("profile");
+      show("crop");
+      requestAnimationFrame(() => drawCrop());
+      // se il telefono sa trovarmi la faccia, la metto al centro e la ingrandisco io:
+      // così nella foto profilo si vede la faccia, non una figura intera a caso
+      try {
+        if ("FaceDetector" in window) {
+          const fd = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 1 });
+          const volti = await fd.detect(img);
+          const bb = volti && volti[0] && volti[0].boundingBox;
+          const c = $("#cropCanvas");
+          if (bb && c && bb.height > 8) {
+            const base = Math.max(c.width / img.width, c.height / img.height);
+            // la faccia deve occupare circa metà del riquadro
+            const s = (c.width * 0.5) / bb.height;
+            const z = Math.min(3, Math.max(1, s / base));
+            cropState.z = Math.round(z * 100) / 100;
+            const k = base * cropState.z;
+            cropState.ox = c.width / 2 - (bb.x + bb.width / 2) * k;
+            cropState.oy = c.height / 2 - (bb.y + bb.height / 2) * k;
+            if (zoom) zoom.value = String(cropState.z);
+            drawCrop();
+          }
+        }
+      } catch {}
+    };
+    img.src = fr.result;
+  };
+  fr.readAsDataURL(file);
+}
+
+function cropGeom() {
+  const c = $("#cropCanvas");
+  const W = c.width;
+  const H = c.height;
+  const { img, z } = cropState;
+  const base = Math.max(W / img.width, H / img.height);
+  const s = base * z;
+  const w = img.width * s;
+  const h = img.height * s;
+  const mx = Math.max(0, (w - W) / 2);
+  const my = Math.max(0, (h - H) / 2);
+  cropState.ox = Math.min(mx, Math.max(-mx, cropState.ox || 0));
+  cropState.oy = Math.min(my, Math.max(-my, cropState.oy || 0));
+  return { W, H, w, h, x: (W - w) / 2 + cropState.ox, y: (H - h) / 2 + cropState.oy };
+}
+
+function drawCrop() {
+  if (!cropState) return;
+  const c = $("#cropCanvas");
+  const ctx = c.getContext("2d");
+  const g = cropGeom();
+  ctx.fillStyle = "#0d0d0d";
+  ctx.fillRect(0, 0, g.W, g.H);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(cropState.img, g.x, g.y, g.w, g.h);
+}
+
+async function confirmCrop() {
+  if (!cropState) return;
+  const btn = $("#cropOk");
+  btn.disabled = true;
+  btn.textContent = t("crop.working");
+  try {
+    const OUT = 720;
+    const g = cropGeom();
+    const k = OUT / g.W;
+    const out = document.createElement("canvas");
+    out.width = OUT;
+    out.height = OUT;
+    const ctx = out.getContext("2d");
+    ctx.fillStyle = "#0d0d0d";
+    ctx.fillRect(0, 0, OUT, OUT);
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(cropState.img, g.x * k, g.y * k, g.w * k, g.h * k);
+    const dataUrl = out.toDataURL("image/jpeg", 0.92);
+    cropState = null;
+    hide("crop");
+    await sendPhoto(dataUrl);
+  } catch (err) {
+    toastErr(err.data?.error || t("prof.photoErr"));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = t("crop.ok");
+  }
+}
+
+// dice a voce alta che la foto si sta caricando, così non sembra che non sia successo niente
+function photoState(testo) {
+  let el = document.getElementById("photoState");
+  if (!el) {
+    el = document.createElement("p");
+    el.id = "photoState";
+    el.className = "hint";
+    const img = $("#profilePhoto");
+    const dove = img && img.parentElement ? img.parentElement : document.querySelector("#profile .sheet-in");
+    if (dove) dove.appendChild(el);
+  }
+  el.textContent = testo;
+  el.hidden = false;
+  return el;
+}
+
+async function sendPhoto(dataUrl) {
+  const stato = photoState("Sto caricando la foto…");
+  try {
+    const r = await api("/profile/photo", { method: "POST", body: JSON.stringify({ email: person.email, data: dataUrl, device }) });
+    person.photo = r.photo;
+    person.photoBad = false;
+    // foto nuova = la verifica va rifatta su questa foto
+    person.verified = false;
+    person.facePending = false;
+    save(K.person, person);
+    const img = $("#profilePhoto");
+    img.src = person.photo;
+    img.style.display = "block";
+    vShotData = "";
+    const vImg = $("#vShot");
+    if (vImg) vImg.hidden = true;
+    syncMe();
+    paintOwner();
+    renderProfileBadges();
+    paintVerify();
+    if (stato) stato.textContent = "Foto caricata. Ora verifica il viso: due minuti e sei a posto.";
+    toast(t("prof.photoVerify"));
+    avvisoLungo(
+      "Foto caricata, manca la verifica",
+      "Adesso fai la verifica del viso: è un selfie veloce. Senza la verifica non puoi creare eventi né partecipare.",
+      { label: "Fai la verifica", run: () => openVerify() }
+    );
+    refreshMe();
+  } catch (err) {
+    if (stato) stato.textContent = err.data?.error || "Non sono riuscito a caricarla: riprova.";
+    if (err.status === 400 && /persona vera/i.test(String(err.data?.error || ""))) {
+      person.photoBad = true;
+      save(K.person, person);
+      renderProfileBadges();
+    }
+    toastErr(err.data?.error || t("prof.photoErr"));
+  }
+}
+
+function shrink(file, max, quality) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onerror = reject;
+    fr.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const w = Math.round(img.width * scale);
+        const h = Math.round(img.height * scale);
+        const c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        c.getContext("2d").drawImage(img, 0, 0, w, h);
+        resolve(c.toDataURL("image/jpeg", quality));
+      };
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+

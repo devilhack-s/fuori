@@ -1,0 +1,220 @@
+/* ---------- v655: la mascotte sta ferma in basso a destra ----------
+   Il JS le dice solo dove parcheggiarsi (--mx/--my): all'avvio e quando apri
+   o chiudi la chat. Per il resto non si muove piu' mentre navighi l'app. */
+let mfX = 0;
+let mfY = 0;
+let mfBollaT = 0;
+let mfPosaT = 0;
+let mfIdleT = 0;
+let mfIdleGiri = 0;
+let mfPronto = false;
+const mfHintVisti = new Set();
+
+// una frase di contesto per i pannelli che si aprono davvero spesso
+const MF_HINT = {
+  create: "Qui decidi tu: nome, giorno e posto. Ci vuole un minuto.",
+  assistant: "Scrivimi che serata ti va e ti cerco qualcosa io.",
+  mapSheet: "Sposta la mappa: gli eventi vicini si accendono da soli.",
+  fav: "Qui resta quello che hai messo da parte, senza fretta.",
+  register: "Bastano due dati e sei dentro: poi crei anche i tuoi eventi.",
+};
+
+/* v667: le frasi dipendono da quello che la mascotte ha verificato davvero.
+   Prima erano fisse e dicevano "c'è qualcosa qui vicino" anche quando non
+   c'era niente. Adesso: "si" solo con eventi trovati ora, "no" con consigli
+   su cosa fare o creare, "?" senza affermare nulla. Mai due volte di fila. */
+const MF_IDLE_PIENO = [
+  "Ho controllato: c'è qualcosa a meno di 10 km. Ti va di vederlo?",
+  "Ci sono eventi qui vicino, non tanti ma veri. Te li mostro?",
+  "Prima di parlare ho guardato la mappa: qualcosa c'è. Lo apriamo?",
+];
+
+const MF_IDLE_VUOTO = [
+  "Qui non c'è ancora niente in programma. Un caffè con qualcuno del quartiere? Puoi crearlo tu.",
+  "Zona tranquilla: nessun evento. Se ti va una camminata o una partita a carte, la apri tu in un minuto.",
+  "Niente in programma qui intorno. Un aperitivo, una mostra, un giro in bici: scegli tu e lo crei.",
+  "Non ci sono eventi vicini. È il momento buono per inventarne uno piccolo, con due persone.",
+];
+
+const MF_IDLE_NOTO = [
+  "Non riesco a vedere la mappa adesso. Dimmi la zona e ti dico cosa c'è.",
+  "Per dirti cosa c'è qui vicino mi serve la tua posizione. La attivi?",
+];
+
+let mfIdleSacco = { fonte: null, idx: [] };
+
+function mfIdleFrase(stato) {
+  const fonte = stato === "si" ? MF_IDLE_PIENO : stato === "no" ? MF_IDLE_VUOTO : MF_IDLE_NOTO;
+  if (mfIdleSacco.fonte !== fonte) mfIdleSacco = { fonte, idx: [] };
+  if (!mfIdleSacco.idx.length) {
+    const idx = fonte.map((_, i) => i);
+    for (let i = idx.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [idx[i], idx[j]] = [idx[j], idx[i]];
+    }
+    mfIdleSacco.idx = idx;
+  }
+  return fonte[mfIdleSacco.idx.pop()] || "";
+}
+
+// riguarda la mappa solo se l'ultimo controllo è vecchio: niente richieste a raffica
+async function mascotViciniFresco(maxEtaMs) {
+  if (Date.now() - mascotViciniQuando < (maxEtaMs || 90000)) return mascotViciniStato;
+  await mascotteCerca();
+  return mascotViciniStato;
+}
+
+function mfLato() {
+  const b = $("#aiBtn");
+  return (b && b.offsetWidth) || 54;
+}
+
+function mfVai(x, y) {
+  const b = $("#aiBtn");
+  if (!b) return;
+  const lato = mfLato();
+  const vw = window.innerWidth || 360;
+  const vh = window.innerHeight || 640;
+  mfX = Math.max(2, Math.min(vw - lato - 2, Math.round(x)));
+  mfY = Math.max(2, Math.min(vh - lato - 2, Math.round(y)));
+  b.classList.add("mf-mobile");
+  // la prima volta la mettiamo li' senza farla sfrecciare da un angolo all'altro
+  if (!mfPronto) {
+    mfPronto = true;
+    b.style.transition = "none";
+    setTimeout(() => { b.style.transition = ""; }, 160);
+  }
+  b.style.setProperty("--mx", mfX + "px");
+  b.style.setProperty("--my", mfY + "px");
+  mfBollaDove();
+}
+
+// la bolla sta sopra la mascotte, o sotto se sopra non c'è spazio
+function mfBollaDove() {
+  const b = $("#mascotBubble");
+  const btn = $("#aiBtn");
+  if (!b || !btn || b.hidden) return;
+  const r = btn.getBoundingClientRect();
+  if (!r.width && !r.height) return;
+  const vw = window.innerWidth || 360;
+  const vh = window.innerHeight || 640;
+  const larg = Math.min(280, Math.round(vw * 0.72));
+  b.classList.add("mb-mobile");
+  b.style.maxWidth = larg + "px";
+  const alt = b.offsetHeight || 74;
+  let bx = r.right - larg;
+  let by = r.top - alt - 8;
+  if (by < 8) by = r.bottom + 8;
+  bx = Math.max(8, Math.min(vw - larg - 8, bx));
+  by = Math.max(8, Math.min(vh - alt - 8, by));
+  b.style.setProperty("--bx", Math.round(bx) + "px");
+  b.style.setProperty("--by", Math.round(by) + "px");
+}
+
+function chiudiBolla() {
+  const b = $("#mascotBubble");
+  if (b) b.hidden = true;
+  if (mfBollaT) { clearTimeout(mfBollaT); mfBollaT = 0; }
+  if (mfPosaT) { clearTimeout(mfPosaT); mfPosaT = 0; }
+  mascotteUmore("");
+}
+
+// parla in bolla; con "tieniPosa" non le cambia l'espressione (sollievo, ecc.)
+function mfDici(testo, ms, tipo, tieniPosa) {
+  const b = $("#mascotBubble");
+  const tx = $("#mascotTxt");
+  if (!b || !tx || !testo) return;
+  tx.textContent = testo;
+  b.dataset.esito = "";
+  b.classList.toggle("mb-info", tipo === "info");
+  b.hidden = false;
+  mfBollaDove();
+  if (!tieniPosa) mascotteUmore("chat");
+  if (mfBollaT) clearTimeout(mfBollaT);
+  mfBollaT = setTimeout(() => { mfBollaT = 0; chiudiBolla(); }, ms || 5200);
+}
+
+function mfDentro(id) {
+  const el = document.getElementById(id);
+  if (!el || el.hidden) return null;
+  const box = el.querySelector(".sheet-in") || el;
+  const r = box.getBoundingClientRect();
+  if (!r || (!r.width && !r.height)) return null;
+  return r;
+}
+
+function mfBaseBasso() {
+  const vh = window.innerHeight || 640;
+  const dock = document.getElementById("dock") || document.querySelector(".dock");
+  const dr = dock ? dock.getBoundingClientRect() : null;
+  return dr && dr.top > 0 && dr.top < vh ? dr.top : vh - 96;
+}
+
+/* v655: la mascotte non gira piu' per l'app.
+   Sta ferma in basso a destra; si sposta solo quando la tocchi e si apre
+   la chat, e allora si affaccia sul bordo del pannello finche' lo chiudi. */
+function mascotteSegui() {
+  const btn = $("#aiBtn");
+  if (!btn) return;
+  btn.classList.add("mf-mobile");
+  const lato = mfLato();
+  const vw = window.innerWidth || 360;
+  const sopra = strati[strati.length - 1];
+  const r = sopra === "assistant" ? mfDentro(sopra) : null;
+  const x = vw - lato - 12;
+  const y = r ? Math.max(6, r.top - lato - 8) : Math.max(6, mfBaseBasso() - lato - 12);
+  mfVai(x, y);
+}
+
+function mfRidimensiona() {
+  mascotteSegui();
+}
+
+// se resti fermo dentro l'app, ogni tanto butta li' una frase
+function mfSveglia() {
+  if (mfIdleT) clearTimeout(mfIdleT);
+  mfIdleT = setTimeout(mfIdle, 30000);
+}
+
+async function mfIdle() {
+  mfIdleT = 0;
+  mfSveglia();
+  if (mascotChiusaOra || mfIdleGiri >= 3) return;
+  if (document.hidden) return;
+  const b = $("#mascotBubble");
+  if (b && !b.hidden) return;
+  const a = document.activeElement;
+  if (a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable)) return;
+  if (strati.indexOf("assistant") >= 0) return;
+  mfIdleGiri++;
+  // prima guarda, poi parla: se non ha potuto verificare non afferma niente
+  const stato = await mascotViciniFresco(90000);
+  const b2 = $("#mascotBubble");
+  if (mascotChiusaOra || document.hidden || (b2 && !b2.hidden)) return;
+  const frase = mfIdleFrase(stato);
+  if (frase) mfDici(frase, 8000, "info");
+}
+
+function mfHint(id) {
+  const testo = MF_HINT[id];
+  if (!testo || mfHintVisti.has(id) || mascotChiusaOra) return;
+  mfHintVisti.add(id);
+  setTimeout(() => {
+    if (mascotChiusaOra || document.hidden) return;
+    const b = $("#mascotBubble");
+    // il primo avviso (quello con Sì/No) ha la precedenza
+    if (b && !b.hidden && !b.classList.contains("mb-info")) return;
+    mfDici(testo, 6500, "info");
+  }, 900);
+}
+
+function mfAvvia() {
+  mascotteSegui();
+  document.addEventListener("pointerdown", mfSveglia, { passive: true });
+  document.addEventListener("keydown", mfSveglia);
+  document.addEventListener("wheel", mfSveglia, { passive: true });
+  window.addEventListener("resize", mfRidimensiona);
+  window.addEventListener("orientationchange", mfRidimensiona);
+  mfSveglia();
+}
+

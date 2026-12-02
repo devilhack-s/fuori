@@ -3,6 +3,14 @@
 set -e
 cd "$(dirname "$0")"
 node tools/build-content.js
+
+# il client è diviso in moduli: si ricompone sempre nello stesso ordine.
+# Così per il telefono resta un file solo, ma si lavora su pezzi piccoli.
+if [ -d src/modules ]; then
+  cat src/modules/*.js > src/app.js
+  node --check src/app.js
+fi
+
 npx --yes terser src/app.js -c passes=2,pure_getters=true -m --comments false -o public/app.min.js
 ls -l src/app.js public/app.min.js | awk '{print $5, $9}'
 

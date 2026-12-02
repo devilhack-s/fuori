@@ -2329,3 +2329,52 @@ h1 .why{vertical-align:middle;margin-left:5px;width:18px;height:18px;font-size:1
 .ai-bubble.mascot.in-mano{transform:scale(1.12) rotate(-5deg);cursor:grabbing}
 .ai-bubble.mascot.posata{animation:mfPosata .38s cubic-bezier(.2,1.6,.4,1)}
 @keyframes mfPosata{0%{transform:scale(1.14)}55%{transform:scale(.9)}100%{transform:scale(1)}}
+/* v678: la scheda di una persona come un profilo */
+.stories{display:flex;gap:12px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
+.stories::-webkit-scrollbar{display:none}
+.story{background:none;border:0;padding:0;display:flex;flex-direction:column;align-items:center;gap:6px;width:76px;flex:0 0 auto;cursor:pointer;color:inherit}
+.s-ring{width:62px;height:62px;border-radius:50%;padding:3px;background:linear-gradient(135deg,#d7ff3e,#7cffb2 55%,#ff5c8a);display:grid;place-items:center}
+.s-ring:not(.has){background:rgba(255,255,255,.14)}
+.s-in{width:100%;height:100%;border-radius:50%;overflow:hidden;background:#111;display:grid;place-items:center;font-size:24px;line-height:1}
+.s-in img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.s-lab{font-size:10.5px;color:#cfd6c6;max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.troph-row{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.troph-row::-webkit-scrollbar{display:none}
+.troph{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:4px;width:74px;padding:9px 4px;border-radius:14px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);cursor:pointer;color:inherit}
+.troph.got{border-color:rgba(215,255,62,.55);background:rgba(215,255,62,.1);box-shadow:0 0 14px rgba(215,255,62,.18)}
+.troph.off{opacity:.5;filter:grayscale(.55)}
+.t-emoji{font-size:20px;line-height:1}
+.t-name{font-size:9.5px;text-align:center;line-height:1.15;color:#eef3e4}
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin:6px 0 14px}
+.pg{position:relative;aspect-ratio:1;border:0;padding:0;background:#111;overflow:hidden;border-radius:6px;cursor:pointer}
+.pg img{width:100%;height:100%;object-fit:cover;display:block}
+.pg-l{position:absolute;right:5px;bottom:4px;font-size:10px;color:#fff;display:flex;align-items:center;gap:3px;text-shadow:0 1px 3px #000}
+.pg-l svg{width:12px;height:12px}
+.my-num{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0 4px}
+.my-num span{display:flex;flex-direction:column;align-items:center;gap:1px;font-size:10px;color:#a9b39c;padding:8px 2px;border-radius:10px;background:rgba(255,255,255,.05)}
+.my-num b{font-size:15px;color:#fff}
+/* le storie a tutto schermo */
+.story-view{position:fixed;inset:0;z-index:1200;background:#000;display:flex;flex-direction:column}
+.story-view[hidden]{display:none}
+.sv-bars{display:flex;gap:4px;padding:10px 10px 0}
+.sv-bar{flex:1;height:2.5px;border-radius:2px;background:rgba(255,255,255,.28);overflow:hidden}
+.sv-bar i{display:block;height:100%;width:0;background:#fff}
+.sv-bar.done i{width:100%}
+@keyframes svFill{from{width:0}to{width:100%}}
+.sv-top{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;color:#fff;font-size:13px}
+.sv-x{background:none;border:0;color:#fff;font-size:28px;line-height:1;padding:0 4px;cursor:pointer}
+.sv-photo{flex:1;display:grid;place-items:center;overflow:hidden;min-height:0}
+.sv-photo img{max-width:100%;max-height:100%;object-fit:contain}
+.sv-emoji{font-size:84px}
+.sv-cap{display:flex;flex-direction:column;gap:3px;padding:12px 16px 26px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.78))}
+.sv-cap b{font-size:15px}
+.sv-cap span{font-size:12px;color:#cfd6c6}
+.sv-nav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(0,0,0,.35);color:#fff;border:0;font-size:30px;line-height:1;width:42px;height:42px;border-radius:50%;cursor:pointer}
+.sv-prev{left:8px}.sv-next{right:8px}
+.home-past{margin:18px 0 8px}
+.home-past[hidden]{display:none}
+.home-past .hp-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid rgba(255,255,255,.08);background:none;border-left:0;border-right:0;border-bottom:0;width:100%;text-align:left;color:inherit;cursor:pointer}
+.home-past .hp-em{font-size:20px;flex:0 0 auto}
+.home-past .hp-t{display:flex;flex-direction:column;gap:1px;min-width:0}
+.home-past .hp-t b{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.home-past .hp-t span{font-size:11px;color:#a9b39c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

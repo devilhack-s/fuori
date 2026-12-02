@@ -22,15 +22,15 @@
 <meta name="twitter:image:alt" content="FUORI — eventi in Sicilia">
 <meta name="theme-color" content="#060606">
 <meta name="color-scheme" content="dark">
-<link rel="manifest" href="/manifest.webmanifest?v=677">
+<link rel="manifest" href="/manifest.webmanifest?v=678">
 <link rel="icon" href="/icons/fuori-favicon-32.png" sizes="32x32">
 <link rel="icon" href="/icons/fuori-favicon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="/icons/fuori-app-180.png">
 <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
-<script src="/boot.js?v=677"></script>
-<link rel="stylesheet" href="/styles.css?v=677">
-<link rel="preload" as="script" href="/app.min.js?v=677">
-<link rel="preload" as="image" href="/hand-fingers.svg?v=677" fetchpriority="high">
+<script src="/boot.js?v=678"></script>
+<link rel="stylesheet" href="/styles.css?v=678">
+<link rel="preload" as="script" href="/app.min.js?v=678">
+<link rel="preload" as="image" href="/hand-fingers.svg?v=678" fetchpriority="high">
 </head>
 <body>
 
@@ -158,6 +158,7 @@
     </div>
     <main id="list" class="list" aria-live="polite"></main>
     <button id="moreBtn" class="more" type="button" hidden data-i="home.more">Mostra altri</button>
+    <section id="homePast" class="home-past" hidden></section>
   </section>
 
   <footer class="foot">
@@ -803,6 +804,7 @@
         <p class="warn-red" id="photoBadBox" hidden>Questa foto non va bene: qui serve una foto vera del tuo viso, scattata a te. Caricala e verifica il viso per creare o partecipare agli eventi.</p>
         </div>
     </div>
+    <div id="myProfileExtra"></div>
     <div class="row">
       <label class="field"><span data-i="prof.age"></span><input id="profileAge" type="number" min="18" max="99" inputmode="numeric"></label>
       <label class="field"><span data-i="prof.sex"></span><select id="profileSex"><option value="f" data-i="reg.sexF"></option><option value="m" data-i="reg.sexC"></option><option value="n" data-i="reg.sexN"></option></select></label>
@@ -1322,6 +1324,6 @@
 </div>
 
 <div class="toast" id="toast" hidden></div>
-<script src="/app.min.js?v=677" defer></script>
+<script src="/app.min.js?v=678" defer></script>
 </body>
 </html>

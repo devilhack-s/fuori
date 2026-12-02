@@ -39,7 +39,7 @@ const SCHEMA_V = 14;
 
 // la versione dell'app: la aggiorna build.sh da sola leggendo src/app.js.
 // I telefoni la chiedono ogni minuto e, se è cambiata, si aggiornano da soli.
-const CLIENT_V = "677";
+const CLIENT_V = "678";
 
 async function initDb(env) {
   if (ready) return;
@@ -4567,6 +4567,8 @@ async function eventDetail(env, id, url) {
       dentro: Number(org?.dentro) || 0,
       organizza: Number(org?.organizza) || 1,
       titoli: (org?.titoli ? String(org.titoli).split(" · ") : []).concat(row.title ? [row.title] : []).filter((v, i, a) => v && a.indexOf(v) === i),
+      // serve alla scheda: numeri, trofei e foto di chi organizza
+      device: row.device || "",
     };
   }
 
@@ -4743,6 +4745,99 @@ async function storiaPersona(env, url) {
     .slice(0, 6)
     .sort((a, b) => Number(b.starts_at) - Number(a.starts_at));
   return json({ events: scelte });
+}
+
+/* ---------- la scheda di una persona, come un profilo ---------- */
+// Numeri, trofei, foto e momenti: una sola richiesta, così la scheda si apre una volta sola.
+// I numeri valgono solo per chi è davvero iscritto: niente vetrine per profili finti.
+async function personExtra(env, url) {
+  const device = String(url.searchParams.get("device") || "").slice(0, 64);
+  const viewer = String(url.searchParams.get("viewer") || "").slice(0, 64);
+  if (device.length < 5) return json({ error: "device" }, 400);
+  const row = await personFor(env, device).catch(() => null);
+  if (!row) return json({ counts: null, posts: [], trophies: [], storie: [] });
+
+  await ensureStoria(env).catch(() => {});
+
+  const conta = await env.DB.prepare(
+    `SELECT
+       (SELECT COUNT(*) FROM events WHERE device = ?) AS creati,
+       (SELECT COUNT(*) FROM participants WHERE device = ? AND status = 'going') AS dentro,
+       (SELECT COUNT(*) FROM posts WHERE device = ?) AS post,
+       (SELECT COUNT(*) FROM post_likes k JOIN posts p ON p.id = k.post_id WHERE p.device = ?) AS like_ricevuti,
+       (SELECT COUNT(*) FROM post_comments c JOIN posts p ON p.id = c.post_id WHERE p.device = ?) AS commenti`
+  )
+    .bind(device, device, device, device, device)
+    .first()
+    .catch(() => null);
+  const counts = {
+    creati: Number(conta?.creati) || 0,
+    dentro: Number(conta?.dentro) || 0,
+    post: Number(conta?.post) || 0,
+    like: Number(conta?.like_ricevuti) || 0,
+    commenti: Number(conta?.commenti) || 0,
+  };
+
+  // le foto della community: solo l'anteprima, il file si scarica quando serve
+  const postRows = await env.DB.prepare(
+    `SELECT p.id, p.photo, p.caption, p.created_at, p.event_title,
+            (SELECT COUNT(*) FROM post_likes k WHERE k.post_id = p.id) AS likes,
+            (SELECT COUNT(*) FROM post_comments c WHERE c.post_id = p.id) AS comments,
+            (SELECT COUNT(*) FROM post_likes k WHERE k.post_id = p.id AND k.device = ?) AS liked
+       FROM posts p WHERE p.device = ? ORDER BY p.created_at DESC LIMIT 60`
+  )
+    .bind(viewer, device)
+    .all()
+    .catch(() => ({ results: [] }));
+  const posts = (postRows.results || []).map((r) => ({
+    id: String(r.id || ""),
+    photo: `/api/photo/${r.photo}`,
+    caption: String(r.caption || "").slice(0, 200),
+    eventTitle: String(r.event_title || ""),
+    createdAt: Number(r.created_at) || 0,
+    likes: Number(r.likes) || 0,
+    comments: Number(r.comments) || 0,
+    liked: Number(r.liked) > 0,
+  }));
+
+  // i momenti: gli eventi che ha vissuto, con la foto migliore di ognuno
+  const stRows = await env.DB.prepare(
+    `SELECT event_id AS id, title, category, place, starts_at, role
+       FROM storia WHERE device = ? ORDER BY starts_at DESC LIMIT 8`
+  )
+    .bind(device)
+    .all()
+    .catch(() => ({ results: [] }));
+  const storie = [];
+  for (const r of stRows.results || []) {
+    const foto = await fotoCommunity(env, r.id, 1).catch(() => ({ foto: [] }));
+    storie.push({
+      id: String(r.id || ""),
+      title: String(r.title || "").slice(0, 90),
+      category: String(r.category || ""),
+      place: String(r.place || "").slice(0, 60),
+      startsAt: Number(r.starts_at) || 0,
+      role: String(r.role || ""),
+      photo: foto.foto[0]?.photo || "",
+    });
+  }
+
+  const verificato = Boolean(row.email_verified && row.phone_verified);
+  const trophies = [
+    { id: "passo", emoji: "🌱", nome: "Il primo passo", che: "Sei su FUORI", got: true, now: 1, need: 1 },
+    { id: "creatore", emoji: "🎪", nome: "Chi crea", che: "Crea il tuo primo evento", got: counts.creati >= 1, now: counts.creati, need: 1 },
+    { id: "organizzatore", emoji: "🧭", nome: "Organizzatore", che: "Crea 5 eventi", got: counts.creati >= 5, now: counts.creati, need: 5 },
+    { id: "piazza", emoji: "🏛", nome: "Piazza piena", che: "Crea 10 eventi", got: counts.creati >= 10, now: counts.creati, need: 10 },
+    { id: "fuori", emoji: "🚶", nome: "Fuori casa", che: "Partecipa a un evento", got: counts.dentro >= 1, now: counts.dentro, need: 1 },
+    { id: "veterano", emoji: "🎖", nome: "Veterano", che: "Partecipa a 10 eventi", got: counts.dentro >= 10, now: counts.dentro, need: 10 },
+    { id: "fotografo", emoji: "📸", nome: "Fotografo", che: "Pubblica una foto", got: counts.post >= 1, now: counts.post, need: 1 },
+    { id: "occhio", emoji: "❤️", nome: "Occhio buono", che: "20 cuori alle tue foto", got: counts.like >= 20, now: counts.like, need: 20 },
+    { id: "voce", emoji: "💬", nome: "Voce del gruppo", che: "10 commenti alle tue foto", got: counts.commenti >= 10, now: counts.commenti, need: 10 },
+    { id: "viso", emoji: "🪞", nome: "Faccia vera", che: "Verifica il viso", got: Boolean(row.verified_face), now: row.verified_face ? 1 : 0, need: 1 },
+    { id: "blu", emoji: "✅", nome: "Spunta blu", che: "Verifica email e telefono", got: verificato, now: verificato ? 1 : 0, need: 1 },
+  ];
+
+  return json({ counts, posts, trophies, storie, since: row.created_at || null });
 }
 
 async function joinEvent(env, id, request, origin, ctx) {
@@ -8339,6 +8434,7 @@ async function api(request, env, url, ctx) {
     if (parts[2] === "edit" && method === "POST") return editPost(env, request);
   }
   if (parts[1] === "person" && parts[2] === "past" && method === "GET") return storiaPersona(env, url);
+  if (parts[1] === "person" && parts[2] === "extra" && method === "GET") return personExtra(env, url);
   if (parts[1] === "login" && method === "POST") return login(env, request);
   if (parts[1] === "forgot" && method === "POST") return forgot(env, request);
   if (parts[1] === "reset" && method === "POST") return resetPassword(env, request);
