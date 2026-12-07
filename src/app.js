@@ -5,7 +5,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "679";
+const VERSION = "682";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -572,17 +572,28 @@ function renderCats() {
     if (seen[chiave] === undefined) { seen[chiave] = 0; segnato = true; return `<span class="mc-new">${esc(t("matrix.new"))}</span>`; }
     return Number(ultimo) > Number(seen[chiave]) ? `<span class="mc-new">${esc(t("matrix.new"))}</span>` : "";
   };
-  // ordine: prima le categorie dei tuoi interessi, poi quelle che adesso hanno
-  // almeno un evento, in fondo quelle senza niente (dentro ogni gruppo, chi ha
-  // piu' eventi sta davanti)
+  // ordine: prima le categorie dei tuoi interessi CHE HANNO eventi, poi le
+  // altre con eventi, in fondo quelle vuote (dentro ogni gruppo, chi ha più
+  // eventi sta davanti). Una categoria vuota non deve mai stare davanti a una
+  // che ha qualcosa: erano i "buchi" scorrendo la home.
   // le categorie dei tuoi interessi: dal profilo o dalla registrazione, con lo stesso confronto
   const mieiInteressi = new Set();
   for (const g of mieiGusti()) {
     const a = (taxonomy.activities || []).find((x) => String(x.it).toLowerCase().trim() === g);
     if (a) mieiInteressi.add(a.cat);
   }
-  const gruppo = (id) => (mieiInteressi.has(id) ? 0 : info(id).n ? 1 : 2);
+  const gruppo = (id) => {
+    const n = info(id).n || 0;
+    if (!n) return 2;
+    return mieiInteressi.has(id) ? 0 : 1;
+  };
+  // finché i numeri non sono arrivati non riordino a caso: interessi in cima,
+  // il resto nell'ordine naturale della tassonomia (il sort stabile lo tiene)
   const ordinate = [...taxonomy.categories].sort((a, b) => {
+    if (!conti) {
+      const ia = mieiInteressi.has(a.id) ? 0 : 1, ib = mieiInteressi.has(b.id) ? 0 : 1;
+      return ia - ib;
+    }
     const ga = gruppo(a.id), gb = gruppo(b.id);
     if (ga !== gb) return ga - gb;
     const na = info(a.id).n || 0, nb = info(b.id).n || 0;
@@ -11743,6 +11754,11 @@ function nascondiMascotte() {
   if (mascotTimer) { clearTimeout(mascotTimer); mascotTimer = 0; }
 }
 
+// la bolla della mascotte è l'unica con Sì/No: gli avvisi la nascondono
+function mascotteBollaChiedi(b) {
+  if (b) b.classList.add("mb-chiedi");
+}
+
 function mascotConteggio() {
   try {
     const salvato = localStorage.getItem("fuori.mascotCount") || "";
@@ -11759,8 +11775,10 @@ function mascotteMostra(b) {
   try { if (sessionStorage.getItem("fuori.mascotShown")) return; sessionStorage.setItem("fuori.mascotShown", "1"); } catch {}
   try { localStorage.setItem("fuori.mascotCount", moodDayKey() + ":" + (mascotConteggio() + 1)); } catch {}
   mascotteUmore("chat");
+  mascotteBollaChiedi(b);
   b.hidden = false;
   mfBollaDove();
+  requestAnimationFrame(mfBollaDove);
 }
 
 // v631b: la mascotte prima guarda cosa c'è vicino a te, poi parla: niente frasi a caso
@@ -11777,8 +11795,10 @@ function mascotteRispondi(si) {
   if (mascotEventiVicini.length) {
     const n = mascotEventiVicini.length;
     aiBubble(n === 1 ? "Ecco l'evento vicino a te:" : `Ecco i ${n} eventi vicino a te:`, "bot", mascotEventiVicini);
+  } else if (mascotViciniStato === "no") {
+    aiBubble("Qui non c'è ancora niente. Dimmi cosa ti va e lo creiamo in un minuto.", "bot");
   } else {
-    aiBubble(`Non c'è ancora niente in programma ${mascotRaggioTesto()}. Se ti va possiamo inventarlo: un aperitivo, una camminata, una partita a carte. Dimmi che aria ti va e ti aiuto a crearlo.`, "bot");
+    aiBubble("Apri la lista e guarda la zona: gli eventi che ci sono appariranno lì.", "bot");
   }
 }
 
@@ -11796,29 +11816,37 @@ function mascotRaggioTesto() {
 async function mascotteCerca() {
   mascotteUmore("pensa");
   mascotEventiVicini = [];
-  // guardo dallo stesso punto della lista: la tua posizione o la città che hai scelto
-  const centro = filterCenter() || (myPos || lastPos());
-  if (!centro) {
-    // senza sapere dove sei non affermo niente
+  // guardo con la stessa regola della lista. Senza filtro di raggio non esiste
+  // un "qui vicino": guardo tutta la zona che vedi tu, non 10 km inventati.
+  // (prima diceva "non c'è niente" perché contava solo 10 km intorno a una
+  // posizione vecchia, mentre la lista sotto mostrava gli eventi)
+  const centro = radiusKm > 0 ? myPos : null;
+  if (radiusKm > 0 && !centro) {
+    // raggio scelto ma posizione non ancora disponibile: non affermo niente
     mascotViciniQuando = Date.now();
     mascotViciniStato = "?";
     return null;
   }
-  const raggio = mascotRaggio();
   try {
-    const data = await api(
-      `/map?device=${encodeURIComponent(device)}&lat=${centro.lat}&lng=${centro.lng}&r=${raggio}`
-    );
-    mascotEventiVicini = (data.events || []).filter((e) => {
-      const d = Number(e.distance);
-      return Number.isFinite(d) ? d <= raggio * 1000 + 60 : false;
-    });
-    // se la mappa non risponde ma sotto hai degli eventi, non dico "niente":
-    // quello che vedi tu vale più di una risposta vuota
-    if (!mascotEventiVicini.length && events.length) mascotEventiVicini = events.slice(0, 3);
+    const p = new URLSearchParams({ t: String(Date.now()) });
+    if (centro) { p.set("lat", String(centro.lat)); p.set("lng", String(centro.lng)); p.set("r", String(radiusKm)); }
+    // gli stessi numeri che vedi sulla matrice
+    const d = await api("/counts?" + p.toString());
+    const totale = Number(d && d.totale) || 0;
+    // da mostrare: gli eventi della lista, già filtrati come li vedi tu
+    mascotEventiVicini = (events || []).filter((e) => {
+      if (!e || !e.id) return false;
+      if (cat && e.category !== cat) return false;
+      if (actFilter && String(e.activity || "") !== actFilter) return false;
+      if (centro) {
+        const dd = distKm(centro, eventPos(e));
+        return dd !== null && dd <= radiusKm;
+      }
+      return true;
+    }).slice(0, 10);
     mascotViciniQuando = Date.now();
-    mascotViciniStato = mascotEventiVicini.length ? "si" : "no";
-    return mascotEventiVicini.length;
+    mascotViciniStato = totale ? "si" : "no";
+    return totale;
   } catch {
     mascotViciniQuando = Date.now();
     mascotViciniStato = "?";
@@ -11828,12 +11856,16 @@ async function mascotteCerca() {
 
 function mascotteFrase(n) {
   // "?" vuol dire che non lo so: non invento, dico che mi serve la posizione
-  if (n === null) return "Non so ancora dove sei: attiva la posizione e ti dico subito cosa c'è qui intorno.";
-  if (n > 0) return `Ci sono ${n === 1 ? "un evento" : n + " eventi"} nella zona che stai guardando. Vuoi che te li mostri?`;
+  if (n === null) return "Non so dove sei: attiva la posizione e ti dico cosa c'è intorno.";
+  if (n > 0) {
+    // "vicino" solo se c'è davvero un raggio: senza filtro la zona è tutta quella che vedi
+    const dove = radiusKm > 0 ? "qui vicino" : "in zona";
+    return n === 1 ? `C'è un evento ${dove}. Vuoi vederlo?` : `Ci sono ${n} eventi ${dove}. Vuoi vederli?`;
+  }
   // con un filtro acceso il vuoto può essere del filtro, non della zona
-  if (cat || actFilter) return "Con il filtro che hai scelto non c'è ancora niente in programma. Toglilo e guarda tutta la zona: di sicuro c'è qualcosa.";
-  // niente bugie: qui non c'è nulla, quindi propone cose da fare o da creare
-  return `Non c'è ancora niente in programma ${mascotRaggioTesto()}. Ti va un caffè, una camminata o una partita a carte con qualcuno della zona? Puoi crearlo tu in un minuto.`;
+  if (cat || actFilter) return "Con questo filtro non c'è niente. Toglilo e guarda tutta la zona.";
+  // qui non c'è davvero nulla: una frase, non un tema
+  return "Qui non c'è ancora niente in programma. Vuoi crearlo tu?";
 }
 
 async function mascotteAvvia() {
@@ -11874,22 +11906,23 @@ const MF_HINT = {
    Prima erano fisse e dicevano "c'è qualcosa qui vicino" anche quando non
    c'era niente. Adesso: "si" solo con eventi trovati ora, "no" con consigli
    su cosa fare o creare, "?" senza affermare nulla. Mai due volte di fila. */
+// Frasi corte: la bolla sta accanto alla mascotte, non deve diventare un muro
+// di testo. Dicono solo quello che la mascotte ha verificato davvero.
 const MF_IDLE_PIENO = [
-  "Ho controllato la zona che stai guardando: c'è qualcosa. Ti va di vederlo?",
-  "Ci sono eventi qui vicino, non tanti ma veri. Te li mostro?",
-  "Prima di parlare ho guardato la mappa: qualcosa c'è. Lo apriamo?",
+  "C'è qualcosa nella zona. Te lo mostro?",
+  "Ho guardato la zona: c'è qualcosa. Lo apriamo?",
+  "Ci sono eventi in zona. Vuoi vederli?",
 ];
 
 const MF_IDLE_VUOTO = [
-  "Nella zona che stai guardando non c'è ancora niente in programma. Un caffè con qualcuno del quartiere? Puoi crearlo tu.",
-  "Con il raggio che hai scelto non c'è nessun evento. Se ti va una camminata o una partita a carte, la apri tu in un minuto.",
-  "Niente in programma nella zona che stai guardando. Un aperitivo, una mostra, un giro in bici: scegli tu e lo crei.",
-  "Non ci sono eventi dentro il raggio che hai scelto. È il momento buono per inventarne uno piccolo, con due persone.",
+  "Nella zona che guardi non c'è ancora niente. Ne crei uno tu?",
+  "Con questo raggio non c'è niente in programma. Un caffè, una camminata?",
+  "Nessun evento qui per ora. Ti va di inventarne uno?",
 ];
 
 const MF_IDLE_NOTO = [
-  "Non riesco a vedere la mappa adesso. Dimmi la zona e ti dico cosa c'è.",
-  "Per dirti cosa c'è qui vicino mi serve la tua posizione. La attivi?",
+  "Non so dove sei. Attiva la posizione e ti dico cosa c'è.",
+  "Mi serve la tua posizione per dirti cosa c'è qui intorno.",
 ];
 
 let mfIdleSacco = { fonte: null, idx: [] };
@@ -11940,7 +11973,10 @@ function mfVai(x, y) {
   mfBollaDove();
 }
 
-// la bolla sta sopra la mascotte, o sotto se sopra non c'è spazio
+// la bolla sta attaccata alla mascotte: sopra se c'è posto, altrimenti sotto.
+// La misura la prendo DOPO averla resa visibile: prima l'altezza era 0 e la
+// bolla finiva a metà schermo, lontana dalla mascotte. La coda (CSS) guarda
+// il lato giusto, così si vede che il messaggio è suo.
 function mfBollaDove() {
   const b = $("#mascotBubble");
   const btn = $("#aiBtn");
@@ -11949,17 +11985,37 @@ function mfBollaDove() {
   if (!r.width && !r.height) return;
   const vw = window.innerWidth || 360;
   const vh = window.innerHeight || 640;
-  const larg = Math.min(280, Math.round(vw * 0.72));
   b.classList.add("mb-mobile");
-  b.style.maxWidth = larg + "px";
-  const alt = b.offsetHeight || 74;
+  b.style.maxWidth = Math.min(280, Math.round(vw * 0.72)) + "px";
+  // larghezza e altezza vere, con il testo già andato a capo
+  const br = b.getBoundingClientRect();
+  const larg = Math.max(120, Math.min(vw - 16, Math.round(br.width) || Math.min(280, Math.round(vw * 0.72))));
+  const alt = Math.round(br.height) || b.offsetHeight || 74;
+  const gap = 10;
+  let lato = "sopra";
+  let by = r.top - alt - gap;
+  if (by < 8) { lato = "sotto"; by = r.bottom + gap; }
+  if (by + alt > vh - 8) {
+    // non ci sta né sopra né sotto: resto dalla parte della mascotte
+    lato = r.top > vh / 2 ? "sopra" : "sotto";
+    by = lato === "sopra" ? Math.max(8, r.top - alt - gap) : Math.min(vh - alt - 8, r.bottom + gap);
+  }
   let bx = r.right - larg;
-  let by = r.top - alt - 8;
-  if (by < 8) by = r.bottom + 8;
   bx = Math.max(8, Math.min(vw - larg - 8, bx));
   by = Math.max(8, Math.min(vh - alt - 8, by));
+  b.dataset.lato = lato;
   b.style.setProperty("--bx", Math.round(bx) + "px");
   b.style.setProperty("--by", Math.round(by) + "px");
+}
+
+// ricalcolo a ogni scorrimento o rotazione: la bolla non si stacca mai
+let mfBollaRAF = 0;
+function mfBollaSegui() {
+  if (mfBollaRAF) return;
+  mfBollaRAF = requestAnimationFrame(() => {
+    mfBollaRAF = 0;
+    mfBollaDove();
+  });
 }
 
 function chiudiBolla() {
@@ -11978,8 +12034,11 @@ function mfDici(testo, ms, tipo, tieniPosa) {
   tx.textContent = testo;
   b.dataset.esito = "";
   b.classList.toggle("mb-info", tipo === "info");
+  // solo la prima domanda ha Sì/No: gli avvisi non si "rispondono"
+  b.classList.remove("mb-chiedi");
   b.hidden = false;
   mfBollaDove();
+  requestAnimationFrame(mfBollaDove);
   if (!tieniPosa) mascotteUmore("chat");
   if (mfBollaT) clearTimeout(mfBollaT);
   mfBollaT = setTimeout(() => { mfBollaT = 0; chiudiBolla(); }, ms || 5200);
@@ -12071,6 +12130,13 @@ function mfAvvia() {
   document.addEventListener("wheel", mfSveglia, { passive: true });
   window.addEventListener("resize", mfRidimensiona);
   window.addEventListener("orientationchange", mfRidimensiona);
+  // se la pagina scorre o la tastiera cambia l'altezza, la bolla segue
+  window.addEventListener("scroll", mfBollaSegui, { passive: true });
+  window.addEventListener("resize", mfBollaSegui);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", mfBollaSegui);
+    window.visualViewport.addEventListener("scroll", mfBollaSegui);
+  }
   mfSveglia();
 }
 

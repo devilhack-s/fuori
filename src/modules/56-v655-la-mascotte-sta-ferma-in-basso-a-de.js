@@ -23,22 +23,23 @@ const MF_HINT = {
    Prima erano fisse e dicevano "c'è qualcosa qui vicino" anche quando non
    c'era niente. Adesso: "si" solo con eventi trovati ora, "no" con consigli
    su cosa fare o creare, "?" senza affermare nulla. Mai due volte di fila. */
+// Frasi corte: la bolla sta accanto alla mascotte, non deve diventare un muro
+// di testo. Dicono solo quello che la mascotte ha verificato davvero.
 const MF_IDLE_PIENO = [
-  "Ho controllato la zona che stai guardando: c'è qualcosa. Ti va di vederlo?",
-  "Ci sono eventi qui vicino, non tanti ma veri. Te li mostro?",
-  "Prima di parlare ho guardato la mappa: qualcosa c'è. Lo apriamo?",
+  "C'è qualcosa nella zona. Te lo mostro?",
+  "Ho guardato la zona: c'è qualcosa. Lo apriamo?",
+  "Ci sono eventi in zona. Vuoi vederli?",
 ];
 
 const MF_IDLE_VUOTO = [
-  "Nella zona che stai guardando non c'è ancora niente in programma. Un caffè con qualcuno del quartiere? Puoi crearlo tu.",
-  "Con il raggio che hai scelto non c'è nessun evento. Se ti va una camminata o una partita a carte, la apri tu in un minuto.",
-  "Niente in programma nella zona che stai guardando. Un aperitivo, una mostra, un giro in bici: scegli tu e lo crei.",
-  "Non ci sono eventi dentro il raggio che hai scelto. È il momento buono per inventarne uno piccolo, con due persone.",
+  "Nella zona che guardi non c'è ancora niente. Ne crei uno tu?",
+  "Con questo raggio non c'è niente in programma. Un caffè, una camminata?",
+  "Nessun evento qui per ora. Ti va di inventarne uno?",
 ];
 
 const MF_IDLE_NOTO = [
-  "Non riesco a vedere la mappa adesso. Dimmi la zona e ti dico cosa c'è.",
-  "Per dirti cosa c'è qui vicino mi serve la tua posizione. La attivi?",
+  "Non so dove sei. Attiva la posizione e ti dico cosa c'è.",
+  "Mi serve la tua posizione per dirti cosa c'è qui intorno.",
 ];
 
 let mfIdleSacco = { fonte: null, idx: [] };
@@ -89,7 +90,10 @@ function mfVai(x, y) {
   mfBollaDove();
 }
 
-// la bolla sta sopra la mascotte, o sotto se sopra non c'è spazio
+// la bolla sta attaccata alla mascotte: sopra se c'è posto, altrimenti sotto.
+// La misura la prendo DOPO averla resa visibile: prima l'altezza era 0 e la
+// bolla finiva a metà schermo, lontana dalla mascotte. La coda (CSS) guarda
+// il lato giusto, così si vede che il messaggio è suo.
 function mfBollaDove() {
   const b = $("#mascotBubble");
   const btn = $("#aiBtn");
@@ -98,17 +102,37 @@ function mfBollaDove() {
   if (!r.width && !r.height) return;
   const vw = window.innerWidth || 360;
   const vh = window.innerHeight || 640;
-  const larg = Math.min(280, Math.round(vw * 0.72));
   b.classList.add("mb-mobile");
-  b.style.maxWidth = larg + "px";
-  const alt = b.offsetHeight || 74;
+  b.style.maxWidth = Math.min(280, Math.round(vw * 0.72)) + "px";
+  // larghezza e altezza vere, con il testo già andato a capo
+  const br = b.getBoundingClientRect();
+  const larg = Math.max(120, Math.min(vw - 16, Math.round(br.width) || Math.min(280, Math.round(vw * 0.72))));
+  const alt = Math.round(br.height) || b.offsetHeight || 74;
+  const gap = 10;
+  let lato = "sopra";
+  let by = r.top - alt - gap;
+  if (by < 8) { lato = "sotto"; by = r.bottom + gap; }
+  if (by + alt > vh - 8) {
+    // non ci sta né sopra né sotto: resto dalla parte della mascotte
+    lato = r.top > vh / 2 ? "sopra" : "sotto";
+    by = lato === "sopra" ? Math.max(8, r.top - alt - gap) : Math.min(vh - alt - 8, r.bottom + gap);
+  }
   let bx = r.right - larg;
-  let by = r.top - alt - 8;
-  if (by < 8) by = r.bottom + 8;
   bx = Math.max(8, Math.min(vw - larg - 8, bx));
   by = Math.max(8, Math.min(vh - alt - 8, by));
+  b.dataset.lato = lato;
   b.style.setProperty("--bx", Math.round(bx) + "px");
   b.style.setProperty("--by", Math.round(by) + "px");
+}
+
+// ricalcolo a ogni scorrimento o rotazione: la bolla non si stacca mai
+let mfBollaRAF = 0;
+function mfBollaSegui() {
+  if (mfBollaRAF) return;
+  mfBollaRAF = requestAnimationFrame(() => {
+    mfBollaRAF = 0;
+    mfBollaDove();
+  });
 }
 
 function chiudiBolla() {
@@ -127,8 +151,11 @@ function mfDici(testo, ms, tipo, tieniPosa) {
   tx.textContent = testo;
   b.dataset.esito = "";
   b.classList.toggle("mb-info", tipo === "info");
+  // solo la prima domanda ha Sì/No: gli avvisi non si "rispondono"
+  b.classList.remove("mb-chiedi");
   b.hidden = false;
   mfBollaDove();
+  requestAnimationFrame(mfBollaDove);
   if (!tieniPosa) mascotteUmore("chat");
   if (mfBollaT) clearTimeout(mfBollaT);
   mfBollaT = setTimeout(() => { mfBollaT = 0; chiudiBolla(); }, ms || 5200);
@@ -220,6 +247,13 @@ function mfAvvia() {
   document.addEventListener("wheel", mfSveglia, { passive: true });
   window.addEventListener("resize", mfRidimensiona);
   window.addEventListener("orientationchange", mfRidimensiona);
+  // se la pagina scorre o la tastiera cambia l'altezza, la bolla segue
+  window.addEventListener("scroll", mfBollaSegui, { passive: true });
+  window.addEventListener("resize", mfBollaSegui);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", mfBollaSegui);
+    window.visualViewport.addEventListener("scroll", mfBollaSegui);
+  }
   mfSveglia();
 }
 

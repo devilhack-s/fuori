@@ -177,6 +177,11 @@ function nascondiMascotte() {
   if (mascotTimer) { clearTimeout(mascotTimer); mascotTimer = 0; }
 }
 
+// la bolla della mascotte è l'unica con Sì/No: gli avvisi la nascondono
+function mascotteBollaChiedi(b) {
+  if (b) b.classList.add("mb-chiedi");
+}
+
 function mascotConteggio() {
   try {
     const salvato = localStorage.getItem("fuori.mascotCount") || "";
@@ -193,8 +198,10 @@ function mascotteMostra(b) {
   try { if (sessionStorage.getItem("fuori.mascotShown")) return; sessionStorage.setItem("fuori.mascotShown", "1"); } catch {}
   try { localStorage.setItem("fuori.mascotCount", moodDayKey() + ":" + (mascotConteggio() + 1)); } catch {}
   mascotteUmore("chat");
+  mascotteBollaChiedi(b);
   b.hidden = false;
   mfBollaDove();
+  requestAnimationFrame(mfBollaDove);
 }
 
 // v631b: la mascotte prima guarda cosa c'è vicino a te, poi parla: niente frasi a caso
@@ -211,8 +218,10 @@ function mascotteRispondi(si) {
   if (mascotEventiVicini.length) {
     const n = mascotEventiVicini.length;
     aiBubble(n === 1 ? "Ecco l'evento vicino a te:" : `Ecco i ${n} eventi vicino a te:`, "bot", mascotEventiVicini);
+  } else if (mascotViciniStato === "no") {
+    aiBubble("Qui non c'è ancora niente. Dimmi cosa ti va e lo creiamo in un minuto.", "bot");
   } else {
-    aiBubble(`Non c'è ancora niente in programma ${mascotRaggioTesto()}. Se ti va possiamo inventarlo: un aperitivo, una camminata, una partita a carte. Dimmi che aria ti va e ti aiuto a crearlo.`, "bot");
+    aiBubble("Apri la lista e guarda la zona: gli eventi che ci sono appariranno lì.", "bot");
   }
 }
 
@@ -230,29 +239,37 @@ function mascotRaggioTesto() {
 async function mascotteCerca() {
   mascotteUmore("pensa");
   mascotEventiVicini = [];
-  // guardo dallo stesso punto della lista: la tua posizione o la città che hai scelto
-  const centro = filterCenter() || (myPos || lastPos());
-  if (!centro) {
-    // senza sapere dove sei non affermo niente
+  // guardo con la stessa regola della lista. Senza filtro di raggio non esiste
+  // un "qui vicino": guardo tutta la zona che vedi tu, non 10 km inventati.
+  // (prima diceva "non c'è niente" perché contava solo 10 km intorno a una
+  // posizione vecchia, mentre la lista sotto mostrava gli eventi)
+  const centro = radiusKm > 0 ? myPos : null;
+  if (radiusKm > 0 && !centro) {
+    // raggio scelto ma posizione non ancora disponibile: non affermo niente
     mascotViciniQuando = Date.now();
     mascotViciniStato = "?";
     return null;
   }
-  const raggio = mascotRaggio();
   try {
-    const data = await api(
-      `/map?device=${encodeURIComponent(device)}&lat=${centro.lat}&lng=${centro.lng}&r=${raggio}`
-    );
-    mascotEventiVicini = (data.events || []).filter((e) => {
-      const d = Number(e.distance);
-      return Number.isFinite(d) ? d <= raggio * 1000 + 60 : false;
-    });
-    // se la mappa non risponde ma sotto hai degli eventi, non dico "niente":
-    // quello che vedi tu vale più di una risposta vuota
-    if (!mascotEventiVicini.length && events.length) mascotEventiVicini = events.slice(0, 3);
+    const p = new URLSearchParams({ t: String(Date.now()) });
+    if (centro) { p.set("lat", String(centro.lat)); p.set("lng", String(centro.lng)); p.set("r", String(radiusKm)); }
+    // gli stessi numeri che vedi sulla matrice
+    const d = await api("/counts?" + p.toString());
+    const totale = Number(d && d.totale) || 0;
+    // da mostrare: gli eventi della lista, già filtrati come li vedi tu
+    mascotEventiVicini = (events || []).filter((e) => {
+      if (!e || !e.id) return false;
+      if (cat && e.category !== cat) return false;
+      if (actFilter && String(e.activity || "") !== actFilter) return false;
+      if (centro) {
+        const dd = distKm(centro, eventPos(e));
+        return dd !== null && dd <= radiusKm;
+      }
+      return true;
+    }).slice(0, 10);
     mascotViciniQuando = Date.now();
-    mascotViciniStato = mascotEventiVicini.length ? "si" : "no";
-    return mascotEventiVicini.length;
+    mascotViciniStato = totale ? "si" : "no";
+    return totale;
   } catch {
     mascotViciniQuando = Date.now();
     mascotViciniStato = "?";
@@ -262,12 +279,16 @@ async function mascotteCerca() {
 
 function mascotteFrase(n) {
   // "?" vuol dire che non lo so: non invento, dico che mi serve la posizione
-  if (n === null) return "Non so ancora dove sei: attiva la posizione e ti dico subito cosa c'è qui intorno.";
-  if (n > 0) return `Ci sono ${n === 1 ? "un evento" : n + " eventi"} nella zona che stai guardando. Vuoi che te li mostri?`;
+  if (n === null) return "Non so dove sei: attiva la posizione e ti dico cosa c'è intorno.";
+  if (n > 0) {
+    // "vicino" solo se c'è davvero un raggio: senza filtro la zona è tutta quella che vedi
+    const dove = radiusKm > 0 ? "qui vicino" : "in zona";
+    return n === 1 ? `C'è un evento ${dove}. Vuoi vederlo?` : `Ci sono ${n} eventi ${dove}. Vuoi vederli?`;
+  }
   // con un filtro acceso il vuoto può essere del filtro, non della zona
-  if (cat || actFilter) return "Con il filtro che hai scelto non c'è ancora niente in programma. Toglilo e guarda tutta la zona: di sicuro c'è qualcosa.";
-  // niente bugie: qui non c'è nulla, quindi propone cose da fare o da creare
-  return `Non c'è ancora niente in programma ${mascotRaggioTesto()}. Ti va un caffè, una camminata o una partita a carte con qualcuno della zona? Puoi crearlo tu in un minuto.`;
+  if (cat || actFilter) return "Con questo filtro non c'è niente. Toglilo e guarda tutta la zona.";
+  // qui non c'è davvero nulla: una frase, non un tema
+  return "Qui non c'è ancora niente in programma. Vuoi crearlo tu?";
 }
 
 async function mascotteAvvia() {

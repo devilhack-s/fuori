@@ -2385,3 +2385,8 @@ h1 .why{vertical-align:middle;margin-left:5px;width:18px;height:18px;font-size:1
 .home-past .hp-t{display:flex;flex-direction:column;gap:1px;min-width:0}
 .home-past .hp-t b{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .home-past .hp-t span{font-size:11px;color:#a9b39c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* v680: la bolla sta attaccata alla mascotte. Se lo spazio sopra non basta
+   finisce sotto, e allora la coda passa in alto: il messaggio è suo, non
+   "parte dal basso" per conto suo. */
+.mascot-bubble.mb-mobile[data-lato="sotto"]::after{top:-7px!important;bottom:auto!important;right:20px!important;border:0!important;border-left:2px solid #c8ff3d!important;border-top:2px solid #c8ff3d!important;border-radius:4px 0 0 0!important;background:#eef9d2!important;transform:rotate(45deg)}

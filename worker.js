@@ -39,7 +39,7 @@ const SCHEMA_V = 14;
 
 // la versione dell'app: la aggiorna build.sh da sola leggendo src/app.js.
 // I telefoni la chiedono ogni minuto e, se è cambiata, si aggiornano da soli.
-const CLIENT_V = "679";
+const CLIENT_V = "682";
 
 async function initDb(env) {
   if (ready) return;
@@ -1618,7 +1618,9 @@ function publicProfile(row, counts) {
     lookingFor: row.looking_for || "",
     done: row.done || "",
     photo: row.photo ? `/api/photo/${row.photo}` : "",
-    verified: Boolean(row.email_verified && row.phone_verified),
+    // la spunta è quella accanto al nome: la verifica del viso. Così profilo,
+    // scheda e trofei dicono tutti la stessa cosa.
+    verified: Boolean(row.verified_face),
     emailVerified: Boolean(row.email_verified),
     phoneVerified: Boolean(row.phone_verified),
     city: row.city || CITY,
@@ -4555,7 +4557,7 @@ async function eventDetail(env, id, url) {
       lookingFor: org?.looking_for || "",
       age: org?.age || null,
       sex: org?.sex || "n",
-      verified: Boolean(org?.email_verified && org?.phone_verified),
+      verified: Boolean(org?.verified_face),
       emailVerified: Boolean(org?.email_verified),
       faceVerified: Boolean(org?.verified_face),
       city: org?.city || "",
@@ -4634,7 +4636,7 @@ async function eventDetail(env, id, url) {
       lookingFor: p.looking_for || "",
       age: p.age || null,
       sex: p.sex || "n",
-      verified: Boolean(p.email_verified && p.phone_verified),
+      verified: Boolean(p.verified_face),
       emailVerified: Boolean(p.email_verified),
       faceVerified: Boolean(p.verified_face),
       city: p.city || "",
@@ -4822,19 +4824,29 @@ async function personExtra(env, url) {
     });
   }
 
-  const verificato = Boolean(row.email_verified && row.phone_verified);
+  // la spunta (verifica del viso) può stare su una riga della persona e non su
+  // quella più recente: la cerco anche per email, così il trofeo c'è quando la
+  // spunta c'è davvero
+  let viso = Boolean(row.verified_face);
+  if (!viso && row.email) {
+    const alt = await env.DB.prepare(
+      `SELECT MAX(COALESCE(verified_face, 0)) AS v FROM leads WHERE email = ? OR device = ?`
+    )
+      .bind(row.email, device)
+      .first()
+      .catch(() => null);
+    viso = Boolean(alt && Number(alt.v));
+  }
+  // un trofeo per cosa: niente doppioni (creare 1/5/10 eventi era sempre lo
+  // stesso trofeo raccontato tre volte). La spunta è UNA: la verifica del viso.
   const trophies = [
     { id: "passo", emoji: "🌱", nome: "Il primo passo", che: "Sei su FUORI", got: true, now: 1, need: 1 },
     { id: "creatore", emoji: "🎪", nome: "Chi crea", che: "Crea il tuo primo evento", got: counts.creati >= 1, now: counts.creati, need: 1 },
-    { id: "organizzatore", emoji: "🧭", nome: "Organizzatore", che: "Crea 5 eventi", got: counts.creati >= 5, now: counts.creati, need: 5 },
-    { id: "piazza", emoji: "🏛", nome: "Piazza piena", che: "Crea 10 eventi", got: counts.creati >= 10, now: counts.creati, need: 10 },
     { id: "fuori", emoji: "🚶", nome: "Fuori casa", che: "Partecipa a un evento", got: counts.dentro >= 1, now: counts.dentro, need: 1 },
-    { id: "veterano", emoji: "🎖", nome: "Veterano", che: "Partecipa a 10 eventi", got: counts.dentro >= 10, now: counts.dentro, need: 10 },
     { id: "fotografo", emoji: "📸", nome: "Fotografo", che: "Pubblica una foto", got: counts.post >= 1, now: counts.post, need: 1 },
     { id: "occhio", emoji: "❤️", nome: "Occhio buono", che: "20 cuori alle tue foto", got: counts.like >= 20, now: counts.like, need: 20 },
     { id: "voce", emoji: "💬", nome: "Voce del gruppo", che: "10 commenti alle tue foto", got: counts.commenti >= 10, now: counts.commenti, need: 10 },
-    { id: "viso", emoji: "🪞", nome: "Faccia vera", che: "Verifica il viso", got: Boolean(row.verified_face), now: row.verified_face ? 1 : 0, need: 1 },
-    { id: "blu", emoji: "✅", nome: "Spunta blu", che: "Verifica email e telefono", got: verificato, now: verificato ? 1 : 0, need: 1 },
+    { id: "spunta", emoji: "✅", nome: "Spunta vera", che: "Verifica il viso e prendi la spunta accanto al nome", got: viso, now: viso ? 1 : 0, need: 1 },
   ];
 
   return json({ counts, posts, trophies, storie, since: row.created_at || null });

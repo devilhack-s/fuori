@@ -39,17 +39,28 @@ function renderCats() {
     if (seen[chiave] === undefined) { seen[chiave] = 0; segnato = true; return `<span class="mc-new">${esc(t("matrix.new"))}</span>`; }
     return Number(ultimo) > Number(seen[chiave]) ? `<span class="mc-new">${esc(t("matrix.new"))}</span>` : "";
   };
-  // ordine: prima le categorie dei tuoi interessi, poi quelle che adesso hanno
-  // almeno un evento, in fondo quelle senza niente (dentro ogni gruppo, chi ha
-  // piu' eventi sta davanti)
+  // ordine: prima le categorie dei tuoi interessi CHE HANNO eventi, poi le
+  // altre con eventi, in fondo quelle vuote (dentro ogni gruppo, chi ha più
+  // eventi sta davanti). Una categoria vuota non deve mai stare davanti a una
+  // che ha qualcosa: erano i "buchi" scorrendo la home.
   // le categorie dei tuoi interessi: dal profilo o dalla registrazione, con lo stesso confronto
   const mieiInteressi = new Set();
   for (const g of mieiGusti()) {
     const a = (taxonomy.activities || []).find((x) => String(x.it).toLowerCase().trim() === g);
     if (a) mieiInteressi.add(a.cat);
   }
-  const gruppo = (id) => (mieiInteressi.has(id) ? 0 : info(id).n ? 1 : 2);
+  const gruppo = (id) => {
+    const n = info(id).n || 0;
+    if (!n) return 2;
+    return mieiInteressi.has(id) ? 0 : 1;
+  };
+  // finché i numeri non sono arrivati non riordino a caso: interessi in cima,
+  // il resto nell'ordine naturale della tassonomia (il sort stabile lo tiene)
   const ordinate = [...taxonomy.categories].sort((a, b) => {
+    if (!conti) {
+      const ia = mieiInteressi.has(a.id) ? 0 : 1, ib = mieiInteressi.has(b.id) ? 0 : 1;
+      return ia - ib;
+    }
     const ga = gruppo(a.id), gb = gruppo(b.id);
     if (ga !== gb) return ga - gb;
     const na = info(a.id).n || 0, nb = info(b.id).n || 0;
