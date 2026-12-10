@@ -317,7 +317,7 @@ function paintPastFolder() {
   }
   box.innerHTML = `<div class="past-folder">
     <div class="past-folder-top">
-      <span class="pf-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5a2 2 0 0 1 2-2h4.2l1.8 2H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="rgba(215,255,62,.16)" stroke="#d7ff3e" stroke-width="1.6"/><rect x="6.5" y="9.5" width="11" height="6.5" rx="1.4" fill="#0b0b0b" stroke="#d7ff3e" stroke-width="1.2"/><path d="M12 14.9s-2.1-1.3-2.1-2.6a1.05 1.05 0 0 1 2.1-.4 1.05 1.05 0 0 1 2.1.4c0 1.3-2.1 2.6-2.1 2.6z" fill="#ff5a7a" stroke="none"/></svg></span>
+      <span class="pf-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="pfIcoGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ecff8a"/><stop offset="1" stop-color="#8fe028"/></linearGradient></defs><path d="M3 7.6a2.2 2.2 0 0 1 2.2-2.2h3.9l1.9 2h6.8A2.2 2.2 0 0 1 20 9.6v7.6a2.2 2.2 0 0 1-2.2 2.2H5.2A2.2 2.2 0 0 1 3 17.2z" fill="rgba(215,255,62,.14)" stroke="url(#pfIcoGrad)" stroke-width="1.6"/><rect x="6.3" y="9.6" width="9.8" height="6.4" rx="1.6" fill="#0b0b0b" stroke="url(#pfIcoGrad)" stroke-width="1.2"/><path d="m8.1 14.7 2.2-2.2 1.5 1.5 1.3-1.3 2.5 2.5" stroke="#d7ff3e" stroke-width="1.2"/><path d="M17 4.7l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6z" fill="#d7ff3e"/></svg></span>
       <span class="pf-txt"><b>${esc(t("past.folder"))}</b><i>${esc(t("past.folderSub"))}</i></span>
       <span class="pf-n">${passatiVoti.length}</span>
     </div>

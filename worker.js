@@ -39,7 +39,7 @@ const SCHEMA_V = 14;
 
 // la versione dell'app: la aggiorna build.sh da sola leggendo src/app.js.
 // I telefoni la chiedono ogni minuto e, se è cambiata, si aggiornano da soli.
-const CLIENT_V = "682";
+const CLIENT_V = "683";
 
 async function initDb(env) {
   if (ready) return;
@@ -4244,7 +4244,9 @@ async function mapNearby(env, url) {
   const device = (url.searchParams.get("device") || "").slice(0, 64);
   const lat = Number(url.searchParams.get("lat"));
   const lng = Number(url.searchParams.get("lng"));
-  const r = Math.min(Math.max(Number(url.searchParams.get("r")) || 10, 1), 50);
+  // il raggio può arrivare a 300 km: se il telefono dice 300, la mappa non
+  // deve fermarsi a 50 e sembrare vuota
+  const r = Math.min(Math.max(Number(url.searchParams.get("r")) || 10, 1), 300);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return json({ error: "Posizione mancante." }, 400);
   const here = { lat, lng };
   const now = Date.now();
@@ -4280,10 +4282,12 @@ async function mapNearby(env, url) {
     `SELECT e.*,
        (SELECT COUNT(*) FROM participants p WHERE p.event_id = e.id AND p.status = 'going') AS joined
      FROM events e
-     WHERE e.starts_at > ? AND e.lat IS NOT NULL AND e.lng IS NOT NULL
+     WHERE (e.starts_at >= ? OR COALESCE(e.ends_at, e.starts_at) >= ?
+            OR (e.weekly_day IS NOT NULL AND (e.repeat_until IS NULL OR e.repeat_until >= ?)))
+       AND e.lat IS NOT NULL AND e.lng IS NOT NULL
      ORDER BY e.starts_at ASC LIMIT 200`
   )
-    .bind(now - 2 * 60 * 60 * 1000)
+    .bind(now, now, now)
     .all();
 
   const nearEmail = await viewerEmail(env, device);
@@ -6944,7 +6948,7 @@ async function askGeminiStream(env, request) {
     contents,
     // senza questi permessi il modello a volte si blocca da solo a metà frase ("Certo" e basta)
     safetySettings: SICUREZZA,
-    generationConfig: { temperature: 0.8, maxOutputTokens: 260, topP: 0.95, thinkingConfig: { thinkingBudget: 0 } },
+    generationConfig: { temperature: 0.8, maxOutputTokens: 150, topP: 0.95, thinkingConfig: { thinkingBudget: 0 } },
   };
 
   // Google parte subito; se dopo 1,2 secondi non ha ancora detto la prima parola,
@@ -7002,7 +7006,7 @@ async function askGeminiStream(env, request) {
   for (const modello of WORKERS_MODELS) {
     try {
       const out = await Promise.race([
-        env.AI.run(modello, { messages: messaggi, max_tokens: 400, temperature: 0.5 }),
+        env.AI.run(modello, { messages: messaggi, max_tokens: 200, temperature: 0.5 }),
         new Promise((r) => setTimeout(() => r(null), 5000)),
       ]);
       if (!out) continue;

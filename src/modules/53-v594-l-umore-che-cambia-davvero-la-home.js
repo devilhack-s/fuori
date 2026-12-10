@@ -1,5 +1,7 @@
 /* ---------- v594: l'umore che cambia davvero la home ---------- */
-let onlyMood = false;
+// se oggi ho scelto l'emozione, la lista resta filtrata anche dopo il refresh:
+// è quello che ho scelto. "Mostra tutti" lo ricorda.
+let onlyMood = Boolean(moodPick) && localStorage.getItem("fuori.moodOnly") !== "0";
 
 function moodName(id) {
   const m = MOODS.find((x) => x.id === id);
@@ -25,13 +27,15 @@ function paintMoodSay() {
     const conta = `${n}\u00A0${n === 1 ? "evento" : "eventi"}`;
     tx.textContent = n
       ? `Oggi: ${etichetta}. ${conta}\u00A0${n === 1 ? "ha" : "hanno"} a che fare con questo.`
-      : `Oggi: ${etichetta}. In questo momento non c'è niente che ci somigli: puoi crearlo tu.`;
+      : `Oggi: ${etichetta}. Nessun evento adesso: puoi crearlo tu.`;
   }
   if (btn) {
-    btn.hidden = !n;
-    btn.textContent = onlyMood ? "Mostra tutto" : "Solo questi";
+    // anche con zero eventi il pulsante serve: riapre la lista intera
+    btn.hidden = false;
+    btn.textContent = onlyMood ? "Mostra tutti gli eventi" : "Vedi solo questi";
     btn.onclick = () => {
       onlyMood = !onlyMood;
+      try { localStorage.setItem("fuori.moodOnly", onlyMood ? "1" : "0"); } catch {}
       renderList();
       paintMoodSay();
     };

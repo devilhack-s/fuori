@@ -5,6 +5,9 @@ let dialogAscolto = false;   // vero quando il pulsante è rosso e sta parlando 
 let dialogRecog = null;
 let dialogTimer = null;
 let dialogBuf = "";
+// l'ultimo pezzo già scritto dal telefono: il riconoscimento a volte lo
+// rimanda uguale dopo ogni pausa e la frase diventava un disco rotto
+let dialogUltimoFinal = "";
 
 function srSupported() {
   return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
@@ -69,6 +72,7 @@ function listenTurn() {
   r.interimResults = true;
   r.continuous = true;
   dialogBuf = "";
+  dialogUltimoFinal = "";
   dialogAscolto = true;
   const input = $("#aiInput");
   if (input) { input.value = ""; input.placeholder = t("ai.recording"); }
@@ -82,8 +86,13 @@ function listenTurn() {
       if (ev.results[i].isFinal) final += part;
       else interim += part;
     }
-    if (final) dialogBuf += final + " ";
-    if (input) input.value = (dialogBuf + interim).trim().slice(0, 200);
+    const finale = String(final || "").replace(/\s+/g, " ").trim();
+    const gia = finale && dialogBuf.toLowerCase().trim().endsWith(finale.toLowerCase());
+    if (finale && !gia && finale.toLowerCase() !== dialogUltimoFinal.toLowerCase()) {
+      dialogBuf = (dialogBuf + " " + finale).replace(/\s+/g, " ").trim().slice(0, 300);
+      dialogUltimoFinal = finale;
+    }
+    if (input) input.value = (dialogBuf + " " + interim).trim().slice(0, 200);
     // aspetto una pausa vera prima di passare la parola: così non perdo la fine della frase
     clearTimeout(dialogTimer);
     dialogTimer = setTimeout(() => {
@@ -180,13 +189,14 @@ async function dialogReply(text) {
     });
     bubble.classList.remove("typing");
     if (risposta) {
-      aiCache.set(key, risposta);
+      const pulita = rispostaPulita(risposta) || risposta;
+      aiCache.set(key, pulita);
       if (aiCache.size > 80) aiCache.clear();
-      bubble.textContent = risposta;
+      bubble.textContent = pulita;
       aiHistory.push({ role: "user", text });
-      aiHistory.push({ role: "bot", text: risposta });
+      aiHistory.push({ role: "bot", text: pulita });
       if (aiHistory.length > 20) aiHistory = aiHistory.slice(-20);
-      return { testo: risposta, voce: voce.chiudi(risposta) };
+      return { testo: pulita, voce: voce.chiudi(pulita) };
     }
   } catch {
     /* qualcosa è andato storto: uso quello che so senza inventare */
@@ -320,7 +330,7 @@ async function askAi(e) {
     });
     bubble.classList.remove("typing");
     if (risposta) {
-      const pulita = domandeGiuste(paroleGiuste(senzaAzione(risposta))) || bubble.textContent;
+      const pulita = rispostaPulita(domandeGiuste(paroleGiuste(senzaAzione(risposta)))) || bubble.textContent;
       const azione = leggiAzione(risposta);
       aiCache.set(key, pulita);
       if (aiCache.size > 80) aiCache.clear();

@@ -5,7 +5,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "682";
+const VERSION = "683";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -920,7 +920,13 @@ function spotsPill(ev) {
 
 // come si vive un evento: l'energia e quanto porta fuori dalla comfort zone
 const EV_VIBE = { calmo: "😌 Calmo", sociale: "🙂 Sociale", vivace: "🔥 Vivace", avventura: "⛰ Avventuroso" };
-const EV_COMFORT = { comodo: "🛟 Comodo", medio: "⚖️ Nel mezzo", osa: "🚀 Fuori comfort zone" };
+const EV_COMFORT = { comodo: "🙂 Facile", medio: "⚖️ Medio", osa: "🚀 Impegnativo" };
+// cosa vuol dire davvero quel "quanto osa": chi guarda l'evento lo legge in chiaro
+const COMFORT_WHY = {
+  comodo: "Facile: si partecipa senza sforzo, va bene anche la prima volta.",
+  medio: "Medio: serve un po' di impegno, ma si fa.",
+  osa: "Impegnativo: ti mette alla prova e chiede un po' di coraggio.",
+};
 
 function card(ev) {
   const c = filterCenter();
@@ -1009,6 +1015,11 @@ function renderList() {
     return (ev.title + " " + ev.place + " " + (ev.description || "") + " " + (ev.activity || "") + " " + catName(ev.category)).toLowerCase().includes(term);
   });
   if (onlySaved) shown = shown.filter((ev) => savedIds.includes(ev.id));
+  // la mascotte ha proposto questi: restano finché non scegli un filtro tuo
+  if (mascotFiltro.length) {
+    if (cat || actFilter || q.trim() || onlySaved || onlyMood || Date.now() > mascotFiltroScade) mascotFiltro = [];
+    else shown = shown.filter((ev) => mascotFiltro.includes(ev.id));
+  }
   // l'umore sceglie davvero cosa vedi: se hai chiesto "solo questi", resta solo quello
   if (onlyMood) shown = shown.filter((ev) => moodFit(ev));
   applicaOrdine(shown);
@@ -1029,6 +1040,13 @@ function renderList() {
         vuoteViste.add("att:" + att.nome);
         sendFriction("attivita_vuota", att.nome.slice(0, 40));
       }
+    } else if (onlyMood && moodPick) {
+      // l'emozione scelta non ha eventi: dico questo, non "non c'è niente"
+      list.innerHTML = `<div class="empty"><b>Nessun evento per «${esc(moodName(moodPick))}»</b>
+        <span>Puoi crearlo tu, oppure vedere tutti gli eventi della zona.</span>
+        <button class="btn primary sm" type="button" data-mood-all="1">Mostra tutti gli eventi</button></div>`;
+      const all = list.querySelector("[data-mood-all]");
+      if (all) all.onclick = () => { onlyMood = false; try { localStorage.setItem("fuori.moodOnly", "0"); } catch {} renderList(); paintMoodSay(); };
     } else {
       const msg = onlySaved
         ? t("matrix.favEmpty")
@@ -1409,6 +1427,7 @@ function eventPopup(ev) {
     <div><b>${esc(ev.title)}</b></div>
     <div style="color:#9a9a9a;font-size:11.5px">${esc(fmtWhen(prossimaVolta(ev)))} · ${esc(luogoDi(ev))}</div>
     <div style="color:#9a9a9a;font-size:11.5px;margin-top:2px">${esc(awayText(ev.distance))} · ${esc(t("detail.capacity", { joined: ev.joined || 0, cap: ev.capacity }))}</div>
+    <button class="go go-open" data-open-ev="${esc(ev.id)}">Apri l'evento e partecipa ›</button>
     <button class="go" data-roster="${esc(ev.id)}">${esc(t("map.who"))} ›</button>
     <button class="go" data-dir="${esc(ev.id)}">${esc(t("dir.btn"))} ↗</button>
   </div>`;
@@ -1442,6 +1461,9 @@ function eventoNeiGusti(ev, gusti) {
 }
 
 function eventiSullaMappa(tutti) {
+  // un evento senza coordinate non può stare sulla mappa: se lo contassi,
+  // direi "4 eventi" e poi non ne disegnerei nessuno
+  tutti = tutti.filter((ev) => ev && Number.isFinite(Number(ev.lat)) && Number.isFinite(Number(ev.lng)));
   if (mapFiltro === "preferiti") return tutti.filter((ev) => savedIds.includes(ev.id));
   if (mapFiltro === "scelti") return tutti.filter((ev) => mapScelti.includes(ev.id));
   if (mapFiltro === "interessi") {
@@ -1530,28 +1552,46 @@ function drawMap(base, pos, data) {
   const visibili = eventiSullaMappa(mapTuttiEv);
   mapEvents = visibili;
   dipingiFiltro();
+  const puntiEventi = [];
   for (const ev of visibili) {
     const emoji = catIcon(ev.category);
     const n = ev.joined || 0;
-    punti.push([ev.lat, ev.lng]);
-    window.L.marker([ev.lat, ev.lng], { icon: mapIcon("mk-event", `${emoji}${n ? `<span class="n">${n}</span>` : ""}`), keyboard: false })
-      .bindPopup(eventPopup(ev), { maxWidth: 250 })
+    puntiEventi.push([Number(ev.lat), Number(ev.lng)]);
+    punti.push([Number(ev.lat), Number(ev.lng)]);
+    window.L.marker([Number(ev.lat), Number(ev.lng)], { icon: mapIcon("mk-event", `${emoji}${n ? `<span class="n">${n}</span>` : ""}`), keyboard: false })
+      .bindPopup(eventPopup(ev), { maxWidth: 260 })
+      .on("popupopen", (e) => {
+        // il pulsante dentro la bolla apre l'evento vero: dettagli e "Partecipo"
+        const el = e.popup.getElement();
+        if (!el) return;
+        el.querySelectorAll("[data-open-ev]").forEach((b) => {
+          b.onclick = () => {
+            hide("mapSheet");
+            openDetail(b.dataset.openEv);
+          };
+        });
+      })
       .addTo(mapLayer);
   }
   aggiornaTemaMappa();
   // la prima volta li faccio stare tutti dentro lo schermo, anche quelli lontani
   if (!mapFitted) {
     mapFitted = true;
-    // si apre sulla TUA zona, non sul mondo: centrata su di te, zoom di quartiere
     try {
-      if (pos) {
+      // con gli eventi in mappa, la mappa li inquadra tutti: così non dice
+      // "4 eventi" lasciandoli fuori dallo schermo
+      if (puntiEventi.length) {
+        lmap.fitBounds(puntiEventi, { padding: [46, 46], maxZoom: 14, animate: false });
+      } else if (pos) {
         lmap.setView([pos.lat, pos.lng], 14, { animate: false });
-      } else if (visibili.length && lastPos()) {
-        // niente GPS ora: ultima zona nota, mai la Sicilia di default
+      } else if (lastPos()) {
         const lp = lastPos();
         lmap.setView([lp.lat, lp.lng], 13, { animate: false });
+      } else if (centroEventi()) {
+        const c = centroEventi();
+        lmap.setView([c.lat, c.lng], 10, { animate: false });
       } else {
-        lmap.setView([42.8333, 12.8333], 6, { animate: false });
+        lmap.setView([37.5, 14.0], 7, { animate: false });
       }
     } catch {}
   }
@@ -1568,15 +1608,24 @@ function lastPos() {
   return null;
 }
 
+// senza GPS la mappa parte dagli eventi che conosci già, non da Roma:
+// altrimenti dice "nessun evento" mentre in home ce ne sono quattro
+function centroEventi() {
+  const punti = (events || []).map((e) => eventPos(e)).filter((p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lng));
+  if (!punti.length) return null;
+  const somma = punti.reduce((a, p) => ({ lat: a.lat + p.lat, lng: a.lng + p.lng }), { lat: 0, lng: 0 });
+  return { lat: somma.lat / punti.length, lng: somma.lng / punti.length };
+}
+
 async function refreshMap({ pos, warn = false } = {}) {
   if (!lmap) return;
   // la mappa segue dove sei DAVVERO: GPS ora, altrimenti ultima posizione
-  // salvata. Mai la Sicilia di default: quella spunta solo se sei in Sicilia.
+  // salvata, altrimenti la zona degli eventi. Mai Roma per abitudine.
   const here = pos === undefined ? myPos : pos;
-  const base = here || lastPos() || { lat: 42.8333, lng: 12.8333 };
+  const base = here || lastPos() || centroEventi() || { lat: 37.5, lng: 14.0 };
   if (!here && warn && !mapWarned) { mapWarned = true; toast(t("map.needPos")); }
-  // senza filtro la mappa copre la Sicilia; col filtro mostra solo il tuo raggio
-  const r = radiusKm || 300;
+  // col GPS vale il raggio scelto; senza GPS mostro la zona degli eventi
+  const r = here ? (radiusKm || 300) : 300;
   try {
     const data = await api(`/map?device=${encodeURIComponent(device)}&lat=${base.lat}&lng=${base.lng}&r=${r}`);
     drawMap(base, here, data);
@@ -1653,7 +1702,8 @@ async function openMap() {
     const lp = lastPos();
     if (lp) lmap.setView([lp.lat, lp.lng], 13);
     else if (myPos) lmap.setView([myPos.lat, myPos.lng], 13);
-    else lmap.setView([42.8333, 12.8333], 6);
+    else if (centroEventi()) { const c = centroEventi(); lmap.setView([c.lat, c.lng], 10); }
+    else lmap.setView([37.5, 14.0], 7);
   }
   setTimeout(() => { try { lmap.invalidateSize(); } catch {} }, 250);
   // prima disegno gli eventi con quello che so già; il GPS lavora dopo
@@ -1668,9 +1718,15 @@ async function openMap() {
       try { await api("/map/ping", { method: "POST", body: JSON.stringify({ device, lat: pos.lat, lng: pos.lng, on: true }) }); } catch {}
     }
     if (!$("#mapSheet")?.hidden) await refreshMap({ pos });
-    // DOPO il disegno (che prima inquadrava la zona di default): centro su di te,
-    // zoom di quartiere. Prima lo facevo prima e il disegno lo sovrascriveva.
-    try { if (!$("#mapSheet")?.hidden) { lmap.setView([pos.lat, pos.lng], 15, { animate: false }); mapFitted = true; paintMapScope(); } } catch {}
+    // DOPO il disegno centro su di te, ma solo se non ci sono eventi da mostrare:
+    // con gli eventi la mappa resta inquadrata su di loro.
+    try {
+      if (!$("#mapSheet")?.hidden && !mapEvents.length) {
+        lmap.setView([pos.lat, pos.lng], 15, { animate: false });
+        mapFitted = true;
+        paintMapScope();
+      }
+    } catch {}
   });
   clearInterval(mapTimer);
   mapTimer = setInterval(() => { if (!$("#mapSheet")?.hidden) refreshMap(); }, 60000);
@@ -2428,7 +2484,7 @@ function renderDetail(d) {
     : "";
   const chatBar = (d.imIn || d.owner)
     ? `<button class="chatbar" id="chatBtn"><span><b>${esc(t("detail.chat"))}</b><br><span>${esc(t("chat.members", { n: going.length }))}</span></span><span>${unread[ev.id] ? `<span class="unread">${unread[ev.id] > 9 ? "9+" : unread[ev.id]}</span>` : ""}›</span></button>`
-    : `<button class="chatbar" id="chatLocked" type="button" style="opacity:.6"><span><b>${esc(t("detail.chat"))}</b><br><span>${esc(t("detail.chatLocked"))}</span></span><span>🔒</span></button>`;
+    : `<button class="chatbar chatbar-lock" id="chatLocked" type="button"><span><b>Partecipa all'evento</b><br><span>La chat si apre dopo l'iscrizione</span></span><span>›</span></button>`;
 
   const requests = waiting.length
     ? `<p class="sec">${esc(t("detail.requests"))} · ${waiting.length}</p>` + waiting.map((p, i) => {
@@ -2449,6 +2505,7 @@ function renderDetail(d) {
     <div class="det-tags"><span class="tag">${esc(catName(ev.category))}</span><span class="when">${esc(when)}</span></div>
     <h2 class="det-title">${esc(ev.title)}</h2>
     ${(ev.vibe || ev.comfort) ? `        <div class="vibe-row">${ev.vibe ? `<span class="vibe ${esc(ev.vibe)}">${EV_VIBE[ev.vibe] || esc(ev.vibe)}</span>` : ""}${ev.comfort ? `<span class="vibe ${esc(ev.comfort)}">${EV_COMFORT[ev.comfort] || esc(ev.comfort)}</span>` : ""}</div>` : ""}
+    ${ev.comfort ? `<p class="hint vibe-why">${esc(COMFORT_WHY[ev.comfort] || "")}</p>` : ""}
     ${fotoBlocco}
     ${communityBlocco}
     <p class="det-sub">${esc(luogoDi(ev))} · <details class="det-q inline"><summary>${esc(t("detail.capacity", { joined: ev.joined, cap: ev.capacity }))}</summary><p class="hint">I posti sono ${esc(String(ev.capacity))} in tutto e ne restano ${esc(String(Math.max(0, ev.capacity - ev.joined)))}. Chi organizza può decidere chi entra.</p></details></p>
@@ -2473,7 +2530,7 @@ function renderDetail(d) {
         </div>`
       : `<div class="people">${going.length ? going.map((p) => personRow(p, (d.people || []).indexOf(p))).join("") : `<p class="muted">${esc(t("detail.peopleEmpty"))}</p>`}</div>
         ${requests}`}
-    ${actions.includes('id="saveBtn"') ? "" : `<p class="hint" style="margin-top:20px"><button class="tiny" id="saveBtn">${heartIcon(isSaved)}<span>${esc(isSaved ? t("detail.saved") : t("detail.save"))}</span></button></p>`}
+    ${actions.includes('id="saveBtn"') ? "" : ""}
     `;
 
   $("#detailBody").style.paddingTop = "4px";
@@ -2500,7 +2557,17 @@ function renderDetail(d) {
   const chatBtn = $("#chatBtn");
   if (chatBtn) chatBtn.onclick = () => openChat(ev.id, ev.title);
   const chatLock = $("#chatLocked");
-  if (chatLock) chatLock.onclick = () => toast(t("detail.chatLocked"));
+  if (chatLock) chatLock.onclick = () => {
+    const j = $("#joinBtn") || $("#askBtn");
+    if (j) {
+      j.scrollIntoView({ behavior: "smooth", block: "center" });
+      j.classList.add("pulse-once");
+      setTimeout(() => j.classList.remove("pulse-once"), 1600);
+      toast("Tocca «Partecipo»: la chat si apre subito dopo.");
+    } else {
+      toast(t("detail.chatLocked"));
+    }
+  };
   const unlockB = $("#unlockBtn");
   if (unlockB) unlockB.onclick = () => { hide("detail"); openRegister(); };
   const dirB = $("#dirBtn");
@@ -5346,7 +5413,22 @@ const MOODS = [
   { id: "compagnia", emoji: "👥" },
   { id: "romanticismo", emoji: "💞" },
 ];
-let moodPick = localStorage.getItem("fuori.mood") || "";
+// L'emozione vale per il giorno in cui la scegli: domani si riparte da zero.
+// Se oggi non scegli niente, la home non mostra nessuna emozione né eventi filtrati.
+let moodPick = (() => {
+  try {
+    const raw = localStorage.getItem("fuori.mood") || "";
+    const oggi = new Date().toISOString().slice(0, 10);
+    if (raw.startsWith("{")) {
+      const v = JSON.parse(raw);
+      return v && v.id && v.day === oggi ? v.id : "";
+    }
+    // scelta salvata prima di questa versione: vale solo se il giorno è oggi
+    if (raw && localStorage.getItem("fuori.moodDay") === oggi) return raw;
+    localStorage.removeItem("fuori.mood");
+  } catch {}
+  return "";
+})();
 let zones = null;
 
 async function loadZones() {
@@ -5904,11 +5986,13 @@ async function scegliUmore(id) {
   moodPick = chiudi ? "" : id;
   try {
     if (chiudi) localStorage.removeItem("fuori.mood");
-    else localStorage.setItem("fuori.mood", id);
+    else localStorage.setItem("fuori.mood", JSON.stringify({ id, day: moodDayKey() }));
   } catch {}
+  // scegliere l'emozione filtra davvero la lista: "Mostra tutto" la riapre
+  onlyMood = !chiudi;
+  try { localStorage.setItem("fuori.moodOnly", onlyMood ? "1" : "0"); } catch {}
   paintMood();
   if (chiudi) {
-    onlyMood = false;
     renderList();
   }
   if (!chiudi) {
@@ -6354,6 +6438,59 @@ function paroleGiuste(t) {
 // "alle20:00" capita anche nel testo scritto: lo sistemo mentre arriva
 function aggiustaTestoAI(t) {
   return String(t || "").replace(/([a-zà-ù])(\d{1,2}[:.]\d{2})/gi, "$1 $2");
+}
+
+// Una risposta dell'assistente non deve sembrare un disco rotto: qui tolgo
+// parole e frasi ripetute e chiudo il testo a due frasi. Serve anche mentre
+// arriva (lo streaming a volte rimanda lo stesso pezzo due volte).
+function rispostaPulita(t) {
+  let s = String(t || "").replace(/\s+/g, " ").trim();
+  if (!s) return s;
+  // "ciao ciao ciao" -> "ciao"
+  s = s.replace(/(^|\s)([a-zà-ÿ']+)(?:\s+\2)+(?=\s|$|[,.!?;:])/gi, "$1$2");
+  // lo stesso pezzo di due o tre parole ripetuto subito dopo
+  const chiave = (w) => String(w || "").toLowerCase().replace(/[^\wà-ÿ']/g, "");
+  for (let giro = 0; giro < 6; giro++) {
+    const w = s.split(/\s+/).map(chiave);
+    let tolto = false;
+    for (let n = Math.min(10, Math.floor(w.length / 2)); n >= 2 && !tolto; n--) {
+      for (let i = 0; i + 2 * n <= w.length; i++) {
+        let uguale = true;
+        for (let k = 0; k < n; k++) {
+          if (!w[i + k] || w[i + k] !== w[i + n + k]) { uguale = false; break; }
+        }
+        if (uguale) {
+          const orig = s.split(/\s+/);
+          orig.splice(i + n, n);
+          s = orig.join(" ");
+          tolto = true;
+          break;
+        }
+      }
+    }
+    if (!tolto) break;
+  }
+  // frasi identiche una dopo l'altra
+  const frasi = s.match(/[^.!?…]+[.!?…]*/g) || [s];
+  const tenute = [];
+  for (const f of frasi) {
+    const testo = f.trim();
+    if (!testo) continue;
+    const k = testo.toLowerCase().replace(/[^\wà-ÿ ]/g, "").trim();
+    const prima = tenute.length ? tenute[tenute.length - 1].toLowerCase().replace(/[^\wà-ÿ ]/g, "").trim() : "";
+    if (k && k === prima) continue;
+    tenute.push(testo);
+  }
+  s = tenute.join(" ").replace(/\s+/g, " ").trim();
+  // due frasi bastano: se il modello si allunga chiudo all'ultimo punto buono
+  const pezzi = s.match(/[^.!?…]+[.!?…]+/g) || [s];
+  if (pezzi.length > 3) s = pezzi.slice(0, 3).join(" ").trim();
+  if (s.length > 320) {
+    const taglio = s.slice(0, 320);
+    const punto = Math.max(taglio.lastIndexOf("."), taglio.lastIndexOf("!"), taglio.lastIndexOf("?"));
+    s = (punto > 120 ? taglio.slice(0, punto + 1) : taglio.replace(/\s+\S*$/, "") + "…").trim();
+  }
+  return s;
 }
 
 function testoPerVoce(raw) {
@@ -6905,6 +7042,9 @@ let dialogAscolto = false;   // vero quando il pulsante è rosso e sta parlando 
 let dialogRecog = null;
 let dialogTimer = null;
 let dialogBuf = "";
+// l'ultimo pezzo già scritto dal telefono: il riconoscimento a volte lo
+// rimanda uguale dopo ogni pausa e la frase diventava un disco rotto
+let dialogUltimoFinal = "";
 
 function srSupported() {
   return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
@@ -6969,6 +7109,7 @@ function listenTurn() {
   r.interimResults = true;
   r.continuous = true;
   dialogBuf = "";
+  dialogUltimoFinal = "";
   dialogAscolto = true;
   const input = $("#aiInput");
   if (input) { input.value = ""; input.placeholder = t("ai.recording"); }
@@ -6982,8 +7123,13 @@ function listenTurn() {
       if (ev.results[i].isFinal) final += part;
       else interim += part;
     }
-    if (final) dialogBuf += final + " ";
-    if (input) input.value = (dialogBuf + interim).trim().slice(0, 200);
+    const finale = String(final || "").replace(/\s+/g, " ").trim();
+    const gia = finale && dialogBuf.toLowerCase().trim().endsWith(finale.toLowerCase());
+    if (finale && !gia && finale.toLowerCase() !== dialogUltimoFinal.toLowerCase()) {
+      dialogBuf = (dialogBuf + " " + finale).replace(/\s+/g, " ").trim().slice(0, 300);
+      dialogUltimoFinal = finale;
+    }
+    if (input) input.value = (dialogBuf + " " + interim).trim().slice(0, 200);
     // aspetto una pausa vera prima di passare la parola: così non perdo la fine della frase
     clearTimeout(dialogTimer);
     dialogTimer = setTimeout(() => {
@@ -7080,13 +7226,14 @@ async function dialogReply(text) {
     });
     bubble.classList.remove("typing");
     if (risposta) {
-      aiCache.set(key, risposta);
+      const pulita = rispostaPulita(risposta) || risposta;
+      aiCache.set(key, pulita);
       if (aiCache.size > 80) aiCache.clear();
-      bubble.textContent = risposta;
+      bubble.textContent = pulita;
       aiHistory.push({ role: "user", text });
-      aiHistory.push({ role: "bot", text: risposta });
+      aiHistory.push({ role: "bot", text: pulita });
       if (aiHistory.length > 20) aiHistory = aiHistory.slice(-20);
-      return { testo: risposta, voce: voce.chiudi(risposta) };
+      return { testo: pulita, voce: voce.chiudi(pulita) };
     }
   } catch {
     /* qualcosa è andato storto: uso quello che so senza inventare */
@@ -7220,7 +7367,7 @@ async function askAi(e) {
     });
     bubble.classList.remove("typing");
     if (risposta) {
-      const pulita = domandeGiuste(paroleGiuste(senzaAzione(risposta))) || bubble.textContent;
+      const pulita = rispostaPulita(domandeGiuste(paroleGiuste(senzaAzione(risposta)))) || bubble.textContent;
       const azione = leggiAzione(risposta);
       aiCache.set(key, pulita);
       if (aiCache.size > 80) aiCache.clear();
@@ -9267,9 +9414,18 @@ function bind() {
   };
   const moodSkip = $("#moodSkip");
   if (moodSkip) moodSkip.onclick = () => {
-    try { localStorage.setItem("fuori.moodDay", moodDayKey()); } catch {}
+    try {
+      localStorage.setItem("fuori.moodDay", moodDayKey());
+      // oggi non ho scelto: niente emozione in home e niente filtro
+      localStorage.removeItem("fuori.mood");
+      localStorage.setItem("fuori.moodOnly", "0");
+    } catch {}
+    moodPick = "";
+    onlyMood = false;
     moodPerCreare = false;
     hide("moodDaily");
+    paintMood();
+    renderList();
   };
   const moodCreate = $("#moodCreate");
   if (moodCreate) moodCreate.onclick = () => { if (possoFareEventi()) openCreate(); };
@@ -9807,7 +9963,23 @@ function bind() {
 
 
   $("#profileSave").onclick = saveProfile;
-  $("#profileBadges").onclick = () => $("#photoInput").click();
+  // il nome e i distintivi non fanno niente: solo la foto si ingrandisce e
+  // solo il "+" apre la scelta tra scatto e galleria
+  const photoPick = $("#photoPick");
+  if (photoPick) {
+    photoPick.onclick = (e) => {
+      if (e.target.closest("#photoCamBtn")) return;
+      if (person?.photo) vediFoto(person.photo, "La tua foto", $("#profilePhoto"));
+    };
+  }
+  const camBtn = $("#photoCamBtn");
+  if (camBtn) camBtn.onclick = (e) => { e.stopPropagation(); show("photoAsk"); };
+  const fromCam = $("#photoFromCam");
+  if (fromCam) fromCam.onclick = () => { hide("photoAsk"); $("#photoCamInput").click(); };
+  const fromGal = $("#photoFromGallery");
+  if (fromGal) fromGal.onclick = () => { hide("photoAsk"); $("#photoInput").click(); };
+  const camInp = $("#photoCamInput");
+  if (camInp) camInp.onchange = (e) => { const f = e.target.files?.[0]; if (f) openCrop(f); e.target.value = ""; };
   // se ruoti o cambi schermo, il nome si riproporziona (un solo ascoltatore)
   if (!window.__fuoriNomeFit) {
     window.__fuoriNomeFit = true;
@@ -10090,12 +10262,14 @@ async function init() {
   const caricaLingua = loadLang(lang).catch(async () => { lang = "it"; await loadLang("it").catch(() => {}); });
   // se i testi sono già sul telefono si dipinge subito: la prima schermata non aspetta la rete
   if (Object.keys(L).length > 2) applyStatic();
-  await Promise.race([caricaLingua, new Promise((r) => setTimeout(r, 1200))]);
+  // aspetto i testi al massimo 0,7 s: prima erano 1,2 s di schermata ferma
+  await Promise.race([caricaLingua, new Promise((r) => setTimeout(r, 700))]);
   applyStatic();
   syncMe();
   paintOwner();
-  // un pulsante mancante non deve più far cadere tutta l'app
-  try { bind(); } catch (e) { console.warn("bind", e); }
+  // i pulsanti si legano dopo gli elementi creati da syncMe/paintOwner:
+  // legarli prima lasciava metà app senza gestori
+  try { bind(); } catch (e) { window.__bindErr = String((e && e.message) || e); console.warn("bind", e); }
   initConsent();
   $("#version").textContent = "v" + VERSION;
   paintOwner();
@@ -10597,7 +10771,7 @@ function paintPastFolder() {
   }
   box.innerHTML = `<div class="past-folder">
     <div class="past-folder-top">
-      <span class="pf-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5a2 2 0 0 1 2-2h4.2l1.8 2H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="rgba(215,255,62,.16)" stroke="#d7ff3e" stroke-width="1.6"/><rect x="6.5" y="9.5" width="11" height="6.5" rx="1.4" fill="#0b0b0b" stroke="#d7ff3e" stroke-width="1.2"/><path d="M12 14.9s-2.1-1.3-2.1-2.6a1.05 1.05 0 0 1 2.1-.4 1.05 1.05 0 0 1 2.1.4c0 1.3-2.1 2.6-2.1 2.6z" fill="#ff5a7a" stroke="none"/></svg></span>
+      <span class="pf-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="pfIcoGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ecff8a"/><stop offset="1" stop-color="#8fe028"/></linearGradient></defs><path d="M3 7.6a2.2 2.2 0 0 1 2.2-2.2h3.9l1.9 2h6.8A2.2 2.2 0 0 1 20 9.6v7.6a2.2 2.2 0 0 1-2.2 2.2H5.2A2.2 2.2 0 0 1 3 17.2z" fill="rgba(215,255,62,.14)" stroke="url(#pfIcoGrad)" stroke-width="1.6"/><rect x="6.3" y="9.6" width="9.8" height="6.4" rx="1.6" fill="#0b0b0b" stroke="url(#pfIcoGrad)" stroke-width="1.2"/><path d="m8.1 14.7 2.2-2.2 1.5 1.5 1.3-1.3 2.5 2.5" stroke="#d7ff3e" stroke-width="1.2"/><path d="M17 4.7l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6z" fill="#d7ff3e"/></svg></span>
       <span class="pf-txt"><b>${esc(t("past.folder"))}</b><i>${esc(t("past.folderSub"))}</i></span>
       <span class="pf-n">${passatiVoti.length}</span>
     </div>
@@ -11514,7 +11688,9 @@ function wireNav() {
 }
 
 /* ---------- v594: l'umore che cambia davvero la home ---------- */
-let onlyMood = false;
+// se oggi ho scelto l'emozione, la lista resta filtrata anche dopo il refresh:
+// è quello che ho scelto. "Mostra tutti" lo ricorda.
+let onlyMood = Boolean(moodPick) && localStorage.getItem("fuori.moodOnly") !== "0";
 
 function moodName(id) {
   const m = MOODS.find((x) => x.id === id);
@@ -11540,13 +11716,15 @@ function paintMoodSay() {
     const conta = `${n}\u00A0${n === 1 ? "evento" : "eventi"}`;
     tx.textContent = n
       ? `Oggi: ${etichetta}. ${conta}\u00A0${n === 1 ? "ha" : "hanno"} a che fare con questo.`
-      : `Oggi: ${etichetta}. In questo momento non c'è niente che ci somigli: puoi crearlo tu.`;
+      : `Oggi: ${etichetta}. Nessun evento adesso: puoi crearlo tu.`;
   }
   if (btn) {
-    btn.hidden = !n;
-    btn.textContent = onlyMood ? "Mostra tutto" : "Solo questi";
+    // anche con zero eventi il pulsante serve: riapre la lista intera
+    btn.hidden = false;
+    btn.textContent = onlyMood ? "Mostra tutti gli eventi" : "Vedi solo questi";
     btn.onclick = () => {
       onlyMood = !onlyMood;
+      try { localStorage.setItem("fuori.moodOnly", onlyMood ? "1" : "0"); } catch {}
       renderList();
       paintMoodSay();
     };
@@ -11788,18 +11966,39 @@ let mascotEventiVicini = [];
 let mascotViciniQuando = 0;
 let mascotViciniStato = "?";
 
+// gli eventi che la mascotte ha trovato: restano in cima alla lista finché
+// non scegli un filtro tuo (categoria, ricerca o raggio)
+let mascotFiltro = [];
+let mascotFiltroScade = 0;
+
 function mascotteRispondi(si) {
   nascondiMascotte();
   if (!si) return;
-  openAi();
-  if (mascotEventiVicini.length) {
-    const n = mascotEventiVicini.length;
-    aiBubble(n === 1 ? "Ecco l'evento vicino a te:" : `Ecco i ${n} eventi vicino a te:`, "bot", mascotEventiVicini);
-  } else if (mascotViciniStato === "no") {
-    aiBubble("Qui non c'è ancora niente. Dimmi cosa ti va e lo creiamo in un minuto.", "bot");
-  } else {
-    aiBubble("Apri la lista e guarda la zona: gli eventi che ci sono appariranno lì.", "bot");
+  // "Sì" vuol dire: fammi vedere gli eventi. Non una chat vuota.
+  const lista = (mascotEventiVicini && mascotEventiVicini.length ? mascotEventiVicini : events || []).filter((e) => e && e.id);
+  if (lista.length) {
+    mascotFiltro = lista.slice(0, 10).map((e) => e.id);
+    mascotFiltroScade = Date.now() + 120000;
+    cat = "";
+    actFilter = "";
+    q = "";
+    onlySaved = false;
+    onlyMood = false;
+    renderCats();
+    renderList();
+    document.querySelectorAll(".sheet:not([hidden])").forEach((s) => { try { hide(s.id); } catch {} });
+    const box = $("#list");
+    if (box) box.scrollIntoView({ behavior: "smooth", block: "start" });
+    toast(lista.length === 1 ? "Ecco l'evento che ho trovato." : `Ecco ${lista.length} eventi da vedere.`);
+    return;
   }
+  if (mascotViciniStato === "no") {
+    toast("Qui non c'è ancora niente in programma. Puoi crearlo tu.");
+  } else {
+    toast("Guarda la lista: gli eventi della zona sono lì.");
+  }
+  const box = $("#list");
+  if (box) box.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 // il raggio che guarda la mascotte è lo stesso che hai scelto tu per la lista:

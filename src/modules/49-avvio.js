@@ -15,12 +15,14 @@ async function init() {
   const caricaLingua = loadLang(lang).catch(async () => { lang = "it"; await loadLang("it").catch(() => {}); });
   // se i testi sono già sul telefono si dipinge subito: la prima schermata non aspetta la rete
   if (Object.keys(L).length > 2) applyStatic();
-  await Promise.race([caricaLingua, new Promise((r) => setTimeout(r, 1200))]);
+  // aspetto i testi al massimo 0,7 s: prima erano 1,2 s di schermata ferma
+  await Promise.race([caricaLingua, new Promise((r) => setTimeout(r, 700))]);
   applyStatic();
   syncMe();
   paintOwner();
-  // un pulsante mancante non deve più far cadere tutta l'app
-  try { bind(); } catch (e) { console.warn("bind", e); }
+  // i pulsanti si legano dopo gli elementi creati da syncMe/paintOwner:
+  // legarli prima lasciava metà app senza gestori
+  try { bind(); } catch (e) { window.__bindErr = String((e && e.message) || e); console.warn("bind", e); }
   initConsent();
   $("#version").textContent = "v" + VERSION;
   paintOwner();

@@ -129,7 +129,13 @@ function spotsPill(ev) {
 
 // come si vive un evento: l'energia e quanto porta fuori dalla comfort zone
 const EV_VIBE = { calmo: "😌 Calmo", sociale: "🙂 Sociale", vivace: "🔥 Vivace", avventura: "⛰ Avventuroso" };
-const EV_COMFORT = { comodo: "🛟 Comodo", medio: "⚖️ Nel mezzo", osa: "🚀 Fuori comfort zone" };
+const EV_COMFORT = { comodo: "🙂 Facile", medio: "⚖️ Medio", osa: "🚀 Impegnativo" };
+// cosa vuol dire davvero quel "quanto osa": chi guarda l'evento lo legge in chiaro
+const COMFORT_WHY = {
+  comodo: "Facile: si partecipa senza sforzo, va bene anche la prima volta.",
+  medio: "Medio: serve un po' di impegno, ma si fa.",
+  osa: "Impegnativo: ti mette alla prova e chiede un po' di coraggio.",
+};
 
 function card(ev) {
   const c = filterCenter();
@@ -218,6 +224,11 @@ function renderList() {
     return (ev.title + " " + ev.place + " " + (ev.description || "") + " " + (ev.activity || "") + " " + catName(ev.category)).toLowerCase().includes(term);
   });
   if (onlySaved) shown = shown.filter((ev) => savedIds.includes(ev.id));
+  // la mascotte ha proposto questi: restano finché non scegli un filtro tuo
+  if (mascotFiltro.length) {
+    if (cat || actFilter || q.trim() || onlySaved || onlyMood || Date.now() > mascotFiltroScade) mascotFiltro = [];
+    else shown = shown.filter((ev) => mascotFiltro.includes(ev.id));
+  }
   // l'umore sceglie davvero cosa vedi: se hai chiesto "solo questi", resta solo quello
   if (onlyMood) shown = shown.filter((ev) => moodFit(ev));
   applicaOrdine(shown);
@@ -238,6 +249,13 @@ function renderList() {
         vuoteViste.add("att:" + att.nome);
         sendFriction("attivita_vuota", att.nome.slice(0, 40));
       }
+    } else if (onlyMood && moodPick) {
+      // l'emozione scelta non ha eventi: dico questo, non "non c'è niente"
+      list.innerHTML = `<div class="empty"><b>Nessun evento per «${esc(moodName(moodPick))}»</b>
+        <span>Puoi crearlo tu, oppure vedere tutti gli eventi della zona.</span>
+        <button class="btn primary sm" type="button" data-mood-all="1">Mostra tutti gli eventi</button></div>`;
+      const all = list.querySelector("[data-mood-all]");
+      if (all) all.onclick = () => { onlyMood = false; try { localStorage.setItem("fuori.moodOnly", "0"); } catch {} renderList(); paintMoodSay(); };
     } else {
       const msg = onlySaved
         ? t("matrix.favEmpty")

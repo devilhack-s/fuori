@@ -177,7 +177,7 @@ function renderDetail(d) {
     : "";
   const chatBar = (d.imIn || d.owner)
     ? `<button class="chatbar" id="chatBtn"><span><b>${esc(t("detail.chat"))}</b><br><span>${esc(t("chat.members", { n: going.length }))}</span></span><span>${unread[ev.id] ? `<span class="unread">${unread[ev.id] > 9 ? "9+" : unread[ev.id]}</span>` : ""}›</span></button>`
-    : `<button class="chatbar" id="chatLocked" type="button" style="opacity:.6"><span><b>${esc(t("detail.chat"))}</b><br><span>${esc(t("detail.chatLocked"))}</span></span><span>🔒</span></button>`;
+    : `<button class="chatbar chatbar-lock" id="chatLocked" type="button"><span><b>Partecipa all'evento</b><br><span>La chat si apre dopo l'iscrizione</span></span><span>›</span></button>`;
 
   const requests = waiting.length
     ? `<p class="sec">${esc(t("detail.requests"))} · ${waiting.length}</p>` + waiting.map((p, i) => {
@@ -198,6 +198,7 @@ function renderDetail(d) {
     <div class="det-tags"><span class="tag">${esc(catName(ev.category))}</span><span class="when">${esc(when)}</span></div>
     <h2 class="det-title">${esc(ev.title)}</h2>
     ${(ev.vibe || ev.comfort) ? `        <div class="vibe-row">${ev.vibe ? `<span class="vibe ${esc(ev.vibe)}">${EV_VIBE[ev.vibe] || esc(ev.vibe)}</span>` : ""}${ev.comfort ? `<span class="vibe ${esc(ev.comfort)}">${EV_COMFORT[ev.comfort] || esc(ev.comfort)}</span>` : ""}</div>` : ""}
+    ${ev.comfort ? `<p class="hint vibe-why">${esc(COMFORT_WHY[ev.comfort] || "")}</p>` : ""}
     ${fotoBlocco}
     ${communityBlocco}
     <p class="det-sub">${esc(luogoDi(ev))} · <details class="det-q inline"><summary>${esc(t("detail.capacity", { joined: ev.joined, cap: ev.capacity }))}</summary><p class="hint">I posti sono ${esc(String(ev.capacity))} in tutto e ne restano ${esc(String(Math.max(0, ev.capacity - ev.joined)))}. Chi organizza può decidere chi entra.</p></details></p>
@@ -222,7 +223,7 @@ function renderDetail(d) {
         </div>`
       : `<div class="people">${going.length ? going.map((p) => personRow(p, (d.people || []).indexOf(p))).join("") : `<p class="muted">${esc(t("detail.peopleEmpty"))}</p>`}</div>
         ${requests}`}
-    ${actions.includes('id="saveBtn"') ? "" : `<p class="hint" style="margin-top:20px"><button class="tiny" id="saveBtn">${heartIcon(isSaved)}<span>${esc(isSaved ? t("detail.saved") : t("detail.save"))}</span></button></p>`}
+    ${actions.includes('id="saveBtn"') ? "" : ""}
     `;
 
   $("#detailBody").style.paddingTop = "4px";
@@ -249,7 +250,17 @@ function renderDetail(d) {
   const chatBtn = $("#chatBtn");
   if (chatBtn) chatBtn.onclick = () => openChat(ev.id, ev.title);
   const chatLock = $("#chatLocked");
-  if (chatLock) chatLock.onclick = () => toast(t("detail.chatLocked"));
+  if (chatLock) chatLock.onclick = () => {
+    const j = $("#joinBtn") || $("#askBtn");
+    if (j) {
+      j.scrollIntoView({ behavior: "smooth", block: "center" });
+      j.classList.add("pulse-once");
+      setTimeout(() => j.classList.remove("pulse-once"), 1600);
+      toast("Tocca «Partecipo»: la chat si apre subito dopo.");
+    } else {
+      toast(t("detail.chatLocked"));
+    }
+  };
   const unlockB = $("#unlockBtn");
   if (unlockB) unlockB.onclick = () => { hide("detail"); openRegister(); };
   const dirB = $("#dirBtn");

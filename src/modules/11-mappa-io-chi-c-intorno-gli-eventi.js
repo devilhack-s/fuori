@@ -74,6 +74,7 @@ function eventPopup(ev) {
     <div><b>${esc(ev.title)}</b></div>
     <div style="color:#9a9a9a;font-size:11.5px">${esc(fmtWhen(prossimaVolta(ev)))} · ${esc(luogoDi(ev))}</div>
     <div style="color:#9a9a9a;font-size:11.5px;margin-top:2px">${esc(awayText(ev.distance))} · ${esc(t("detail.capacity", { joined: ev.joined || 0, cap: ev.capacity }))}</div>
+    <button class="go go-open" data-open-ev="${esc(ev.id)}">Apri l'evento e partecipa ›</button>
     <button class="go" data-roster="${esc(ev.id)}">${esc(t("map.who"))} ›</button>
     <button class="go" data-dir="${esc(ev.id)}">${esc(t("dir.btn"))} ↗</button>
   </div>`;
@@ -107,6 +108,9 @@ function eventoNeiGusti(ev, gusti) {
 }
 
 function eventiSullaMappa(tutti) {
+  // un evento senza coordinate non può stare sulla mappa: se lo contassi,
+  // direi "4 eventi" e poi non ne disegnerei nessuno
+  tutti = tutti.filter((ev) => ev && Number.isFinite(Number(ev.lat)) && Number.isFinite(Number(ev.lng)));
   if (mapFiltro === "preferiti") return tutti.filter((ev) => savedIds.includes(ev.id));
   if (mapFiltro === "scelti") return tutti.filter((ev) => mapScelti.includes(ev.id));
   if (mapFiltro === "interessi") {
@@ -195,28 +199,46 @@ function drawMap(base, pos, data) {
   const visibili = eventiSullaMappa(mapTuttiEv);
   mapEvents = visibili;
   dipingiFiltro();
+  const puntiEventi = [];
   for (const ev of visibili) {
     const emoji = catIcon(ev.category);
     const n = ev.joined || 0;
-    punti.push([ev.lat, ev.lng]);
-    window.L.marker([ev.lat, ev.lng], { icon: mapIcon("mk-event", `${emoji}${n ? `<span class="n">${n}</span>` : ""}`), keyboard: false })
-      .bindPopup(eventPopup(ev), { maxWidth: 250 })
+    puntiEventi.push([Number(ev.lat), Number(ev.lng)]);
+    punti.push([Number(ev.lat), Number(ev.lng)]);
+    window.L.marker([Number(ev.lat), Number(ev.lng)], { icon: mapIcon("mk-event", `${emoji}${n ? `<span class="n">${n}</span>` : ""}`), keyboard: false })
+      .bindPopup(eventPopup(ev), { maxWidth: 260 })
+      .on("popupopen", (e) => {
+        // il pulsante dentro la bolla apre l'evento vero: dettagli e "Partecipo"
+        const el = e.popup.getElement();
+        if (!el) return;
+        el.querySelectorAll("[data-open-ev]").forEach((b) => {
+          b.onclick = () => {
+            hide("mapSheet");
+            openDetail(b.dataset.openEv);
+          };
+        });
+      })
       .addTo(mapLayer);
   }
   aggiornaTemaMappa();
   // la prima volta li faccio stare tutti dentro lo schermo, anche quelli lontani
   if (!mapFitted) {
     mapFitted = true;
-    // si apre sulla TUA zona, non sul mondo: centrata su di te, zoom di quartiere
     try {
-      if (pos) {
+      // con gli eventi in mappa, la mappa li inquadra tutti: così non dice
+      // "4 eventi" lasciandoli fuori dallo schermo
+      if (puntiEventi.length) {
+        lmap.fitBounds(puntiEventi, { padding: [46, 46], maxZoom: 14, animate: false });
+      } else if (pos) {
         lmap.setView([pos.lat, pos.lng], 14, { animate: false });
-      } else if (visibili.length && lastPos()) {
-        // niente GPS ora: ultima zona nota, mai la Sicilia di default
+      } else if (lastPos()) {
         const lp = lastPos();
         lmap.setView([lp.lat, lp.lng], 13, { animate: false });
+      } else if (centroEventi()) {
+        const c = centroEventi();
+        lmap.setView([c.lat, c.lng], 10, { animate: false });
       } else {
-        lmap.setView([42.8333, 12.8333], 6, { animate: false });
+        lmap.setView([37.5, 14.0], 7, { animate: false });
       }
     } catch {}
   }
@@ -233,15 +255,24 @@ function lastPos() {
   return null;
 }
 
+// senza GPS la mappa parte dagli eventi che conosci già, non da Roma:
+// altrimenti dice "nessun evento" mentre in home ce ne sono quattro
+function centroEventi() {
+  const punti = (events || []).map((e) => eventPos(e)).filter((p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lng));
+  if (!punti.length) return null;
+  const somma = punti.reduce((a, p) => ({ lat: a.lat + p.lat, lng: a.lng + p.lng }), { lat: 0, lng: 0 });
+  return { lat: somma.lat / punti.length, lng: somma.lng / punti.length };
+}
+
 async function refreshMap({ pos, warn = false } = {}) {
   if (!lmap) return;
   // la mappa segue dove sei DAVVERO: GPS ora, altrimenti ultima posizione
-  // salvata. Mai la Sicilia di default: quella spunta solo se sei in Sicilia.
+  // salvata, altrimenti la zona degli eventi. Mai Roma per abitudine.
   const here = pos === undefined ? myPos : pos;
-  const base = here || lastPos() || { lat: 42.8333, lng: 12.8333 };
+  const base = here || lastPos() || centroEventi() || { lat: 37.5, lng: 14.0 };
   if (!here && warn && !mapWarned) { mapWarned = true; toast(t("map.needPos")); }
-  // senza filtro la mappa copre la Sicilia; col filtro mostra solo il tuo raggio
-  const r = radiusKm || 300;
+  // col GPS vale il raggio scelto; senza GPS mostro la zona degli eventi
+  const r = here ? (radiusKm || 300) : 300;
   try {
     const data = await api(`/map?device=${encodeURIComponent(device)}&lat=${base.lat}&lng=${base.lng}&r=${r}`);
     drawMap(base, here, data);
@@ -318,7 +349,8 @@ async function openMap() {
     const lp = lastPos();
     if (lp) lmap.setView([lp.lat, lp.lng], 13);
     else if (myPos) lmap.setView([myPos.lat, myPos.lng], 13);
-    else lmap.setView([42.8333, 12.8333], 6);
+    else if (centroEventi()) { const c = centroEventi(); lmap.setView([c.lat, c.lng], 10); }
+    else lmap.setView([37.5, 14.0], 7);
   }
   setTimeout(() => { try { lmap.invalidateSize(); } catch {} }, 250);
   // prima disegno gli eventi con quello che so già; il GPS lavora dopo
@@ -333,9 +365,15 @@ async function openMap() {
       try { await api("/map/ping", { method: "POST", body: JSON.stringify({ device, lat: pos.lat, lng: pos.lng, on: true }) }); } catch {}
     }
     if (!$("#mapSheet")?.hidden) await refreshMap({ pos });
-    // DOPO il disegno (che prima inquadrava la zona di default): centro su di te,
-    // zoom di quartiere. Prima lo facevo prima e il disegno lo sovrascriveva.
-    try { if (!$("#mapSheet")?.hidden) { lmap.setView([pos.lat, pos.lng], 15, { animate: false }); mapFitted = true; paintMapScope(); } } catch {}
+    // DOPO il disegno centro su di te, ma solo se non ci sono eventi da mostrare:
+    // con gli eventi la mappa resta inquadrata su di loro.
+    try {
+      if (!$("#mapSheet")?.hidden && !mapEvents.length) {
+        lmap.setView([pos.lat, pos.lng], 15, { animate: false });
+        mapFitted = true;
+        paintMapScope();
+      }
+    } catch {}
   });
   clearInterval(mapTimer);
   mapTimer = setInterval(() => { if (!$("#mapSheet")?.hidden) refreshMap(); }, 60000);

@@ -8,7 +8,22 @@ const MOODS = [
   { id: "compagnia", emoji: "👥" },
   { id: "romanticismo", emoji: "💞" },
 ];
-let moodPick = localStorage.getItem("fuori.mood") || "";
+// L'emozione vale per il giorno in cui la scegli: domani si riparte da zero.
+// Se oggi non scegli niente, la home non mostra nessuna emozione né eventi filtrati.
+let moodPick = (() => {
+  try {
+    const raw = localStorage.getItem("fuori.mood") || "";
+    const oggi = new Date().toISOString().slice(0, 10);
+    if (raw.startsWith("{")) {
+      const v = JSON.parse(raw);
+      return v && v.id && v.day === oggi ? v.id : "";
+    }
+    // scelta salvata prima di questa versione: vale solo se il giorno è oggi
+    if (raw && localStorage.getItem("fuori.moodDay") === oggi) return raw;
+    localStorage.removeItem("fuori.mood");
+  } catch {}
+  return "";
+})();
 let zones = null;
 
 async function loadZones() {
@@ -566,11 +581,13 @@ async function scegliUmore(id) {
   moodPick = chiudi ? "" : id;
   try {
     if (chiudi) localStorage.removeItem("fuori.mood");
-    else localStorage.setItem("fuori.mood", id);
+    else localStorage.setItem("fuori.mood", JSON.stringify({ id, day: moodDayKey() }));
   } catch {}
+  // scegliere l'emozione filtra davvero la lista: "Mostra tutto" la riapre
+  onlyMood = !chiudi;
+  try { localStorage.setItem("fuori.moodOnly", onlyMood ? "1" : "0"); } catch {}
   paintMood();
   if (chiudi) {
-    onlyMood = false;
     renderList();
   }
   if (!chiudi) {

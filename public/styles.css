@@ -2390,3 +2390,45 @@ h1 .why{vertical-align:middle;margin-left:5px;width:18px;height:18px;font-size:1
    finisce sotto, e allora la coda passa in alto: il messaggio è suo, non
    "parte dal basso" per conto suo. */
 .mascot-bubble.mb-mobile[data-lato="sotto"]::after{top:-7px!important;bottom:auto!important;right:20px!important;border:0!important;border-left:2px solid #c8ff3d!important;border-top:2px solid #c8ff3d!important;border-radius:4px 0 0 0!important;background:#eef9d2!important;transform:rotate(45deg)}
+
+/* ===== v683: numeri leggibili, pillole accese, foto profilo ===== */
+/* il numero degli avvisi stava dentro un cerchio con overflow:hidden: spariva.
+   Adesso esce dal cerchio e resta sempre sopra a tutto. */
+.bell-btn{position:relative;overflow:visible;z-index:5}
+.bell-btn .bell-count{top:-5px;right:-5px;z-index:6;min-width:18px;height:18px;padding:0 4px;font-size:10.5px;line-height:1;display:flex;align-items:center;justify-content:center;border:2px solid #060606;box-shadow:0 2px 8px rgba(0,0,0,.55)}
+.bell-btn .bell-count[hidden]{display:none}
+
+/* Crea e Partecipa: colori pieni e accesi, ombre leggere */
+.hero-pill.red{
+  border-color:#ff8a75;
+  background-image:linear-gradient(180deg,#ff5a44 0%,#f8101f 46%,#c60011 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 4px 14px rgba(255,42,26,.34)
+}
+.hero-pill.blue{
+  border-color:#8fd0ff;
+  background-image:linear-gradient(180deg,#3fb2ff 0%,#0a72f0 46%,#0346b8 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 4px 14px rgba(24,128,255,.36)
+}
+.hero-pill.red .hp-main,.hero-pill.blue .hp-main{text-shadow:0 1px 2px rgba(0,0,0,.45)}
+.hero-pill.red .hp-sub,.hero-pill.blue .hp-sub{opacity:.9;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+
+/* foto profilo: la foto si guarda, il \"+\" cambia */
+.avatar{cursor:zoom-in}
+.avatar #photoCamBtn{position:absolute;top:auto;bottom:-2px;right:-14px;transform:none;width:26px;height:26px;border-radius:50%;background:var(--lime);color:#0a0a0a;font-weight:800;display:grid;place-items:center;font-size:16px;line-height:1;border:2px solid #0b0b0b;box-shadow:0 1px 5px rgba(0,0,0,.55);z-index:3;cursor:pointer;padding:0}
+.avatar #photoCamBtn:active{transform:scale(.94)}
+
+/* dettaglio evento: \"Partecipa\" e il cuore sulla stessa riga, senza spezzarsi */
+.det-actions{flex-wrap:wrap}
+.det-actions .btn,.det-actions .fav-inline{min-height:48px}
+.det-actions .btn#joinBtn,.det-actions .btn#askBtn{flex:1 1 58%}
+.det-actions .fav-inline{flex:0 0 auto}
+.vibe-why{margin:-4px 0 12px;line-height:1.45}
+
+/* la chat chiusa è un invito, non un lucchetto */
+.chatbar-lock{border-color:rgba(215,255,62,.42);background:rgba(215,255,62,.06)}
+.chatbar-lock b{color:var(--lime)}
+@keyframes pulseOnce{0%,100%{box-shadow:0 0 0 0 rgba(215,255,62,0)}40%{box-shadow:0 0 0 8px rgba(215,255,62,.25)}}
+.pulse-once{animation:pulseOnce 1.2s ease-out 1}
+
+/* la bolla della mappa: il primo pulsante apre l'evento */
+.map-pop .go-open{background:var(--lime);color:#0a0a0a;font-weight:800;border-radius:10px;margin-bottom:6px}

@@ -211,18 +211,39 @@ let mascotEventiVicini = [];
 let mascotViciniQuando = 0;
 let mascotViciniStato = "?";
 
+// gli eventi che la mascotte ha trovato: restano in cima alla lista finché
+// non scegli un filtro tuo (categoria, ricerca o raggio)
+let mascotFiltro = [];
+let mascotFiltroScade = 0;
+
 function mascotteRispondi(si) {
   nascondiMascotte();
   if (!si) return;
-  openAi();
-  if (mascotEventiVicini.length) {
-    const n = mascotEventiVicini.length;
-    aiBubble(n === 1 ? "Ecco l'evento vicino a te:" : `Ecco i ${n} eventi vicino a te:`, "bot", mascotEventiVicini);
-  } else if (mascotViciniStato === "no") {
-    aiBubble("Qui non c'è ancora niente. Dimmi cosa ti va e lo creiamo in un minuto.", "bot");
-  } else {
-    aiBubble("Apri la lista e guarda la zona: gli eventi che ci sono appariranno lì.", "bot");
+  // "Sì" vuol dire: fammi vedere gli eventi. Non una chat vuota.
+  const lista = (mascotEventiVicini && mascotEventiVicini.length ? mascotEventiVicini : events || []).filter((e) => e && e.id);
+  if (lista.length) {
+    mascotFiltro = lista.slice(0, 10).map((e) => e.id);
+    mascotFiltroScade = Date.now() + 120000;
+    cat = "";
+    actFilter = "";
+    q = "";
+    onlySaved = false;
+    onlyMood = false;
+    renderCats();
+    renderList();
+    document.querySelectorAll(".sheet:not([hidden])").forEach((s) => { try { hide(s.id); } catch {} });
+    const box = $("#list");
+    if (box) box.scrollIntoView({ behavior: "smooth", block: "start" });
+    toast(lista.length === 1 ? "Ecco l'evento che ho trovato." : `Ecco ${lista.length} eventi da vedere.`);
+    return;
   }
+  if (mascotViciniStato === "no") {
+    toast("Qui non c'è ancora niente in programma. Puoi crearlo tu.");
+  } else {
+    toast("Guarda la lista: gli eventi della zona sono lì.");
+  }
+  const box = $("#list");
+  if (box) box.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 // il raggio che guarda la mascotte è lo stesso che hai scelto tu per la lista:

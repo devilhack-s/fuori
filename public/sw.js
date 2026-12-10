@@ -1,10 +1,10 @@
 /* FUORI — service worker */
-const CACHE = "fuori-v682";
+const CACHE = "fuori-v683";
 const SHELL = [
   "/",
-  "/app.min.js?v=682",
-  "/styles.css?v=682",
-  "/boot.js?v=682",
+  "/app.min.js?v=683",
+  "/styles.css?v=683",
+  "/boot.js?v=683",
 ];
 
 // se il telefono ha in cache una pagina rotta, questa la sostituisce e ricarica pulito
@@ -43,12 +43,23 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       (async () => {
         const cache = await caches.open(CACHE);
+        // la copia sul telefono apre l'app SUBITO: il server aggiorna in
+        // sottofondo. Prima si aspettava la rete e la schermata del logo
+        // restava lì per molti secondi, soprattutto su telefoni lenti.
+        const salvata = await cache.match("/");
+        if (salvata && !url.search.includes("fresh")) {
+          event.waitUntil(
+            fetch(req, { cache: "no-cache" })
+              .then((res) => { if (res && res.ok) return cache.put("/", res.clone()); })
+              .catch(() => {})
+          );
+          return salvata;
+        }
         try {
           const res = await fetch(req, { cache: "no-cache" });
           if (res && res.ok) cache.put("/", res.clone()).catch(() => {});
           return res;
         } catch {
-          const salvata = await cache.match("/");
           return salvata || new Response(EMERGENCY, { headers: { "content-type": "text/html; charset=utf-8" } });
         }
       })()

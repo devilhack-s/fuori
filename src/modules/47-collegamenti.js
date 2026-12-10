@@ -24,9 +24,18 @@ function bind() {
   };
   const moodSkip = $("#moodSkip");
   if (moodSkip) moodSkip.onclick = () => {
-    try { localStorage.setItem("fuori.moodDay", moodDayKey()); } catch {}
+    try {
+      localStorage.setItem("fuori.moodDay", moodDayKey());
+      // oggi non ho scelto: niente emozione in home e niente filtro
+      localStorage.removeItem("fuori.mood");
+      localStorage.setItem("fuori.moodOnly", "0");
+    } catch {}
+    moodPick = "";
+    onlyMood = false;
     moodPerCreare = false;
     hide("moodDaily");
+    paintMood();
+    renderList();
   };
   const moodCreate = $("#moodCreate");
   if (moodCreate) moodCreate.onclick = () => { if (possoFareEventi()) openCreate(); };
@@ -564,7 +573,23 @@ function bind() {
 
 
   $("#profileSave").onclick = saveProfile;
-  $("#profileBadges").onclick = () => $("#photoInput").click();
+  // il nome e i distintivi non fanno niente: solo la foto si ingrandisce e
+  // solo il "+" apre la scelta tra scatto e galleria
+  const photoPick = $("#photoPick");
+  if (photoPick) {
+    photoPick.onclick = (e) => {
+      if (e.target.closest("#photoCamBtn")) return;
+      if (person?.photo) vediFoto(person.photo, "La tua foto", $("#profilePhoto"));
+    };
+  }
+  const camBtn = $("#photoCamBtn");
+  if (camBtn) camBtn.onclick = (e) => { e.stopPropagation(); show("photoAsk"); };
+  const fromCam = $("#photoFromCam");
+  if (fromCam) fromCam.onclick = () => { hide("photoAsk"); $("#photoCamInput").click(); };
+  const fromGal = $("#photoFromGallery");
+  if (fromGal) fromGal.onclick = () => { hide("photoAsk"); $("#photoInput").click(); };
+  const camInp = $("#photoCamInput");
+  if (camInp) camInp.onchange = (e) => { const f = e.target.files?.[0]; if (f) openCrop(f); e.target.value = ""; };
   // se ruoti o cambi schermo, il nome si riproporziona (un solo ascoltatore)
   if (!window.__fuoriNomeFit) {
     window.__fuoriNomeFit = true;

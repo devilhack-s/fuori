@@ -313,6 +313,59 @@ function aggiustaTestoAI(t) {
   return String(t || "").replace(/([a-zà-ù])(\d{1,2}[:.]\d{2})/gi, "$1 $2");
 }
 
+// Una risposta dell'assistente non deve sembrare un disco rotto: qui tolgo
+// parole e frasi ripetute e chiudo il testo a due frasi. Serve anche mentre
+// arriva (lo streaming a volte rimanda lo stesso pezzo due volte).
+function rispostaPulita(t) {
+  let s = String(t || "").replace(/\s+/g, " ").trim();
+  if (!s) return s;
+  // "ciao ciao ciao" -> "ciao"
+  s = s.replace(/(^|\s)([a-zà-ÿ']+)(?:\s+\2)+(?=\s|$|[,.!?;:])/gi, "$1$2");
+  // lo stesso pezzo di due o tre parole ripetuto subito dopo
+  const chiave = (w) => String(w || "").toLowerCase().replace(/[^\wà-ÿ']/g, "");
+  for (let giro = 0; giro < 6; giro++) {
+    const w = s.split(/\s+/).map(chiave);
+    let tolto = false;
+    for (let n = Math.min(10, Math.floor(w.length / 2)); n >= 2 && !tolto; n--) {
+      for (let i = 0; i + 2 * n <= w.length; i++) {
+        let uguale = true;
+        for (let k = 0; k < n; k++) {
+          if (!w[i + k] || w[i + k] !== w[i + n + k]) { uguale = false; break; }
+        }
+        if (uguale) {
+          const orig = s.split(/\s+/);
+          orig.splice(i + n, n);
+          s = orig.join(" ");
+          tolto = true;
+          break;
+        }
+      }
+    }
+    if (!tolto) break;
+  }
+  // frasi identiche una dopo l'altra
+  const frasi = s.match(/[^.!?…]+[.!?…]*/g) || [s];
+  const tenute = [];
+  for (const f of frasi) {
+    const testo = f.trim();
+    if (!testo) continue;
+    const k = testo.toLowerCase().replace(/[^\wà-ÿ ]/g, "").trim();
+    const prima = tenute.length ? tenute[tenute.length - 1].toLowerCase().replace(/[^\wà-ÿ ]/g, "").trim() : "";
+    if (k && k === prima) continue;
+    tenute.push(testo);
+  }
+  s = tenute.join(" ").replace(/\s+/g, " ").trim();
+  // due frasi bastano: se il modello si allunga chiudo all'ultimo punto buono
+  const pezzi = s.match(/[^.!?…]+[.!?…]+/g) || [s];
+  if (pezzi.length > 3) s = pezzi.slice(0, 3).join(" ").trim();
+  if (s.length > 320) {
+    const taglio = s.slice(0, 320);
+    const punto = Math.max(taglio.lastIndexOf("."), taglio.lastIndexOf("!"), taglio.lastIndexOf("?"));
+    s = (punto > 120 ? taglio.slice(0, punto + 1) : taglio.replace(/\s+\S*$/, "") + "…").trim();
+  }
+  return s;
+}
+
 function testoPerVoce(raw) {
   let s = domandeGiuste(paroleGiuste(String(raw || "").replace(/\r/g, "")));
   s = s.replace(/```[\s\S]*?```/g, " ");
