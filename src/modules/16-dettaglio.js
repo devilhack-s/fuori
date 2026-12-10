@@ -197,16 +197,20 @@ function renderDetail(d) {
     <button class="x" data-close type="button" aria-label="Chiudi">×</button>
     <div class="det-tags"><span class="tag">${esc(catName(ev.category))}</span><span class="when">${esc(when)}</span></div>
     <h2 class="det-title">${esc(ev.title)}</h2>
+    ${ev.short ? `<p class="det-short">${esc(ev.short)}</p>` : ""}
+    ${(ev.online || prezzoTesto(ev.price)) ? `<div class="det-meta">${ev.online ? `<span class="pill online-p">💻 Evento online</span>` : ""}${prezzoTesto(ev.price) ? `<span class="pill price-p">${esc(prezzoTesto(ev.price))}</span>` : ""}</div>` : ""}
     ${(ev.vibe || ev.comfort) ? `        <div class="vibe-row">${ev.vibe ? `<span class="vibe ${esc(ev.vibe)}">${EV_VIBE[ev.vibe] || esc(ev.vibe)}</span>` : ""}${ev.comfort ? `<span class="vibe ${esc(ev.comfort)}">${EV_COMFORT[ev.comfort] || esc(ev.comfort)}</span>` : ""}</div>` : ""}
     ${ev.comfort ? `<p class="hint vibe-why">${esc(COMFORT_WHY[ev.comfort] || "")}</p>` : ""}
     ${fotoBlocco}
     ${communityBlocco}
-    <p class="det-sub">${esc(luogoDi(ev))} · <details class="det-q inline"><summary>${esc(t("detail.capacity", { joined: ev.joined, cap: ev.capacity }))}</summary><p class="hint">I posti sono ${esc(String(ev.capacity))} in tutto e ne restano ${esc(String(Math.max(0, ev.capacity - ev.joined)))}. Chi organizza può decidere chi entra.</p></details></p>
+    <p class="det-sub">${ev.online ? `<b>💻 Online</b> · link visibile ai partecipanti` : esc(luogoDi(ev))} · <details class="det-q inline"><summary>${esc(t("detail.capacity", { joined: ev.joined, cap: ev.capacity }))}</summary><p class="hint">I posti sono ${esc(String(ev.capacity))} in tutto e ne restano ${esc(String(Math.max(0, ev.capacity - ev.joined)))}. Chi organizza può decidere chi entra.</p></details></p>
     ${ageLabel(ev) ? `<details class="det-q"><summary class="det-age">◗ ${esc(ageLabel(ev))}</summary><p class="hint">${esc(ageWhy(ev))}</p></details>` : ""}
     ${ev.activity ? `<p class="hint">${esc(ev.activity)}</p>` : ""}
-    ${ev.placeHidden
-      ? `<p class="hint">L'indirizzo è nascosto perché l'evento è privato: non ci sono indicazioni da aprire. Il posto lo ricevi da chi organizza, insieme all'invito.</p>`
-      : `<button class="btn primary det-go" id="dirTop" type="button">📍 ${esc(t("dir.big"))}</button>`}
+    ${ev.online
+      ? `<p class="hint online-hint">Stai a casa: il link per entrare lo ricevi qui dopo l'iscrizione.</p>`
+      : ev.placeHidden
+        ? `<p class="hint">L'indirizzo è nascosto perché l'evento è privato: non ci sono indicazioni da aprire. Il posto lo ricevi da chi organizza, insieme all'invito.</p>`
+        : `<button class="btn primary det-go" id="dirTop" type="button">📍 ${esc(t("dir.big"))}</button>`}
     ${close ? `<details class="det-q"><summary class="deadline">◗ ${esc(t("card.closing", { when: close }))}</summary><p class="hint">Le iscrizioni chiudono ${esc(close)} prima dell'inizio: dopo non si entra più. Puoi comunque chiedere a chi organizza.</p></details>` : ""}
     ${d.organizer ? `<p class="hint">${esc(t("detail.owner"))}</p>` : ""}
     ${ev.description ? `<p class="sec">${esc(t("detail.about"))}</p><p class="about">${esc(ev.description)}</p>` : ""}

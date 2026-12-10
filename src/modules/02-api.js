@@ -113,6 +113,8 @@ function fmtWhen(ms) {
 function luogoDi(ev) {
   if (!ev) return "";
   if (ev.placeHidden) return t("invite.hidden");
+  // online non ha un indirizzo: la città non c'entra
+  if (ev.online) return "Online";
   const place = String(ev.place || "").trim();
   const city = String(ev.city || "").trim();
   if (!city) return place;

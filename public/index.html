@@ -22,15 +22,15 @@
 <meta name="twitter:image:alt" content="FUORI — eventi in Sicilia">
 <meta name="theme-color" content="#060606">
 <meta name="color-scheme" content="dark">
-<link rel="manifest" href="/manifest.webmanifest?v=685">
+<link rel="manifest" href="/manifest.webmanifest?v=686">
 <link rel="icon" href="/icons/fuori-favicon-32.png" sizes="32x32">
 <link rel="icon" href="/icons/fuori-favicon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="/icons/fuori-app-180.png">
 <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
-<script src="/boot.js?v=685"></script>
-<link rel="stylesheet" href="/styles.css?v=685">
-<link rel="preload" as="script" href="/app.min.js?v=685">
-<link rel="preload" as="image" href="/hand-fingers.svg?v=685" fetchpriority="high">
+<script src="/boot.js?v=686"></script>
+<link rel="stylesheet" href="/styles.css?v=686">
+<link rel="preload" as="script" href="/app.min.js?v=686">
+<link rel="preload" as="image" href="/hand-fingers.svg?v=686" fetchpriority="high">
 </head>
 <body>
 
@@ -124,12 +124,24 @@
 
   <!-- la ricerca: scrivi il nome di un evento e sotto arrivano i suggerimenti -->
   <section class="esearch-wrap">
+    <div class="search-row">
     <div class="esearch" id="homeSearch">
       <span class="esearch-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg></span>
       <input id="search" class="esearch-in" type="search" autocomplete="off" enterkeyhint="search"
              data-ph="search.ph" aria-label="Cerca un evento" aria-controls="searchSug" aria-expanded="false" aria-autocomplete="list">
       <button class="esearch-x" id="searchX" type="button" aria-label="Pulisci" hidden>×</button>
       <div class="esearch-out" id="searchSug" role="listbox" hidden></div>
+    </div>
+    <button class="filter-btn" id="filterBtn" type="button" aria-label="Filtri">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
+      <span id="filterCount" class="filter-count" hidden></span>
+    </button>
+    </div>
+    <div class="quick-dates" id="quickDates">
+      <button class="qdate on" type="button" data-qd="prossimi">Prossimi</button>
+      <button class="qdate" type="button" data-qd="oggi">Oggi</button>
+      <button class="qdate" type="button" data-qd="domani">Domani</button>
+      <button class="qdate" type="button" data-qd="weekend">Fine settimana</button>
     </div>
   </section>
 
@@ -145,9 +157,10 @@
     <p class="hint" id="forYouNote" hidden></p>
   </section>
 
-  <!-- v610: la lista piatta "Ecco le attivita'" e' sparita: tutto e' nella matrice sopra (macro + micro + eventi) -->
-  <section class="events-wrap" hidden>
-    <p class="kicker" data-i="actList.title">Ecco le attività in programma </p>
+  <!-- gli eventi in programma scorrono di lato, sotto le macro e le micro -->
+  <section class="events-wrap">
+    <p class="kicker" data-i="actList.title">Eventi in programma</p>
+    <div class="filtri-barra" id="filtriBarra" hidden></div>
     <p class="hint act-index-sub" data-i="actList.sub">Gli eventi già creati, vicino a te. Tocca uno per vedere chi c'è.</p>
     <div class="ord-row">
       <label class="ord-lbl" for="ordineSel" data-i="ord.label">Ordina per</label>
@@ -517,7 +530,29 @@
         </div>
         <button class="tiny left" id="createNearBtn" type="button" data-i="place.near"></button>
       </label>
+      <label class="field"><span>In breve (max 140)</span><textarea name="short" rows="2" maxlength="140" data-ph="Due righe per far capire subito di cosa si tratta"></textarea>
+        <span class="hint count-hint" id="shortCount">0/140</span>
+      </label>
       <label class="field"><span data-i="create.desc"></span><textarea name="description" rows="3" maxlength="500" data-ph="create.descPh"></textarea></label>
+      <div class="field">
+        <span>Prezzo</span>
+        <div class="chips pick" id="pricePick">
+          <button class="chip on" type="button" data-price="gratis">Gratis</button>
+          <button class="chip" type="button" data-price="pagamento">A pagamento</button>
+          <button class="chip" type="button" data-price="offerta">Offerta libera</button>
+          <button class="chip" type="button" data-price="consumo">Consumo obbligatorio</button>
+          <button class="chip" type="button" data-price="arci">Tessera ARCI</button>
+        </div>
+        <input type="hidden" name="price" id="priceValue" value="gratis">
+      </div>
+      <div class="field">
+        <span>Dove si svolge</span>
+        <div class="chips pick" id="onlinePick">
+          <button class="chip on" type="button" data-online="0">Di persona</button>
+          <button class="chip" type="button" data-online="1">Online</button>
+        </div>
+        <input type="hidden" name="online" id="onlineValue" value="0">
+      </div>
       <p class="sec-t" data-i="create.secMood">Come sarà</p>
       <div class="field">
         <span data-i="create.vibe">Che aria si respira</span>
@@ -1200,6 +1235,78 @@
   </div>
 </div>
 
+<div class="sheet filtri-sheet" id="filtri" hidden>
+  <div class="sheet-in">
+    <button class="x" data-close type="button" aria-label="Chiudi">×</button>
+    <p class="f-kicker">Trova quello giusto</p>
+    <h2 class="f-title">Filtri</h2>
+    <div class="f-body">
+      <div class="f-group">
+        <p class="f-t">Momento della giornata</p>
+        <div class="f-chips" data-fg="quando">
+          <button class="fchip on" type="button" data-fv="">Qualsiasi momento</button>
+          <button class="fchip" type="button" data-fv="mattina">☀️ Mattina</button>
+          <button class="fchip" type="button" data-fv="pomeriggio">🌤 Pomeriggio</button>
+          <button class="fchip" type="button" data-fv="sera">🍸 Sera</button>
+          <button class="fchip" type="button" data-fv="notte">🌙 Notte</button>
+        </div>
+      </div>
+      <div class="f-group">
+        <p class="f-t">Luogo</p>
+        <div class="f-chips big" data-fg="luogo">
+          <button class="fchip on" type="button" data-fv="">Ovunque</button>
+          <button class="fchip" type="button" data-fv="online">💻 Online</button>
+          <button class="fchip" type="button" data-fv="persona">📍 Di persona</button>
+        </div>
+      </div>
+      <div class="f-group">
+        <div class="f-row"><p class="f-t">Distanza</p><b class="f-val" id="fDistVal">Tutta la zona</b></div>
+        <input class="range" id="fDist" type="range" min="0" max="300" step="1" value="0" aria-label="Distanza">
+      </div>
+      <div class="f-group">
+        <p class="f-t">Data</p>
+        <div class="f-chips" data-fg="data">
+          <button class="fchip on" type="button" data-fv="prossimi">In arrivo</button>
+          <button class="fchip" type="button" data-fv="imminente">Inizio imminente</button>
+          <button class="fchip" type="button" data-fv="oggi">Oggi</button>
+          <button class="fchip" type="button" data-fv="domani">Domani</button>
+          <button class="fchip" type="button" data-fv="weekend">Fine settimana</button>
+          <button class="fchip" type="button" data-fv="settimana">Prossima settimana</button>
+          <button class="fchip" type="button" data-fv="proxweekend">Prossimo fine settimana</button>
+          <button class="fchip" type="button" data-fv="giorno">Scegli data</button>
+        </div>
+        <label class="f-date" id="fDateWrap" hidden><input type="date" id="fDate"></label>
+      </div>
+      <div class="f-group">
+        <p class="f-t">Numero partecipanti</p>
+        <div class="f-chips" data-fg="cap">
+          <button class="fchip on" type="button" data-fv="">Qualsiasi dimensione</button>
+          <button class="fchip" type="button" data-fv="1-9">1-9</button>
+          <button class="fchip" type="button" data-fv="10-20">10-20</button>
+          <button class="fchip" type="button" data-fv="20-50">20-50</button>
+          <button class="fchip" type="button" data-fv="50-100">50-100</button>
+          <button class="fchip" type="button" data-fv="100+">100+</button>
+        </div>
+      </div>
+      <div class="f-group">
+        <p class="f-t">Prezzo</p>
+        <div class="f-chips" data-fg="prezzo">
+          <button class="fchip on" type="button" data-fv="">Qualsiasi prezzo</button>
+          <button class="fchip" type="button" data-fv="gratis">Gratis</button>
+          <button class="fchip" type="button" data-fv="pagamento">A pagamento</button>
+          <button class="fchip" type="button" data-fv="offerta">Offerta libera</button>
+          <button class="fchip" type="button" data-fv="consumo">Consumo obbligatorio</button>
+          <button class="fchip" type="button" data-fv="arci">Tessera ARCI</button>
+        </div>
+      </div>
+    </div>
+    <div class="f-actions">
+      <button class="f-reset" id="fReset" type="button">Cancella tutto</button>
+      <button class="btn primary f-apply" id="fApply" type="button">Applica filtri</button>
+    </div>
+  </div>
+</div>
+
 <div class="sheet" id="delEvent" hidden>
   <div class="sheet-in">
     <button class="x" data-close type="button" aria-label="Chiudi">×</button>
@@ -1336,6 +1443,6 @@
 </div>
 
 <div class="toast" id="toast" hidden></div>
-<script src="/app.min.js?v=685" defer></script>
+<script src="/app.min.js?v=686" defer></script>
 </body>
 </html>

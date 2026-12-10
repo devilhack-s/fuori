@@ -42,6 +42,10 @@ async function openEdit(ev) {
   form.capacity.value = ev.capacity || 12;
   form.host.value = ev.host || person.firstName || "";
   form.description.value = ev.description || "";
+  if (form.short) form.short.value = ev.short || "";
+  aggiornaShort();
+  impostaPrezzo(ev.price || "gratis");
+  impostaOnline(ev.online ? 1 : 0);
   // "solo chi ha una foto" non esiste più: gli eventi vecchi restano leggibili
   form.access.value = ["verified", "invite"].includes(ev.access) ? ev.access : "verified";
   form.approval.value = ev.approval ? "1" : "0";
@@ -109,6 +113,40 @@ function impostaChip(boxId, valore) {
   scegliChip(boxId, valore || "");
 }
 
+// prezzo: una scelta sola, sempre visibile nel modulo
+function impostaPrezzo(valore) {
+  const box = $("#pricePick");
+  const campo = $("#priceValue");
+  const v = String(valore || "gratis");
+  if (campo) campo.value = v;
+  if (!box) return;
+  box.querySelectorAll("[data-price]").forEach((b) => {
+    b.classList.toggle("on", b.dataset.price === v);
+    b.onclick = () => impostaPrezzo(b.dataset.price);
+  });
+}
+
+function impostaOnline(valore) {
+  const box = $("#onlinePick");
+  const campo = $("#onlineValue");
+  const v = Number(valore) ? 1 : 0;
+  if (campo) campo.value = String(v);
+  if (!box) return;
+  box.querySelectorAll("[data-online]").forEach((b) => {
+    b.classList.toggle("on", Number(b.dataset.online) === v);
+    b.onclick = () => impostaOnline(Number(b.dataset.online));
+  });
+  // online: il posto non serve più, basta il nome della stanza o il link
+  const place = $("#createForm")?.place;
+  if (place) place.placeholder = v ? "Nome della stanza o link della diretta" : "Cerca o scegli un posto…";
+}
+
+function aggiornaShort() {
+  const inp = $("#createForm")?.short;
+  const out = $("#shortCount");
+  if (inp && out) out.textContent = `${inp.value.length}/140`;
+}
+
 async function openCreate() {
   if (!possoFareEventi()) return;
   if (!person) { openRegister(); toast(t("create.errLogin")); return; }
@@ -130,6 +168,10 @@ async function openCreate() {
   disegnaFotoEvento();
   impostaChip("vibePick", "");
   impostaChip("comfortPick", "");
+  if (form.short) form.short.value = "";
+  aggiornaShort();
+  impostaPrezzo("gratis");
+  impostaOnline(0);
   if (form.mode) form.mode.value = "single";
   if (form.endWhen) form.endWhen.value = "";
   if (form.repeatUntil) form.repeatUntil.value = "";
@@ -348,6 +390,9 @@ async function submitCreate(e) {
     lng: placeGeo ? placeGeo.lng : null,
     city: placeCity || "",
     description: form.description.value.trim(),
+    short: form.short ? form.short.value.trim().slice(0, 140) : "",
+    price: $("#priceValue") ? $("#priceValue").value : "gratis",
+    online: $("#onlineValue") ? Number($("#onlineValue").value) || 0 : 0,
     startsAt: when,
     place: form.place.value.trim(),
     photos: fotoEvento.slice(0, 3),
@@ -420,6 +465,8 @@ async function submitCreate(e) {
     payload.repeatUntil = until;
   }
 
+  // online non ha un indirizzo: basta il nome della stanza o il link
+  if (payload.online && !payload.place) payload.place = "Online";
   if (!payload.title || !payload.place) {
     err.textContent = t("reg.err");
     err.hidden = false;
@@ -439,6 +486,10 @@ async function submitCreate(e) {
     fotoEvento = [];
     disegnaFotoEvento();
     form.description.value = "";
+    if (form.short) form.short.value = "";
+    aggiornaShort();
+    impostaPrezzo("gratis");
+    impostaOnline(0);
     dayList = [];
     weekdaysList = [];
     if (form.mode) form.mode.value = "single";
@@ -484,3 +535,11 @@ async function submitCreate(e) {
   }
 }
 
+
+// il contatore della descrizione breve resta sempre allineato
+(() => {
+  const inp = document.querySelector('#createForm [name="short"]');
+  if (!inp) return;
+  inp.addEventListener("input", aggiornaShort);
+  aggiornaShort();
+})();

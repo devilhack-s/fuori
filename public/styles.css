@@ -2437,3 +2437,54 @@ h1 .why{vertical-align:middle;margin-left:5px;width:18px;height:18px;font-size:1
 
 /* con un pannello aperto gli avvisi in basso non coprono i pulsanti */
 body.has-sheet #pushAsk{display:none}
+
+/* ---------- v686: filtri, prezzo, online, eventi in vetrina ---------- */
+.search-row{display:flex;align-items:center;gap:9px}
+.search-row .esearch{flex:1;min-width:0}
+.filter-btn{position:relative;flex:0 0 auto;width:48px;height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;color:var(--ink);transition:border-color .15s ease,background .15s ease}
+.filter-btn svg{width:21px;height:21px}
+.filter-btn:active{background:#171717;border-color:var(--lime)}
+.filter-count{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:var(--lime);color:#0b0b0b;font-size:11.5px;font-weight:900;display:grid;place-items:center;line-height:1}
+.quick-dates{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:11px 1px 3px;scroll-snap-type:x proximity}
+.quick-dates::-webkit-scrollbar{display:none}
+.qdate{flex:0 0 auto;border:1px solid var(--line);background:var(--card);color:#e8e8e4;border-radius:999px;padding:8px 15px;font-size:13.5px;font-weight:750;letter-spacing:.01em;scroll-snap-align:start;transition:background .15s ease,color .15s ease,border-color .15s ease}
+.qdate.on{background:var(--lime);border-color:var(--lime);color:#0b0b0b}
+.filtri-barra{display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 1px 11px}
+.filtri-barra::-webkit-scrollbar{display:none}
+.fb-lbl{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);flex:0 0 auto;margin-right:2px}
+.fb-chip{flex:0 0 auto;border:1px solid #3a4416;background:#1a2008;color:var(--lime);border-radius:999px;padding:6px 10px;font-size:12.5px;font-weight:700;display:inline-flex;align-items:center;gap:5px}
+.fb-chip i{font-style:normal;opacity:.7;font-size:14px;line-height:1}
+.fb-clear{flex:0 0 auto;color:var(--dim);font-size:12.5px;font-weight:700;padding:6px 4px;text-decoration:underline;text-underline-offset:3px}
+
+/* pannello filtri */
+.filtri-sheet{z-index:70}
+.filtri-sheet .sheet-in{display:flex;flex-direction:column;max-height:92vh;padding:22px 18px calc(12px + var(--safe));border-radius:24px 24px 0 0;background:linear-gradient(180deg,#141414,#0b0b0b 40%)}
+.f-kicker{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--lime);margin:2px 0 4px}
+.f-title{font-size:27px;line-height:1.1;font-weight:850;letter-spacing:-.02em;margin:0 0 6px}
+.filtri-sheet .x{top:14px}
+.f-body{overflow-y:auto;overscroll-behavior:contain;padding:8px 2px 6px;margin:0 -2px}
+.f-group{padding:16px 0 4px;border-top:1px solid #1d1d1d}
+.f-group:first-child{border-top:0;padding-top:6px}
+.f-t{font-size:15.5px;font-weight:800;letter-spacing:-.01em;margin:0 0 10px;color:#f6f6f2}
+.f-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.f-val{font-size:12.5px;color:var(--dim);font-weight:650}
+.f-chips{display:flex;flex-wrap:wrap;gap:8px}
+.fchip{border:1px solid #2b2b2b;background:#0f0f0f;color:#e6e6e1;border-radius:999px;padding:9px 14px;font-size:13.5px;font-weight:700;line-height:1.2;transition:background .12s ease,color .12s ease,border-color .12s ease,transform .12s ease}
+.fchip:active{transform:scale(.97)}
+.fchip.on{background:var(--lime);border-color:var(--lime);color:#0b0b0b;box-shadow:0 4px 18px #d7ff3e2e}
+.f-chips.big .fchip{padding:11px 16px;font-size:14px}
+.f-date{margin-top:11px;display:block}
+.f-date input{width:100%;background:#0f0f0f;border:1px solid #2b2b2b;border-radius:12px;padding:11px 12px;color:var(--ink);font-weight:650}
+.filtri-sheet .range{width:100%;margin:10px 0 2px;accent-color:var(--lime)}
+.f-actions{display:flex;align-items:center;gap:10px;padding-top:12px;border-top:1px solid #1d1d1d;background:linear-gradient(180deg,#0b0b0bcc,transparent 30%)}
+.f-reset{flex:0 0 auto;color:#b9b9b3;font-weight:750;font-size:14px;padding:12px 6px}
+.f-apply{flex:1;min-height:50px;border-radius:14px}
+
+/* prezzo e online: si vedono al primo sguardo */
+.price-p{background:#1d2409;border:1px solid #43511b;color:var(--lime)}
+.online-p{background:#0d1c22;border:1px solid #1f4450;color:#8fe6ff}
+.ev-short{color:#bdbdb7;font-size:13px;line-height:1.4;margin:5px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.det-short{color:#deded9;font-size:15px;line-height:1.5;margin:9px 0 0}
+.det-meta{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 2px}
+.online-hint{color:#9fd9e6}
+.count-hint{display:block;text-align:right;margin-top:4px}

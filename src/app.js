@@ -5,7 +5,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "685";
+const VERSION = "686";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -225,6 +225,8 @@ function fmtWhen(ms) {
 function luogoDi(ev) {
   if (!ev) return "";
   if (ev.placeHidden) return t("invite.hidden");
+  // online non ha un indirizzo: la città non c'entra
+  if (ev.online) return "Online";
   const place = String(ev.place || "").trim();
   const city = String(ev.city || "").trim();
   if (!city) return place;
@@ -921,6 +923,10 @@ function spotsPill(ev) {
 // come si vive un evento: l'energia e quanto porta fuori dalla comfort zone
 const EV_VIBE = { calmo: "😌 Calmo", sociale: "🙂 Sociale", vivace: "🔥 Vivace", avventura: "⛰ Avventuroso" };
 const EV_COMFORT = { comodo: "🙂 Facile", medio: "⚖️ Medio", osa: "🚀 Impegnativo" };
+const PREZZO_TESTO = { gratis: "Gratis", pagamento: "A pagamento", offerta: "Offerta libera", consumo: "Consumo obbligatorio", arci: "Tessera ARCI" };
+function prezzoTesto(p) {
+  return PREZZO_TESTO[String(p || "")] || "";
+}
 // cosa vuol dire davvero quel "quanto osa": chi guarda l'evento lo legge in chiaro
 const COMFORT_WHY = {
   comodo: "Facile: si partecipa senza sforzo, va bene anche la prima volta.",
@@ -946,6 +952,8 @@ function card(ev) {
     const hi = ev.ageHi || ev.ageLo;
     bits.push(`<span class="pill">${esc(t(lo === hi ? "card.ageOne" : "card.ages", { a: lo, b: hi }))}</span>`);
   }
+  if (ev.online) bits.push(`<span class="pill online-p">💻 Online</span>`);
+  if (prezzoTesto(ev.price)) bits.push(`<span class="pill price-p">${esc(prezzoTesto(ev.price))}</span>`);
   if (ev.access && ev.access !== "open") bits.push(`<span class="pill">${esc(t("access." + ev.access))}</span>`);
   // come si vive l'evento: si capisce subito se è nelle tue corde
   if (ev.vibe && EV_VIBE[ev.vibe]) bits.push(`<span class="pill vibe-p">${EV_VIBE[ev.vibe]}</span>`);
@@ -960,6 +968,7 @@ function card(ev) {
   return `<button class="event${newMsgs ? " has-unread" : ""}" data-id="${ev.id}">${unreadTag}
     <div class="ev-top"><span class="tag">${esc(catName(ev.category))}${ev.activity ? " · " + esc(ev.activity) : ""}</span><span class="when">${esc(quandoTesto(ev))}</span></div>
     <h3 class="ev-title">${esc(ev.title)}</h3>
+    ${ev.short ? `<p class="ev-short">${esc(ev.short)}</p>` : ""}
     ${fotoCard}
     <p class="ev-place">${esc(luogoDi(ev))}</p>
     <div class="ev-foot">${bits.join("")}</div>
@@ -1003,6 +1012,8 @@ function renderList() {
   const center = filterCenter();
   const near = Boolean(center);
   let shown = events.filter((ev) => {
+    // v686: i filtri scelti valgono per tutto quello che si vede
+    if (typeof passaFiltri === "function" && !passaFiltri(ev)) return false;
     if (cat && ev.category !== cat) return false;
     if (actFilter && String(ev.activity || "") !== actFilter) return false;
     // quello che non ti è piaciuto di una persona non te lo ripropongo
@@ -1031,7 +1042,13 @@ function renderList() {
   if (!shown.length) {
     const cercato = term || ideaPick || "";
     const att = onlySaved || !cercato ? null : cercaAttivita(cercato);
-    if (att) {
+    if (typeof contaFiltri === "function" && contaFiltri() > 0) {
+      list.innerHTML = `<div class="empty"><b>Nessun evento con questi filtri</b>
+        <span>Prova a togliere qualcosa o ad allargare la zona: quasi sempre c'è un evento che aspetta.</span>
+        <button class="btn primary sm" type="button" data-filtri-reset="1">Cancella i filtri</button></div>`;
+      const rf = list.querySelector("[data-filtri-reset]");
+      if (rf) rf.onclick = () => azzeraFiltri();
+    } else if (att) {
       // è un'attività vera che conosco: non dico "non c'è", dico "nessuno l'ha ancora proposto"
       list.innerHTML = `<div class="empty"><b>«${esc(att.nome)}»: nessuno l'ha ancora proposto</b>
         <span>L'attività c'è, manca l'evento. Puoi organizzarlo tu, anche stasera.</span>
@@ -1066,6 +1083,7 @@ function renderList() {
   }
   $("#moreBtn").hidden = !cursor || Boolean(term);
   paintMoodSay();
+  if (typeof paintFiltri === "function") paintFiltri();
   caricaHomePassati();
 }
 
@@ -1075,7 +1093,7 @@ async function caricaHomePassati() {
   const box = $("#homePast");
   if (!box) return;
   // con un filtro o una ricerca accesa i ricordi non c'entrano
-  if (cat || actFilter || q.trim() || onlySaved || onlyMood) { box.hidden = true; return; }
+  if (cat || actFilter || q.trim() || onlySaved || onlyMood || (typeof contaFiltri === "function" && contaFiltri() > 0)) { box.hidden = true; return; }
   if (Date.now() - homePastAt < 10 * 60 * 1000) { box.hidden = !box.innerHTML; return; }
   homePastAt = Date.now();
   let d = null;
@@ -2504,16 +2522,20 @@ function renderDetail(d) {
     <button class="x" data-close type="button" aria-label="Chiudi">×</button>
     <div class="det-tags"><span class="tag">${esc(catName(ev.category))}</span><span class="when">${esc(when)}</span></div>
     <h2 class="det-title">${esc(ev.title)}</h2>
+    ${ev.short ? `<p class="det-short">${esc(ev.short)}</p>` : ""}
+    ${(ev.online || prezzoTesto(ev.price)) ? `<div class="det-meta">${ev.online ? `<span class="pill online-p">💻 Evento online</span>` : ""}${prezzoTesto(ev.price) ? `<span class="pill price-p">${esc(prezzoTesto(ev.price))}</span>` : ""}</div>` : ""}
     ${(ev.vibe || ev.comfort) ? `        <div class="vibe-row">${ev.vibe ? `<span class="vibe ${esc(ev.vibe)}">${EV_VIBE[ev.vibe] || esc(ev.vibe)}</span>` : ""}${ev.comfort ? `<span class="vibe ${esc(ev.comfort)}">${EV_COMFORT[ev.comfort] || esc(ev.comfort)}</span>` : ""}</div>` : ""}
     ${ev.comfort ? `<p class="hint vibe-why">${esc(COMFORT_WHY[ev.comfort] || "")}</p>` : ""}
     ${fotoBlocco}
     ${communityBlocco}
-    <p class="det-sub">${esc(luogoDi(ev))} · <details class="det-q inline"><summary>${esc(t("detail.capacity", { joined: ev.joined, cap: ev.capacity }))}</summary><p class="hint">I posti sono ${esc(String(ev.capacity))} in tutto e ne restano ${esc(String(Math.max(0, ev.capacity - ev.joined)))}. Chi organizza può decidere chi entra.</p></details></p>
+    <p class="det-sub">${ev.online ? `<b>💻 Online</b> · link visibile ai partecipanti` : esc(luogoDi(ev))} · <details class="det-q inline"><summary>${esc(t("detail.capacity", { joined: ev.joined, cap: ev.capacity }))}</summary><p class="hint">I posti sono ${esc(String(ev.capacity))} in tutto e ne restano ${esc(String(Math.max(0, ev.capacity - ev.joined)))}. Chi organizza può decidere chi entra.</p></details></p>
     ${ageLabel(ev) ? `<details class="det-q"><summary class="det-age">◗ ${esc(ageLabel(ev))}</summary><p class="hint">${esc(ageWhy(ev))}</p></details>` : ""}
     ${ev.activity ? `<p class="hint">${esc(ev.activity)}</p>` : ""}
-    ${ev.placeHidden
-      ? `<p class="hint">L'indirizzo è nascosto perché l'evento è privato: non ci sono indicazioni da aprire. Il posto lo ricevi da chi organizza, insieme all'invito.</p>`
-      : `<button class="btn primary det-go" id="dirTop" type="button">📍 ${esc(t("dir.big"))}</button>`}
+    ${ev.online
+      ? `<p class="hint online-hint">Stai a casa: il link per entrare lo ricevi qui dopo l'iscrizione.</p>`
+      : ev.placeHidden
+        ? `<p class="hint">L'indirizzo è nascosto perché l'evento è privato: non ci sono indicazioni da aprire. Il posto lo ricevi da chi organizza, insieme all'invito.</p>`
+        : `<button class="btn primary det-go" id="dirTop" type="button">📍 ${esc(t("dir.big"))}</button>`}
     ${close ? `<details class="det-q"><summary class="deadline">◗ ${esc(t("card.closing", { when: close }))}</summary><p class="hint">Le iscrizioni chiudono ${esc(close)} prima dell'inizio: dopo non si entra più. Puoi comunque chiedere a chi organizza.</p></details>` : ""}
     ${d.organizer ? `<p class="hint">${esc(t("detail.owner"))}</p>` : ""}
     ${ev.description ? `<p class="sec">${esc(t("detail.about"))}</p><p class="about">${esc(ev.description)}</p>` : ""}
@@ -3415,6 +3437,10 @@ async function openEdit(ev) {
   form.capacity.value = ev.capacity || 12;
   form.host.value = ev.host || person.firstName || "";
   form.description.value = ev.description || "";
+  if (form.short) form.short.value = ev.short || "";
+  aggiornaShort();
+  impostaPrezzo(ev.price || "gratis");
+  impostaOnline(ev.online ? 1 : 0);
   // "solo chi ha una foto" non esiste più: gli eventi vecchi restano leggibili
   form.access.value = ["verified", "invite"].includes(ev.access) ? ev.access : "verified";
   form.approval.value = ev.approval ? "1" : "0";
@@ -3482,6 +3508,40 @@ function impostaChip(boxId, valore) {
   scegliChip(boxId, valore || "");
 }
 
+// prezzo: una scelta sola, sempre visibile nel modulo
+function impostaPrezzo(valore) {
+  const box = $("#pricePick");
+  const campo = $("#priceValue");
+  const v = String(valore || "gratis");
+  if (campo) campo.value = v;
+  if (!box) return;
+  box.querySelectorAll("[data-price]").forEach((b) => {
+    b.classList.toggle("on", b.dataset.price === v);
+    b.onclick = () => impostaPrezzo(b.dataset.price);
+  });
+}
+
+function impostaOnline(valore) {
+  const box = $("#onlinePick");
+  const campo = $("#onlineValue");
+  const v = Number(valore) ? 1 : 0;
+  if (campo) campo.value = String(v);
+  if (!box) return;
+  box.querySelectorAll("[data-online]").forEach((b) => {
+    b.classList.toggle("on", Number(b.dataset.online) === v);
+    b.onclick = () => impostaOnline(Number(b.dataset.online));
+  });
+  // online: il posto non serve più, basta il nome della stanza o il link
+  const place = $("#createForm")?.place;
+  if (place) place.placeholder = v ? "Nome della stanza o link della diretta" : "Cerca o scegli un posto…";
+}
+
+function aggiornaShort() {
+  const inp = $("#createForm")?.short;
+  const out = $("#shortCount");
+  if (inp && out) out.textContent = `${inp.value.length}/140`;
+}
+
 async function openCreate() {
   if (!possoFareEventi()) return;
   if (!person) { openRegister(); toast(t("create.errLogin")); return; }
@@ -3503,6 +3563,10 @@ async function openCreate() {
   disegnaFotoEvento();
   impostaChip("vibePick", "");
   impostaChip("comfortPick", "");
+  if (form.short) form.short.value = "";
+  aggiornaShort();
+  impostaPrezzo("gratis");
+  impostaOnline(0);
   if (form.mode) form.mode.value = "single";
   if (form.endWhen) form.endWhen.value = "";
   if (form.repeatUntil) form.repeatUntil.value = "";
@@ -3721,6 +3785,9 @@ async function submitCreate(e) {
     lng: placeGeo ? placeGeo.lng : null,
     city: placeCity || "",
     description: form.description.value.trim(),
+    short: form.short ? form.short.value.trim().slice(0, 140) : "",
+    price: $("#priceValue") ? $("#priceValue").value : "gratis",
+    online: $("#onlineValue") ? Number($("#onlineValue").value) || 0 : 0,
     startsAt: when,
     place: form.place.value.trim(),
     photos: fotoEvento.slice(0, 3),
@@ -3793,6 +3860,8 @@ async function submitCreate(e) {
     payload.repeatUntil = until;
   }
 
+  // online non ha un indirizzo: basta il nome della stanza o il link
+  if (payload.online && !payload.place) payload.place = "Online";
   if (!payload.title || !payload.place) {
     err.textContent = t("reg.err");
     err.hidden = false;
@@ -3812,6 +3881,10 @@ async function submitCreate(e) {
     fotoEvento = [];
     disegnaFotoEvento();
     form.description.value = "";
+    if (form.short) form.short.value = "";
+    aggiornaShort();
+    impostaPrezzo("gratis");
+    impostaOnline(0);
     dayList = [];
     weekdaysList = [];
     if (form.mode) form.mode.value = "single";
@@ -3857,6 +3930,14 @@ async function submitCreate(e) {
   }
 }
 
+
+// il contatore della descrizione breve resta sempre allineato
+(() => {
+  const inp = document.querySelector('#createForm [name="short"]');
+  if (!inp) return;
+  inp.addEventListener("input", aggiornaShort);
+  aggiornaShort();
+})();
 /* ---------- registrazione ---------- */
 function openRegister() {
   const f = $("#regForm");
@@ -10921,7 +11002,9 @@ function openPast(id) {
     ${foto}
     ${communityBlocco}
     <p class="det-sub">${esc(dove)}${p.persone ? `${dove ? " · " : ""}${esc(t("past.persone", { n: p.persone }))}` : ""}</p>
-    ${p.att ? `<p class="hint">${esc(p.att)}</p>` : ""}
+    ${p.att ? `      <p class="hint">${esc(p.att)}</p>` : ""}
+    ${p.short ? `<p class="det-short">${esc(p.short)}</p>` : ""}
+    ${(p.online || prezzoTesto(p.price)) ? `<div class="det-meta">${p.online ? `<span class="pill online-p">💻 Era online</span>` : ""}${prezzoTesto(p.price) ? `<span class="pill price-p">${esc(prezzoTesto(p.price))}</span>` : ""}</div>` : ""}
     ${p.privato && !p.luogo ? `<p class="hint priv-note">🔒 ${esc(t("past.privatoNota"))}</p>` : ""}
     ${p.descrizione ? `<div class="det-desc"><p class="sec">${esc(t("past.descrizione"))}</p><p class="body">${esc(p.descrizione)}</p></div>` : ""}
     ${Array.isArray(p.elenco) && p.elenco.length
@@ -12652,3 +12735,268 @@ function startNotif() {
   const ianO = $("#ianOpen");
   if (ianO) ianO.onclick = () => { nascondiInApp(); try { location.href = ianUrl || "/"; } catch {} };
 }
+/* ---------- v686: filtri degli eventi ---------- */
+// Un solo posto per i filtri: quando, luogo, data, partecipanti, prezzo.
+// La lista, i numeri della barra e le scorciatoie leggono tutti da qui.
+const FILTRI_KEY = "fuori.filtri";
+const FILTRI_BASE = { quando: "", luogo: "", data: "prossimi", cap: "", prezzo: "", giorno: "" };
+let F = (() => {
+  try {
+    const v = JSON.parse(localStorage.getItem(FILTRI_KEY) || "null");
+    return v && typeof v === "object" ? { ...FILTRI_BASE, ...v } : { ...FILTRI_BASE };
+  } catch { return { ...FILTRI_BASE }; }
+})();
+let FT = { ...F }; // copia che si modifica dentro il pannello
+
+function salvaFiltri() {
+  try { localStorage.setItem(FILTRI_KEY, JSON.stringify(F)); } catch {}
+}
+
+function giornoLocale(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function inizioGiorno(d) {
+  const x = new Date(d);
+  x.setHours(0, 0, 0, 0);
+  return x.getTime();
+}
+function fineGiorno(d) {
+  const x = new Date(d);
+  x.setHours(23, 59, 59, 999);
+  return x.getTime();
+}
+// il fine settimana che arriva: se oggi è sabato o domenica, è questo
+function weekendRange(prossimo) {
+  const oggi = new Date();
+  const g = oggi.getDay(); // 0 domenica, 6 sabato
+  const sab = new Date(oggi);
+  const salta = g === 0 ? 6 : g === 6 ? 0 : 6 - g;
+  sab.setDate(oggi.getDate() + salta + (prossimo ? 7 : 0));
+  const dom = new Date(sab);
+  dom.setDate(sab.getDate() + 1);
+  return [inizioGiorno(sab), fineGiorno(dom)];
+}
+
+function passaData(ev) {
+  const data = String(F.data || "prossimi");
+  if (!data || data === "prossimi") return true;
+  const start = Number(ev.startsAt) || 0;
+  const end = Math.max(start, Number(ev.endsAt) || start);
+  const now = Date.now();
+  let a = 0, b = 0;
+  if (data === "imminente") { a = now; b = now + 24 * 3600e3; }
+  else if (data === "oggi") { a = inizioGiorno(now); b = fineGiorno(now); }
+  else if (data === "domani") {
+    const d = new Date(now); d.setDate(d.getDate() + 1);
+    a = inizioGiorno(d); b = fineGiorno(d);
+  } else if (data === "weekend") { [a, b] = weekendRange(false); }
+  else if (data === "proxweekend") { [a, b] = weekendRange(true); }
+  else if (data === "settimana") { a = now; b = now + 7 * 864e5; }
+  else if (data === "giorno") {
+    if (!F.giorno) return true;
+    const d = new Date(F.giorno + "T12:00:00");
+    if (!Number.isFinite(d.getTime())) return true;
+    a = inizioGiorno(d); b = fineGiorno(d);
+  } else return true;
+  // gli eventi lunghi valgono se toccano il periodo scelto
+  return start <= b && end >= a;
+}
+
+function passaFiltri(ev) {
+  if (!ev) return true;
+  if (!passaData(ev)) return false;
+  // momento della giornata: l'ora del prossimo appuntamento
+  if (F.quando) {
+    const t = prossimaVolta(ev) || Number(ev.startsAt) || 0;
+    const h = new Date(t).getHours();
+    if (F.quando === "mattina" && !(h >= 5 && h < 12)) return false;
+    if (F.quando === "pomeriggio" && !(h >= 12 && h < 18)) return false;
+    if (F.quando === "sera" && !(h >= 18 && h < 23)) return false;
+    if (F.quando === "notte" && !(h >= 23 || h < 5)) return false;
+  }
+  if (F.luogo === "online" && !ev.online) return false;
+  if (F.luogo === "persona" && ev.online) return false;
+  if (F.cap) {
+    const n = Number(ev.capacity) || 0;
+    if (F.cap === "1-9" && !(n >= 1 && n <= 9)) return false;
+    if (F.cap === "10-20" && !(n >= 10 && n <= 20)) return false;
+    if (F.cap === "20-50" && !(n > 20 && n <= 50)) return false;
+    if (F.cap === "50-100" && !(n > 50 && n <= 100)) return false;
+    if (F.cap === "100+" && !(n > 100)) return false;
+  }
+  if (F.prezzo) {
+    const prezzo = String(ev.price || "gratis");
+    if (F.prezzo === "gratis" && prezzo !== "gratis") return false;
+    if (F.prezzo !== "gratis" && prezzo !== F.prezzo) return false;
+  }
+  return true;
+}
+
+function contaFiltri(f = F) {
+  let n = 0;
+  if (f.quando) n++;
+  if (f.luogo) n++;
+  if (f.data && f.data !== "prossimi") n++;
+  if (f.cap) n++;
+  if (f.prezzo) n++;
+  if (radiusKm > 0) n++;
+  return n;
+}
+
+const CHIP_NOME = {
+  quando: { mattina: "Mattina", pomeriggio: "Pomeriggio", sera: "Sera", notte: "Notte" },
+  luogo: { online: "Online", persona: "Di persona" },
+  data: {
+    imminente: "Inizio imminente", oggi: "Oggi", domani: "Domani", weekend: "Fine settimana",
+    settimana: "Prossima settimana", proxweekend: "Prossimo fine settimana", giorno: "Giorno scelto",
+  },
+  cap: { "1-9": "1-9 posti", "10-20": "10-20 posti", "20-50": "20-50 posti", "50-100": "50-100 posti", "100+": "100+ posti" },
+  prezzo: { gratis: "Gratis", pagamento: "A pagamento", offerta: "Offerta libera", consumo: "Consumo obbligatorio", arci: "Tessera ARCI" },
+};
+
+function paintSheetFiltri() {
+  document.querySelectorAll("#filtri [data-fg]").forEach((box) => {
+    const g = box.dataset.fg;
+    box.querySelectorAll("[data-fv]").forEach((b) => b.classList.toggle("on", (FT[g] || "") === b.dataset.fv));
+  });
+  const wrap = $("#fDateWrap");
+  if (wrap) wrap.hidden = FT.data !== "giorno";
+  const inp = $("#fDate");
+  if (inp) inp.value = FT.giorno || giornoLocale(new Date());
+  const dist = $("#fDist");
+  if (dist) dist.value = String(radiusKm || 0);
+  const et = $("#fDistVal");
+  if (et) et.textContent = radiusKm > 0 ? `Fino a ${radiusKm} km` : "Tutta la zona";
+}
+
+function paintFiltri() {
+  const n = contaFiltri();
+  const b = $("#filterCount");
+  if (b) { b.textContent = String(n); b.hidden = !n; }
+  const qd = $("#quickDates");
+  if (qd) qd.querySelectorAll("[data-qd]").forEach((x) => x.classList.toggle("on", (F.data || "prossimi") === x.dataset.qd));
+  const box = $("#filtriBarra");
+  if (!box) return;
+  const pezzi = [];
+  for (const g of ["quando", "luogo", "data", "cap", "prezzo"]) {
+    if (F[g] && F[g] !== "prossimi") {
+      const nome = (CHIP_NOME[g] && CHIP_NOME[g][F[g]]) || F[g];
+      pezzi.push(`<button class="fb-chip" type="button" data-togli="${g}">${esc(nome)} <i>×</i></button>`);
+    }
+  }
+  if (radiusKm > 0) pezzi.push(`<button class="fb-chip" type="button" data-togli="distanza">Fino a ${radiusKm} km <i>×</i></button>`);
+  box.hidden = !pezzi.length;
+  box.innerHTML = pezzi.length
+    ? `<span class="fb-lbl">Filtri</span>${pezzi.join("")}<button class="fb-clear" type="button" id="fbClear">Cancella</button>`
+    : "";
+  const clear = $("#fbClear");
+  if (clear) clear.onclick = () => { azzeraFiltri(); };
+  box.querySelectorAll("[data-togli]").forEach((x) => {
+    x.onclick = () => {
+      const g = x.dataset.togli;
+      if (g === "distanza") {
+        F = { ...F };
+        radiusKm = 0;
+        try { localStorage.setItem("fuori.radius", "0"); } catch {}
+        const rr = $("#radiusRange"); if (rr) rr.value = "0";
+        if (typeof updateRadiusLabel === "function") updateRadiusLabel();
+      } else {
+        F = { ...F, [g]: g === "data" ? "prossimi" : "" };
+        if (g === "data") F.giorno = "";
+        salvaFiltri();
+      }
+      renderList();
+      paintFiltri();
+    };
+  });
+}
+
+function apriFiltri() {
+  FT = { ...F };
+  paintSheetFiltri();
+  show("filtri");
+}
+
+function azzeraFiltri() {
+  F = { ...FILTRI_BASE };
+  FT = { ...FILTRI_BASE };
+  salvaFiltri();
+  paintSheetFiltri();
+  paintFiltri();
+  renderList();
+}
+
+function applicaFiltri() {
+  F = { ...FT };
+  if (F.data === "giorno" && !F.giorno) F.giorno = giornoLocale(new Date());
+  salvaFiltri();
+  hide("filtri");
+  // un filtro nuovo toglie la categoria scelta: si vedono tutti gli eventi che passano
+  if (cat || actFilter || onlySaved || onlyMood) {
+    cat = "";
+    actFilter = "";
+    onlySaved = false;
+    onlyMood = false;
+    try { localStorage.setItem("fuori.moodOnly", "0"); } catch {}
+    renderCats();
+    loadEvents(true).catch(() => {});
+  }
+  const desiderato = Number($("#fDist")?.value) || 0;
+  const cambiaRaggio = desiderato !== radiusKm;
+  if (cambiaRaggio) {
+    const rr = $("#radiusRange");
+    if (rr) rr.value = String(desiderato);
+    applyRadius().catch(() => {});
+  }
+  renderList();
+  paintFiltri();
+  const box = document.querySelector(".events-wrap");
+  if (box) box.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function impostaFiltri() {
+  const btn = $("#filterBtn");
+  if (btn) btn.onclick = apriFiltri;
+  const qd = $("#quickDates");
+  if (qd) {
+    qd.querySelectorAll("[data-qd]").forEach((b) => {
+      b.onclick = () => {
+        F = { ...F, data: b.dataset.qd || "prossimi", giorno: "" };
+        salvaFiltri();
+        renderList();
+        paintFiltri();
+      };
+    });
+  }
+  document.querySelectorAll("#filtri [data-fg]").forEach((box) => {
+    const g = box.dataset.fg;
+    box.querySelectorAll("[data-fv]").forEach((b) => {
+      b.onclick = () => {
+        FT = { ...FT, [g]: b.dataset.fv };
+        if (g === "data" && b.dataset.fv !== "giorno") FT.giorno = "";
+        paintSheetFiltri();
+      };
+    });
+  });
+  const date = $("#fDate");
+  if (date) date.onchange = () => { FT = { ...FT, data: "giorno", giorno: date.value || "" }; paintSheetFiltri(); };
+  const dist = $("#fDist");
+  if (dist) {
+    dist.oninput = () => {
+      const et = $("#fDistVal");
+      if (et) et.textContent = Number(dist.value) > 0 ? `Fino a ${dist.value} km` : "Tutta la zona";
+    };
+  }
+  const reset = $("#fReset");
+  if (reset) reset.onclick = () => {
+    FT = { ...FILTRI_BASE };
+    dist && (dist.value = "0");
+    paintSheetFiltri();
+  };
+  const apply = $("#fApply");
+  if (apply) apply.onclick = applicaFiltri;
+  paintFiltri();
+}
+
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", impostaFiltri);
+else impostaFiltri();

@@ -467,7 +467,9 @@ function openPast(id) {
     ${foto}
     ${communityBlocco}
     <p class="det-sub">${esc(dove)}${p.persone ? `${dove ? " · " : ""}${esc(t("past.persone", { n: p.persone }))}` : ""}</p>
-    ${p.att ? `<p class="hint">${esc(p.att)}</p>` : ""}
+    ${p.att ? `      <p class="hint">${esc(p.att)}</p>` : ""}
+    ${p.short ? `<p class="det-short">${esc(p.short)}</p>` : ""}
+    ${(p.online || prezzoTesto(p.price)) ? `<div class="det-meta">${p.online ? `<span class="pill online-p">💻 Era online</span>` : ""}${prezzoTesto(p.price) ? `<span class="pill price-p">${esc(prezzoTesto(p.price))}</span>` : ""}</div>` : ""}
     ${p.privato && !p.luogo ? `<p class="hint priv-note">🔒 ${esc(t("past.privatoNota"))}</p>` : ""}
     ${p.descrizione ? `<div class="det-desc"><p class="sec">${esc(t("past.descrizione"))}</p><p class="body">${esc(p.descrizione)}</p></div>` : ""}
     ${Array.isArray(p.elenco) && p.elenco.length

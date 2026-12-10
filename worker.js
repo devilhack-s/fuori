@@ -39,7 +39,7 @@ const SCHEMA_V = 14;
 
 // la versione dell'app: la aggiorna build.sh da sola leggendo src/app.js.
 // I telefoni la chiedono ogni minuto e, se è cambiata, si aggiornano da soli.
-const CLIENT_V = "685";
+const CLIENT_V = "686";
 
 async function initDb(env) {
   if (ready) return;
@@ -448,6 +448,10 @@ async function initDb(env) {
     // come si vive l'evento: energia e quanto porta fuori dalla comfort zone
     ["vibe", "TEXT"],
     ["comfort", "TEXT"],
+    // v686: prezzo, evento online e descrizione breve
+    ["price", "TEXT NOT NULL DEFAULT 'gratis'"],
+    ["online", "INTEGER NOT NULL DEFAULT 0"],
+    ["short", "TEXT"],
   ]);
   await addColumns(env, "participants", [
     ["status", "TEXT NOT NULL DEFAULT 'going'"],
@@ -2643,6 +2647,9 @@ function shape(row, joined, mine, pending, hidePlace) {
     ageLo: row.age_lo ?? null,
     ageHi: row.age_hi ?? null,
     access: row.access === "verified" || row.access === "invite" ? row.access : "photo",
+    price: row.price || "gratis",
+    online: Boolean(row.online),
+    short: String(row.short || "").slice(0, 140),
     inviteCode: mine ? row.invite_code || "" : "",
     vibe: String(row.vibe || "").slice(0, 16),
     comfort: String(row.comfort || "").slice(0, 16),
@@ -2659,6 +2666,7 @@ async function cleanOldEvents(env) {
   const { results } = await env.DB.prepare(
     `SELECT e.id, e.title, e.activity, e.category, e.place, e.city, e.starts_at, e.photos, e.host,
             COALESCE(e.access, 'open') AS access, COALESCE(e.description, '') AS description,
+            COALESCE(e.price, 'gratis') AS price, COALESCE(e.online, 0) AS online, COALESCE(e.short, '') AS short,
             (SELECT COUNT(*) FROM participants p WHERE p.event_id = e.id AND p.status = 'going') AS joined
      FROM events e
      WHERE COALESCE(e.ends_at, e.starts_at) < ?
@@ -2674,8 +2682,8 @@ async function cleanOldEvents(env) {
     await env.DB.batch(
       passati.map((r) =>
         env.DB.prepare(
-          `INSERT OR REPLACE INTO past_events (id, title, activity, category, place, city, starts_at, people, at, photos, host, description, access)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          `INSERT OR REPLACE INTO past_events (id, title, activity, category, place, city, starts_at, people, at, photos, host, description, access, price, online, short)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         ).bind(
           r.id,
           String(r.title || "").slice(0, 90),
@@ -2689,7 +2697,10 @@ async function cleanOldEvents(env) {
           JSON.stringify(fotoDi(r)),
           String(r.host || "").slice(0, 60),
           String(r.description || "").slice(0, 500),
-          String(r.access || "open").slice(0, 12)
+          String(r.access || "open").slice(0, 12),
+          String(r.price || "gratis").slice(0, 16),
+          Number(r.online) ? 1 : 0,
+          String(r.short || "").slice(0, 140)
         )
       )
     ).catch(() => {});
@@ -2779,7 +2790,7 @@ async function ensurePast(env) {
     .catch(() => {
       pastOk = false;
     });
-  await addColumns(env, "past_events", [["photos", "TEXT"], ["host", "TEXT"], ["description", "TEXT"], ["access", "TEXT"]]).catch(() => {});
+  await addColumns(env, "past_events", [["photos", "TEXT"], ["host", "TEXT"], ["description", "TEXT"], ["access", "TEXT"], ["price", "TEXT"], ["online", "INTEGER"], ["short", "TEXT"]]).catch(() => {});
   // i ricordi salvati prima che ci fosse la descrizione la riprendono dall'evento, se c'è ancora
   await env.DB.prepare(
     `UPDATE past_events
@@ -2949,13 +2960,14 @@ async function pastRated(env, url) {
   const { results } = await env.DB.prepare(
     `WITH passati AS (
        SELECT p.id, p.title, p.activity, p.category, p.place, p.city, p.starts_at, p.people, p.photos, p.host,
-              COALESCE(p.description, '') AS description, COALESCE(p.access, 'open') AS access
+              COALESCE(p.description, '') AS description, COALESCE(p.access, 'open') AS access,
+              COALESCE(p.price, 'gratis') AS price, COALESCE(p.online, 0) AS online, COALESCE(p.short, '') AS short
        FROM past_events p WHERE p.starts_at <= ?
        UNION ALL
        SELECT s.event_id, MAX(s.title), MAX(COALESCE(s.activity, '')), MAX(s.category), MAX(s.place), '',
               MAX(s.starts_at), MAX(s.people), NULL, '',
               MAX(COALESCE((SELECT e2.description FROM events e2 WHERE e2.id = s.event_id), '')),
-              COALESCE(MAX(s.access), 'open')
+              COALESCE(MAX(s.access), 'open'), '', 0, ''
        FROM storia s
        WHERE s.starts_at <= ? AND s.event_id NOT IN (SELECT id FROM past_events)
        GROUP BY s.event_id
@@ -2994,6 +3006,10 @@ async function pastRated(env, url) {
       citta: puoVedere ? String(r.city || "").slice(0, 40) : "",
       quando: Number(r.starts_at) || 0,
       persone: Number(r.people) || 0,
+      // v686: prezzo, online e riga breve anche nei ricordi
+      price: String(r.price || "gratis").slice(0, 16),
+      online: Boolean(r.online),
+      short: puoVedere ? String(r.short || "").slice(0, 140) : "",
       foto: puoVedere && chiavi[0] ? `/api/photo/${chiavi[0]}` : "",
       fotos: puoVedere ? chiavi.map((k) => `/api/photo/${k}`) : [],
       // la descrizione e i nomi sono la parte intima del ricordo: li vedono solo
@@ -3094,13 +3110,16 @@ async function updatePast(env, id, request) {
     const persone = Number(h.people) || 0;
     const accesso = String(h.access || evento?.access || "open").slice(0, 20);
     await env.DB.prepare(
-      `INSERT OR IGNORE INTO past_events (id, title, activity, category, place, city, starts_at, people, at, photos, host, description, access)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?)`
+      `INSERT OR IGNORE INTO past_events (id, title, activity, category, place, city, starts_at, people, at, photos, host, description, access, price, online, short)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?, ?)`
     ).bind(
       id, titolo, attivita, categoria, posto, citta, quando, persone, Date.now(),
       String(evento?.host || "").slice(0, 60),
       String(evento?.description || "").slice(0, 500),
-      accesso
+      accesso,
+      String(evento?.price || h.price || "gratis").slice(0, 16),
+      Number(evento?.online || h.online) ? 1 : 0,
+      String(evento?.short || h.short || "").slice(0, 140)
     ).run().catch(() => {});
     row = await env.DB.prepare(`SELECT * FROM past_events WHERE id = ?`).bind(id).first();
   }
@@ -4333,9 +4352,12 @@ async function createEvent(env, request, origin, ctx) {
   if (!body) return bad("body");
 
   const title = text(body.title, 3, 80);
-  const place = text(body.place, 2, 80);
+  const online = body.online ? 1 : 0;
+  const place = text(body.place, 2, 80) || (online ? "Online" : null);
   const host = text(body.host, 2, 40);
   const description = testoLungo(body.description ?? "", 0, 500) ?? "";
+  const short = String(body.short ?? "").trim().slice(0, 140);
+  const price = ["gratis", "pagamento", "offerta", "consumo", "arci"].includes(String(body.price || "")) ? String(body.price) : "gratis";
   const category = CATEGORIES.includes(body.category) ? body.category : "Altro";
   const activity = text(body.activity ?? "", 0, 40) || "";
   const lat = Number(body.lat);
@@ -4441,10 +4463,10 @@ async function createEvent(env, request, origin, ctx) {
 
   const id = crypto.randomUUID().slice(0, 8);
   await env.DB.prepare(
-    `INSERT INTO events (id, title, category, description, starts_at, place, capacity, host, city, device, created_at, approval, signup_until, activity, lat, lng, age_min, age_max, access, invite_code, owner_email, ends_at, days, weekly_day, repeat_until, weekdays, photos, vibe, comfort)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO events (id, title, category, description, starts_at, place, capacity, host, city, device, created_at, approval, signup_until, activity, lat, lng, age_min, age_max, access, invite_code, owner_email, ends_at, days, weekly_day, repeat_until, weekdays, photos, vibe, comfort, price, online, short)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
-    .bind(id, title, category, description, rip.startsAt || startsAt, place, capacity, host, cittaEvento, device, now, approval, signupUntil, activity, latEvento, lngEvento, ageMin, ageMax, access, inviteCode, person.email || null, rip.endsAt, rip.days ? JSON.stringify(rip.days) : null, rip.weeklyDay, rip.repeatUntil, rip.weekdays ? JSON.stringify(rip.weekdays) : null, JSON.stringify(await fotoEsistenti(env, body.photos)), vibe, comfort)
+    .bind(id, title, category, description, rip.startsAt || startsAt, place, capacity, host, cittaEvento, device, now, approval, signupUntil, activity, latEvento, lngEvento, ageMin, ageMax, access, inviteCode, person.email || null, rip.endsAt, rip.days ? JSON.stringify(rip.days) : null, rip.weeklyDay, rip.repeatUntil, rip.weekdays ? JSON.stringify(rip.weekdays) : null, JSON.stringify(await fotoEsistenti(env, body.photos)), vibe, comfort, price, online, short)
     .run();
 
   await env.DB.prepare(
@@ -5111,8 +5133,8 @@ async function deleteEvent(env, id, request, ctx) {
     await ensurePast(env).catch(() => {});
     const andati = await env.DB.prepare(`SELECT COUNT(*) AS n FROM participants WHERE event_id = ? AND status = 'going'`).bind(id).first().catch(() => null);
     await env.DB.prepare(
-      `INSERT OR REPLACE INTO past_events (id, title, activity, category, place, city, starts_at, people, at, photos, host, description, access)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT OR REPLACE INTO past_events (id, title, activity, category, place, city, starts_at, people, at, photos, host, description, access, price, online, short)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(
         id,
@@ -5127,7 +5149,10 @@ async function deleteEvent(env, id, request, ctx) {
         JSON.stringify(fotoDi(row)),
         String(row.host || "").slice(0, 60),
         String(row.description || "").slice(0, 500),
-        String(row.access || "open").slice(0, 12)
+        String(row.access || "open").slice(0, 12),
+        String(row.price || "gratis").slice(0, 16),
+        Number(row.online) ? 1 : 0,
+        String(row.short || "").slice(0, 140)
       )
       .run()
       .catch(() => {});
@@ -5155,13 +5180,16 @@ async function updateEvent(env, id, request) {
     return json({ error: "Questo evento non è tuo." }, 403);
 
   const title = text(body.title, 3, 80);
-  const place = text(body.place, 2, 80);
+  const online = body.online ? 1 : 0;
+  const place = text(body.place, 2, 80) || (online ? "Online" : null);
   const host = text(body.host, 2, 40);
   if (!title) return bad("Il titolo deve avere tra 3 e 80 caratteri.");
   if (!place) return bad("Serve un posto.");
   if (!host) return bad("Serve il tuo nome.");
 
   const description = testoLungo(body.description ?? "", 0, 500) ?? "";
+  const short = String(body.short ?? "").trim().slice(0, 140);
+  const price = ["gratis", "pagamento", "offerta", "consumo", "arci"].includes(String(body.price || "")) ? String(body.price) : "gratis";
   const category = CATEGORIES.includes(body.category) ? body.category : row.category;
   const activity = text(body.activity ?? "", 0, 40) || "";
   const lat = Number(body.lat);
@@ -5243,7 +5271,7 @@ async function updateEvent(env, id, request) {
     `UPDATE events SET city = ?, title = ?, category = ?, description = ?, starts_at = ?, place = ?, capacity = ?,
       host = ?, approval = ?, signup_until = ?, activity = ?, lat = ?, lng = ?, age_min = ?, age_max = ?, access = ?,
       invite_code = ?, updated_at = ?, ends_at = ?, days = ?, weekly_day = ?, repeat_until = ?, weekdays = ?, photos = ?,
-      vibe = ?, comfort = ?
+      vibe = ?, comfort = ?, price = ?, online = ?, short = ?
      WHERE id = ?`
   )
     .bind(
@@ -5253,6 +5281,7 @@ async function updateEvent(env, id, request) {
       JSON.stringify(await fotoEsistenti(env, body.photos)),
       ['calmo', 'sociale', 'vivace', 'avventura'].includes(String(body.vibe || '')) ? String(body.vibe) : (row.vibe || null),
       ['comodo', 'medio', 'osa'].includes(String(body.comfort || '')) ? String(body.comfort) : (row.comfort || null),
+      price, online, short,
       id
     )
     .run();

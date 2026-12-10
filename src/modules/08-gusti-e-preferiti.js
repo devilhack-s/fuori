@@ -130,6 +130,10 @@ function spotsPill(ev) {
 // come si vive un evento: l'energia e quanto porta fuori dalla comfort zone
 const EV_VIBE = { calmo: "😌 Calmo", sociale: "🙂 Sociale", vivace: "🔥 Vivace", avventura: "⛰ Avventuroso" };
 const EV_COMFORT = { comodo: "🙂 Facile", medio: "⚖️ Medio", osa: "🚀 Impegnativo" };
+const PREZZO_TESTO = { gratis: "Gratis", pagamento: "A pagamento", offerta: "Offerta libera", consumo: "Consumo obbligatorio", arci: "Tessera ARCI" };
+function prezzoTesto(p) {
+  return PREZZO_TESTO[String(p || "")] || "";
+}
 // cosa vuol dire davvero quel "quanto osa": chi guarda l'evento lo legge in chiaro
 const COMFORT_WHY = {
   comodo: "Facile: si partecipa senza sforzo, va bene anche la prima volta.",
@@ -155,6 +159,8 @@ function card(ev) {
     const hi = ev.ageHi || ev.ageLo;
     bits.push(`<span class="pill">${esc(t(lo === hi ? "card.ageOne" : "card.ages", { a: lo, b: hi }))}</span>`);
   }
+  if (ev.online) bits.push(`<span class="pill online-p">💻 Online</span>`);
+  if (prezzoTesto(ev.price)) bits.push(`<span class="pill price-p">${esc(prezzoTesto(ev.price))}</span>`);
   if (ev.access && ev.access !== "open") bits.push(`<span class="pill">${esc(t("access." + ev.access))}</span>`);
   // come si vive l'evento: si capisce subito se è nelle tue corde
   if (ev.vibe && EV_VIBE[ev.vibe]) bits.push(`<span class="pill vibe-p">${EV_VIBE[ev.vibe]}</span>`);
@@ -169,6 +175,7 @@ function card(ev) {
   return `<button class="event${newMsgs ? " has-unread" : ""}" data-id="${ev.id}">${unreadTag}
     <div class="ev-top"><span class="tag">${esc(catName(ev.category))}${ev.activity ? " · " + esc(ev.activity) : ""}</span><span class="when">${esc(quandoTesto(ev))}</span></div>
     <h3 class="ev-title">${esc(ev.title)}</h3>
+    ${ev.short ? `<p class="ev-short">${esc(ev.short)}</p>` : ""}
     ${fotoCard}
     <p class="ev-place">${esc(luogoDi(ev))}</p>
     <div class="ev-foot">${bits.join("")}</div>
@@ -212,6 +219,8 @@ function renderList() {
   const center = filterCenter();
   const near = Boolean(center);
   let shown = events.filter((ev) => {
+    // v686: i filtri scelti valgono per tutto quello che si vede
+    if (typeof passaFiltri === "function" && !passaFiltri(ev)) return false;
     if (cat && ev.category !== cat) return false;
     if (actFilter && String(ev.activity || "") !== actFilter) return false;
     // quello che non ti è piaciuto di una persona non te lo ripropongo
@@ -240,7 +249,13 @@ function renderList() {
   if (!shown.length) {
     const cercato = term || ideaPick || "";
     const att = onlySaved || !cercato ? null : cercaAttivita(cercato);
-    if (att) {
+    if (typeof contaFiltri === "function" && contaFiltri() > 0) {
+      list.innerHTML = `<div class="empty"><b>Nessun evento con questi filtri</b>
+        <span>Prova a togliere qualcosa o ad allargare la zona: quasi sempre c'è un evento che aspetta.</span>
+        <button class="btn primary sm" type="button" data-filtri-reset="1">Cancella i filtri</button></div>`;
+      const rf = list.querySelector("[data-filtri-reset]");
+      if (rf) rf.onclick = () => azzeraFiltri();
+    } else if (att) {
       // è un'attività vera che conosco: non dico "non c'è", dico "nessuno l'ha ancora proposto"
       list.innerHTML = `<div class="empty"><b>«${esc(att.nome)}»: nessuno l'ha ancora proposto</b>
         <span>L'attività c'è, manca l'evento. Puoi organizzarlo tu, anche stasera.</span>
@@ -275,6 +290,7 @@ function renderList() {
   }
   $("#moreBtn").hidden = !cursor || Boolean(term);
   paintMoodSay();
+  if (typeof paintFiltri === "function") paintFiltri();
   caricaHomePassati();
 }
 
@@ -284,7 +300,7 @@ async function caricaHomePassati() {
   const box = $("#homePast");
   if (!box) return;
   // con un filtro o una ricerca accesa i ricordi non c'entrano
-  if (cat || actFilter || q.trim() || onlySaved || onlyMood) { box.hidden = true; return; }
+  if (cat || actFilter || q.trim() || onlySaved || onlyMood || (typeof contaFiltri === "function" && contaFiltri() > 0)) { box.hidden = true; return; }
   if (Date.now() - homePastAt < 10 * 60 * 1000) { box.hidden = !box.innerHTML; return; }
   homePastAt = Date.now();
   let d = null;
