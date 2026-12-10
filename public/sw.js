@@ -1,10 +1,10 @@
 /* FUORI — service worker */
-const CACHE = "fuori-v695";
+const CACHE = "fuori-v696";
 const SHELL = [
   "/",
-  "/app.min.js?v=695",
-  "/styles.css?v=695",
-  "/boot.js?v=695",
+  "/app.min.js?v=696",
+  "/styles.css?v=696",
+  "/boot.js?v=696",
 ];
 
 // se il telefono ha in cache una pagina rotta, questa la sostituisce e ricarica pulito

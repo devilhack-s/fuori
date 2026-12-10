@@ -2719,3 +2719,35 @@ body.has-sheet #pushAsk{display:none}
 @media (prefers-reduced-motion:reduce){
   .meet-banner>svg,.mw-heart,.mw-hearts i,.meet-act.yes{animation:none}
 }
+
+/* ---------- v696: Crea e Partecipa come due pillole vere ---------- */
+/* colore pieno e acceso, riflesso solo in alto, bordo netto; niente bande scure
+   ai lati, niente riga a metà, niente striscia che scorre. */
+.hero-pill.red,.hero-pill.blue{overflow:hidden;border-width:1px;font-family:inherit;letter-spacing:0;text-transform:none}
+.hero-pill.red::before,.hero-pill.blue::before,.hero-pill.red::after,.hero-pill.blue::after{display:none!important}
+.hero-pill.red{
+  color:#fff;border-color:#ff9a89;
+  background-image:
+    radial-gradient(ellipse 68% 42% at 50% 3%,rgba(255,255,255,.34) 0%,rgba(255,255,255,.10) 52%,rgba(255,255,255,0) 76%),
+    linear-gradient(180deg,#ff6455 0%,#fa1f2e 52%,#e10a20 100%);
+  box-shadow:
+    inset 0 2px 1px rgba(255,255,255,.42),
+    inset 0 -5px 12px rgba(168,0,20,.30),
+    0 6px 18px rgba(255,44,48,.32),
+    0 2px 5px rgba(0,0,0,.38)
+}
+.hero-pill.blue{
+  color:#fff;border-color:#96d4ff;
+  background-image:
+    radial-gradient(ellipse 68% 42% at 50% 3%,rgba(255,255,255,.34) 0%,rgba(255,255,255,.10) 52%,rgba(255,255,255,0) 76%),
+    linear-gradient(180deg,#5cc7ff 0%,#1a83ff 52%,#0a55d8 100%);
+  box-shadow:
+    inset 0 2px 1px rgba(255,255,255,.42),
+    inset 0 -5px 12px rgba(4,40,140,.30),
+    0 6px 18px rgba(40,140,255,.34),
+    0 2px 5px rgba(0,0,0,.38)
+}
+.hero-pill.red .hp-main,.hero-pill.blue .hp-main{transform:none;text-shadow:0 1px 2px rgba(0,0,0,.32);letter-spacing:.02em}
+.hero-pill.red .hp-sub,.hero-pill.blue .hp-sub{transform:none;opacity:.94;text-shadow:0 1px 2px rgba(0,0,0,.28);letter-spacing:.06em}
+.hero-pill.red:active,.hero-pill.blue:active{transform:scale(.975)}
+
