@@ -39,7 +39,7 @@ const SCHEMA_V = 14;
 
 // la versione dell'app: la aggiorna build.sh da sola leggendo src/app.js.
 // I telefoni la chiedono ogni minuto e, se è cambiata, si aggiornano da soli.
-const CLIENT_V = "686";
+const CLIENT_V = "688";
 
 async function initDb(env) {
   if (ready) return;
@@ -4474,6 +4474,7 @@ async function createEvent(env, request, origin, ctx) {
   )
     .bind(id, device, host, now)
     .run();
+  await clubAward(env, device, "event");
 
   // quello che le persone scrivono resta in memoria: se l'attività è nuova,
   // da adesso è nella lista di tutti.
@@ -4972,6 +4973,8 @@ async function joinEvent(env, id, request, origin, ctx) {
   )
     .bind(id, device, name, Date.now(), status, message)
     .run();
+  // club: i punti arrivano solo quando l'iscrizione è davvero attiva
+  if (status === "going" && !already) await clubAward(env, device, "join");
 
   await saveLead(env, { email: person.email, city: row.city, device, source: "partecipa" });
 
@@ -8413,6 +8416,309 @@ async function moodStats(env, url) {
 
 /* ---------- router ---------- */
 
+/* ---------- v687: incontri tra persone e club ---------- */
+// Le persone si scelgono per interessi e distanza, si dicono "ciao" e, se
+// il ciao è reciproco, scelgono insieme cosa fare. Il club dà punti e livelli.
+let meetOk = false;
+async function ensureMeet(env) {
+  if (meetOk) return;
+  meetOk = true;
+  await addColumns(env, "leads", [["lat", "REAL"], ["lng", "REAL"]]).catch(() => {});
+  await env.DB.batch([
+    env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS meet_likes (a TEXT NOT NULL, b TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (a, b))`
+    ),
+    env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS meet_pass (a TEXT NOT NULL, b TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (a, b))`
+    ),
+    env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS meet_ideas (pair TEXT NOT NULL, device TEXT NOT NULL, idea TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (pair, device))`
+    ),
+    env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS meet_msgs (id INTEGER PRIMARY KEY AUTOINCREMENT, pair TEXT NOT NULL, from_dev TEXT NOT NULL, to_dev TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL)`
+    ),
+    env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS club (device TEXT PRIMARY KEY, points INTEGER NOT NULL DEFAULT 0, streak INTEGER NOT NULL DEFAULT 0, days INTEGER NOT NULL DEFAULT 0, last_day TEXT)`
+    ),
+  ]).catch(() => {});
+  await env.DB.prepare(`CREATE INDEX IF NOT EXISTS meet_msgs_pair ON meet_msgs (pair, at)`).run().catch(() => {});
+}
+
+function meetPair(a, b) {
+  return [String(a), String(b)].sort().join("|");
+}
+function distanzaKm(a, b, c, d) {
+  if (![a, b, c, d].every((n) => Number.isFinite(Number(n)))) return null;
+  const R = 6371, rad = (x) => (x * Math.PI) / 180;
+  const dLat = rad(Number(c) - Number(a)), dLng = rad(Number(d) - Number(b));
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(Number(a))) * Math.cos(rad(Number(c))) * Math.sin(dLng / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(h)));
+}
+function listaSicura(v) {
+  return safeList(v).map((x) => String(x).slice(0, 40)).slice(0, 40);
+}
+// una persona per la card: niente mail, niente telefono, solo quello che serve
+function meetPerson(row, km, miei) {
+  const suoi = listaSicura(row.interests);
+  const comuni = suoi.filter((x) => miei.includes(x));
+  const d = new Date(Number(row.created_at) || Date.now()).getTime();
+  return {
+    id: String(row.device || ""),
+    name: String(row.first_name || "").slice(0, 30) || "Una persona",
+    age: Number(row.age) || null,
+    sex: row.sex === "f" || row.sex === "m" ? row.sex : "",
+    city: String(row.city || "").slice(0, 40),
+    photo: row.photo ? `/api/photo/${row.photo}` : "",
+    verified: Boolean(row.verified_face),
+    bio: String(row.bio || "").slice(0, 220),
+    interests: suoi.slice(0, 8),
+    shared: comuni.slice(0, 5),
+    since: d,
+    km: km === null ? null : km,
+  };
+}
+
+async function meetWhere(env, request) {
+  const b = (await request.json().catch(() => null)) || {};
+  const device = String(b.device || "").slice(0, 64);
+  const lat = Number(b.lat), lng = Number(b.lng);
+  if (!device) return bad("device");
+  if (!(Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180)) return bad("posizione");
+  await env.DB.prepare(`UPDATE leads SET lat = ?, lng = ? WHERE device = ?`).bind(lat, lng, device).run();
+  return json({ ok: true });
+}
+
+async function meetList(env, url) {
+  await ensureMeet(env).catch(() => {});
+  const device = String(url.searchParams.get("device") || "").slice(0, 64);
+  if (!device) return bad("device");
+  const io = await personFor(env, device);
+  if (!io) return json({ error: "Prima entra: poi puoi conoscere le persone." }, 403);
+  const miei = listaSicura(io.interests);
+  const lat = Number(url.searchParams.get("lat")), lng = Number(url.searchParams.get("lng"));
+  const posso = Number.isFinite(lat) && Number.isFinite(lng);
+  const kmMax = Math.min(Math.max(Number(url.searchParams.get("km")) || 0, 0), 300);
+  const scelti = String(url.searchParams.get("interests") || "")
+    .split("|").map((x) => x.trim()).filter(Boolean).slice(0, 12);
+  const { results } = await env.DB.prepare(
+    `SELECT l.*,
+        COALESCE(l.lat, (SELECT e.lat FROM events e WHERE e.device = l.device AND e.lat IS NOT NULL ORDER BY e.starts_at DESC LIMIT 1)) AS pos_lat,
+        COALESCE(l.lng, (SELECT e.lng FROM events e WHERE e.device = l.device AND e.lng IS NOT NULL ORDER BY e.starts_at DESC LIMIT 1)) AS pos_lng
+     FROM leads l
+     WHERE l.device IS NOT NULL AND l.device <> ?
+       AND COALESCE(l.first_name, '') <> ''
+       AND NOT EXISTS (SELECT 1 FROM meet_likes k WHERE k.a = ? AND k.b = l.device)
+       AND NOT EXISTS (SELECT 1 FROM meet_pass p WHERE p.a = ? AND p.b = l.device)
+     ORDER BY l.last_seen DESC
+     LIMIT 120`
+  ).bind(device, device, device).all().catch(() => ({ results: [] }));
+  const out = [];
+  for (const r of results || []) {
+    const suoi = listaSicura(r.interests);
+    // interessi scelti: la persona deve averne almeno uno
+    if (scelti.length && !scelti.some((x) => suoi.includes(x))) continue;
+    const km = posso && r.pos_lat != null && r.pos_lng != null ? distanzaKm(lat, lng, r.pos_lat, r.pos_lng) : null;
+    if (kmMax > 0 && km !== null && km > kmMax) continue;
+    out.push(meetPerson(r, km, miei));
+  }
+  // prima chi ha più cose in comune, poi chi è più vicino
+  out.sort((a, b) => b.shared.length - a.shared.length || (a.km ?? 9999) - (b.km ?? 9999));
+  const conta = await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM meet_likes a JOIN meet_likes b ON b.a = a.b AND b.b = a.a WHERE a.a = ?`
+  ).bind(device).first().catch(() => null);
+  return json({ persone: out.slice(0, 30), match: Number(conta?.n) || 0, interessi: miei });
+}
+
+async function meetLike(env, request) {
+  await ensureMeet(env).catch(() => {});
+  const b = (await request.json().catch(() => null)) || {};
+  const device = String(b.device || "").slice(0, 64);
+  const target = String(b.target || "").slice(0, 64);
+  if (!device || !target || device === target) return bad("persona");
+  const io = await personFor(env, device);
+  const altra = await personFor(env, target);
+  if (!io || !altra) return json({ error: "Persona non trovata." }, 404);
+  const now = Date.now();
+  await env.DB.prepare(`INSERT OR REPLACE INTO meet_likes (a, b, at) VALUES (?, ?, ?)`).bind(device, target, now).run();
+  const ricambio = await env.DB.prepare(`SELECT 1 AS x FROM meet_likes WHERE a = ? AND b = ?`).bind(target, device).first().catch(() => null);
+  await clubAward(env, device, "like");
+  if (!ricambio) return json({ ok: true, match: false });
+  await clubAward(env, device, "match");
+  await clubAward(env, target, "match");
+  return json({ ok: true, match: true, person: meetPerson(altra, null, listaSicura(io.interests)) });
+}
+
+async function meetPass(env, request) {
+  await ensureMeet(env).catch(() => {});
+  const b = (await request.json().catch(() => null)) || {};
+  const device = String(b.device || "").slice(0, 64);
+  const target = String(b.target || "").slice(0, 64);
+  if (!device || !target) return bad("persona");
+  await env.DB.prepare(`INSERT OR REPLACE INTO meet_pass (a, b, at) VALUES (?, ?, ?)`).bind(device, target, Date.now()).run();
+  return json({ ok: true });
+}
+
+async function meetMatches(env, url) {
+  await ensureMeet(env).catch(() => {});
+  const device = String(url.searchParams.get("device") || "").slice(0, 64);
+  if (!device) return bad("device");
+  const io = await personFor(env, device);
+  if (!io) return json({ matches: [] });
+  const miei = listaSicura(io.interests);
+  const { results } = await env.DB.prepare(
+    `SELECT l.*, a.at AS match_at
+     FROM meet_likes a
+     JOIN meet_likes b ON b.a = a.b AND b.b = a.a
+     JOIN leads l ON l.device = a.b
+     WHERE a.a = ?
+     ORDER BY a.at DESC
+     LIMIT 40`
+  ).bind(device).all().catch(() => ({ results: [] }));
+  const righe = results || [];
+  const pairs = righe.map((r) => meetPair(device, r.device));
+  const ultimi = {};
+  const frasi = {};
+  const idee = {};
+  if (pairs.length) {
+    const segni = pairs.map(() => "?").join(",");
+    const [u, f, i] = await Promise.all([
+      env.DB.prepare(`SELECT pair, MAX(at) AS at FROM meet_msgs WHERE pair IN (${segni}) GROUP BY pair`).bind(...pairs).all().catch(() => ({ results: [] })),
+      env.DB.prepare(`SELECT m.pair, m.text FROM meet_msgs m WHERE m.pair IN (${segni}) AND m.id IN (SELECT MAX(id) FROM meet_msgs WHERE pair IN (${segni}) GROUP BY pair)`).bind(...pairs, ...pairs).all().catch(() => ({ results: [] })),
+      env.DB.prepare(`SELECT pair, device, idea FROM meet_ideas WHERE pair IN (${segni})`).bind(...pairs).all().catch(() => ({ results: [] })),
+    ]);
+    for (const x of u.results || []) ultimi[x.pair] = Number(x.at) || 0;
+    for (const x of f.results || []) frasi[x.pair] = String(x.text || "").slice(0, 80);
+    for (const x of i.results || []) (idee[x.pair] = idee[x.pair] || {})[x.device] = String(x.idea || "");
+  }
+  const matches = righe.map((r) => {
+    const pair = meetPair(device, r.device);
+    const p = meetPerson(r, null, miei);
+    const m = idee[pair] || {};
+    const mia = m[device] || "";
+    const sua = m[r.device] || "";
+    return { ...p, lastAt: ultimi[pair] || Number(r.match_at) || 0, lastText: frasi[pair] || "", miaIdea: mia, suaIdea: sua, insieme: Boolean(mia && mia === sua) };
+  });
+  matches.sort((a, b) => b.lastAt - a.lastAt);
+  return json({ matches });
+}
+
+async function meetIdea(env, request) {
+  await ensureMeet(env).catch(() => {});
+  const b = (await request.json().catch(() => null)) || {};
+  const device = String(b.device || "").slice(0, 64);
+  const target = String(b.target || "").slice(0, 64);
+  const idea = String(b.idea || "").slice(0, 30).replace(/[^a-zA-Z0-9_-]/g, "");
+  if (!device || !target || !idea) return bad("idea");
+  if (device === target) return bad("persona");
+  const pair = meetPair(device, target);
+  const ok = await env.DB.prepare(`SELECT 1 AS x FROM meet_likes a JOIN meet_likes b ON b.a = a.b AND b.b = a.a WHERE a.a = ? AND a.b = ?`).bind(device, target).first().catch(() => null);
+  if (!ok) return json({ error: "Prima fate match." }, 403);
+  await env.DB.prepare(`INSERT OR REPLACE INTO meet_ideas (pair, device, idea, at) VALUES (?, ?, ?, ?)`).bind(pair, device, idea, Date.now()).run();
+  await clubAward(env, device, "idea");
+  const altra = await env.DB.prepare(`SELECT idea FROM meet_ideas WHERE pair = ? AND device = ?`).bind(pair, target).first().catch(() => null);
+  return json({ ok: true, mine: idea, theirs: String(altra?.idea || ""), shared: Boolean(altra?.idea && altra.idea === idea) });
+}
+
+async function meetChat(env, request, url) {
+  await ensureMeet(env).catch(() => {});
+  const method = request.method;
+  const b = method === "POST" ? (await request.json().catch(() => null)) || {} : {};
+  const device = method === "POST" ? String(b.device || "").slice(0, 64) : String(url.searchParams.get("device") || "").slice(0, 64);
+  const target = method === "POST" ? String(b.target || "").slice(0, 64) : String(url.searchParams.get("target") || "").slice(0, 64);
+  if (!device || !target || device === target) return bad("persona");
+  const ok = await env.DB.prepare(`SELECT 1 AS x FROM meet_likes a JOIN meet_likes b ON b.a = a.b AND b.b = a.a WHERE a.a = ? AND a.b = ?`).bind(device, target).first().catch(() => null);
+  if (!ok) return json({ error: "La chat si apre dopo il match." }, 403);
+  const pair = meetPair(device, target);
+  if (method === "POST") {
+    const testo = String(b.text || "").trim().slice(0, 500);
+    if (!testo) return bad("testo");
+    const at = Date.now();
+    await env.DB.prepare(`INSERT INTO meet_msgs (pair, from_dev, to_dev, text, at) VALUES (?, ?, ?, ?, ?)`).bind(pair, device, target, testo, at).run();
+    await clubAward(env, device, "msg");
+    return json({ ok: true, at });
+  }
+  const dopo = Number(url.searchParams.get("after")) || 0;
+  const { results } = await env.DB.prepare(
+    `SELECT id, from_dev, text, at FROM meet_msgs WHERE pair = ? AND at > ? ORDER BY at ASC LIMIT 200`
+  ).bind(pair, dopo).all().catch(() => ({ results: [] }));
+  return json({ messaggi: (results || []).map((m) => ({ id: m.id, mine: m.from_dev === device, text: String(m.text || "").slice(0, 500), at: Number(m.at) || 0 })) });
+}
+
+const CLUB_LIV = [
+  { n: 1, nome: "Curioso", da: 0, perk: "Il primo ciao è sempre il più bello." },
+  { n: 2, nome: "Esploratore", da: 100, perk: "Vedi prima le persone con i tuoi interessi." },
+  { n: 3, nome: "Connettore", da: 300, perk: "Un'idea in più per il vostro evento insieme." },
+  { n: 4, nome: "Ispiratore", da: 700, perk: "La tua card sale in cima agli incontri." },
+  { n: 5, nome: "Leggenda FUORI", da: 1500, perk: "Cornice speciale sul profilo e sulla card." },
+];
+const CLUB_PUNTI = { like: 2, match: 25, msg: 1, idea: 5, event: 40, join: 15, review: 10, day: 5 };
+
+async function clubAward(env, device, kind) {
+  const q = CLUB_PUNTI[kind];
+  if (!q || !device) return;
+  await ensureMeet(env).catch(() => {});
+  await env.DB.prepare(
+    `INSERT INTO club (device, points, streak, days, last_day) VALUES (?, ?, 0, 0, NULL)
+     ON CONFLICT(device) DO UPDATE SET points = points + ?`
+  ).bind(device, q, q).run().catch(() => {});
+}
+
+function clubLivello(punti) {
+  let i = 0;
+  while (i + 1 < CLUB_LIV.length && punti >= CLUB_LIV[i + 1].da) i++;
+  const attuale = CLUB_LIV[i], dopo = CLUB_LIV[i + 1] || null;
+  return {
+    n: attuale.n, nome: attuale.nome, perk: attuale.perk,
+    prossimo: dopo ? dopo.nome : "",
+    mancano: dopo ? Math.max(0, dopo.da - punti) : 0,
+    percento: dopo ? Math.min(100, Math.round(((punti - attuale.da) / (dopo.da - attuale.da)) * 100)) : 100,
+  };
+}
+
+async function clubGet(env, url) {
+  await ensureMeet(env).catch(() => {});
+  const device = String(url.searchParams.get("device") || "").slice(0, 64);
+  if (!device) return bad("device");
+  const oggi = new Date().toISOString().slice(0, 10);
+  const ieri = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+  let row = await env.DB.prepare(`SELECT * FROM club WHERE device = ?`).bind(device).first().catch(() => null);
+  if (!row) {
+    await env.DB.prepare(`INSERT OR IGNORE INTO club (device, points, streak, days, last_day) VALUES (?, 0, 0, 0, NULL)`).bind(device).run().catch(() => {});
+    row = await env.DB.prepare(`SELECT * FROM club WHERE device = ?`).bind(device).first().catch(() => null);
+  }
+  if (row && row.last_day !== oggi) {
+    const streak = row.last_day === ieri ? (Number(row.streak) || 0) + 1 : 1;
+    await env.DB.prepare(`UPDATE club SET points = points + ?, streak = ?, days = days + 1, last_day = ? WHERE device = ?`)
+      .bind(CLUB_PUNTI.day, streak, oggi, device).run().catch(() => {});
+    row = { ...row, points: (Number(row.points) || 0) + CLUB_PUNTI.day, streak, days: (Number(row.days) || 0) + 1, last_day: oggi };
+  }
+  const punti = Number(row?.points) || 0;
+  const inizio = new Date(); inizio.setHours(0, 0, 0, 0);
+  const da = inizio.getTime();
+  const [like, msg, presi, match, totaleMatch] = await Promise.all([
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM meet_likes WHERE a = ? AND at >= ?`).bind(device, da).first().catch(() => null),
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM meet_msgs WHERE from_dev = ? AND at >= ?`).bind(device, da).first().catch(() => null),
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM participants WHERE device = ? AND created_at >= ?`).bind(device, da).first().catch(() => null),
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM meet_likes a JOIN meet_likes b ON b.a = a.b AND b.b = a.a WHERE a.a = ? AND a.at >= ?`).bind(device, da).first().catch(() => null),
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM meet_likes a JOIN meet_likes b ON b.a = a.b AND b.b = a.a WHERE a.a = ?`).bind(device).first().catch(() => null),
+  ]);
+  const missioni = [
+    { id: "ciao", testo: "Di' ciao a 3 persone", fatto: Math.min(3, Number(like?.n) || 0), obiettivo: 3, punti: 6 },
+    { id: "match", testo: "Fai un match", fatto: Math.min(1, Number(match?.n) || 0), obiettivo: 1, punti: 15 },
+    { id: "chat", testo: "Scrivi al tuo match", fatto: Math.min(1, Number(msg?.n) || 0), obiettivo: 1, punti: 5 },
+    { id: "evento", testo: "Partecipa a un evento", fatto: Math.min(1, Number(presi?.n) || 0), obiettivo: 1, punti: 10 },
+  ];
+  return json({
+    punti,
+    livello: clubLivello(punti),
+    streak: Number(row?.streak) || 0,
+    giorni: Number(row?.days) || 0,
+    match: Number(totaleMatch?.n) || 0,
+    missioni,
+    livelli: CLUB_LIV,
+  });
+}
+
 async function api(request, env, url, ctx) {
   const parts0 = url.pathname.split("/").filter(Boolean);
   const bucket = limitFor(parts0, request.method);
@@ -8431,6 +8737,17 @@ async function api(request, env, url, ctx) {
   if (method !== "GET" && !sameOrigin(request)) {
     return json({ error: "Origine non consentita." }, 403);
   }
+
+  if (parts[1] === "meet") {
+    if (parts[2] === "list" && method === "GET") return meetList(env, url);
+    if (parts[2] === "like" && method === "POST") return meetLike(env, request);
+    if (parts[2] === "pass" && method === "POST") return meetPass(env, request);
+    if (parts[2] === "matches" && method === "GET") return meetMatches(env, url);
+    if (parts[2] === "idea" && method === "POST") return meetIdea(env, request);
+    if (parts[2] === "chat") return meetChat(env, request, url);
+    if (parts[2] === "where" && method === "POST") return meetWhere(env, request);
+  }
+  if (parts[1] === "club" && method === "GET") return clubGet(env, url);
 
   if (parts[1] === "saved") {
     if (method === "GET") return savedList(env, url);

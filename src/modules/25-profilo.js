@@ -14,7 +14,9 @@ function renderProfileBadges() {
       ? `<span class="badge ok">${esc(t("badge.verified"))}</span>`
       : person?.facePending
       ? `<span class="badge todo">${esc(t("verify.pending"))}</span>`
-      : "");
+      : "") +
+    // v687: il livello del club si vede anche qui
+    (typeof clubBadgeHtml === "function" ? clubBadgeHtml() : "");
 }
 
 // il nome si adatta alla sua lunghezza: la spunta resta sempre sulla stessa riga
