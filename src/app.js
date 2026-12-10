@@ -5,7 +5,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "696";
+const VERSION = "699";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -10856,7 +10856,7 @@ function paintPastFolder() {
   }
   box.innerHTML = `<div class="past-folder">
     <div class="past-folder-top">
-      <span class="pf-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="pfIcoGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ecff8a"/><stop offset="1" stop-color="#8fe028"/></linearGradient></defs><path d="M3 7.6a2.2 2.2 0 0 1 2.2-2.2h3.9l1.9 2h6.8A2.2 2.2 0 0 1 20 9.6v7.6a2.2 2.2 0 0 1-2.2 2.2H5.2A2.2 2.2 0 0 1 3 17.2z" fill="rgba(215,255,62,.14)" stroke="url(#pfIcoGrad)" stroke-width="1.6"/><rect x="6.3" y="9.6" width="9.8" height="6.4" rx="1.6" fill="#0b0b0b" stroke="url(#pfIcoGrad)" stroke-width="1.2"/><path d="m8.1 14.7 2.2-2.2 1.5 1.5 1.3-1.3 2.5 2.5" stroke="#d7ff3e" stroke-width="1.2"/><path d="M17 4.7l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6z" fill="#d7ff3e"/></svg></span>
+      <span class="pf-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><defs><linearGradient id="pfIcoGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2ffa6"/><stop offset=".55" stop-color="#d7ff3e"/><stop offset="1" stop-color="#7fd21c"/></linearGradient></defs><path d="M10.2 2.4c1.15 5.1 3.3 7.25 8.4 8.4-5.1 1.15-7.25 3.3-8.4 8.4-1.15-5.1-3.3-7.25-8.4-8.4 5.1-1.15 7.25-3.3 8.4-8.4z" fill="url(#pfIcoGrad)"/><path d="M10.2 8.4c.35 1.55 1 2.2 2.55 2.55-1.55.35-2.2 1-2.55 2.55-.35-1.55-1-2.2-2.55-2.55 1.55-.35 2.2-1 2.55-2.55z" fill="#fbffe0" opacity=".45"/><path d="M18.3 13.2c.45 1.95 1.25 2.75 3.2 3.2-1.95.45-2.75 1.25-3.2 3.2-.45-1.95-1.25-2.75-3.2-3.2 1.95-.45 2.75-1.25 3.2-3.2z" fill="#d7ff3e"/><circle cx="19" cy="5.6" r="1.15" fill="#ecff8a"/></svg></span>
       <span class="pf-txt"><b>${esc(t("past.folder"))}</b><i>${esc(t("past.folderSub"))}</i></span>
       <span class="pf-n">${passatiVoti.length}</span>
     </div>
