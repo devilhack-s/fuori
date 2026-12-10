@@ -98,6 +98,9 @@ function mfBollaDove() {
   const b = $("#mascotBubble");
   const btn = $("#aiBtn");
   if (!b || !btn || b.hidden) return;
+  // con un pannello aperto la bolla coprirebbe i pulsanti (Partecipo, Salva…):
+  // la mascotte resta lì, il messaggio no
+  if (document.querySelector(".sheet:not([hidden])")) { b.hidden = true; return; }
   const r = btn.getBoundingClientRect();
   if (!r.width && !r.height) return;
   const vw = window.innerWidth || 360;

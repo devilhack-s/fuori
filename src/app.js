@@ -5,7 +5,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "683";
+const VERSION = "685";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -2457,7 +2457,7 @@ function renderDetail(d) {
       <div class="det-actions">
         <button class="btn primary" id="joinBtn">${esc(ev.approval ? t("detail.join") : t("detail.take"))}</button>
         <button class="iconbtn" id="shareBtn" aria-label="Condividi">↗</button>
-        <button class="btn ghost fav-inline" id="saveBtn" type="button">${heartIcon(isSaved)}<span>${esc(isSaved ? t("detail.saved") : t("detail.save"))}</span></button>
+        <button class="btn ghost fav-inline" id="saveBtn" type="button">${heartIcon(isSaved)}<span>${esc(isSaved ? "Salvato" : "Salva")}</span></button>
       </div>`;
   }
 
@@ -11948,6 +11948,8 @@ function mascotteMostra(b) {
   // 3 secondi e si mostra: prima aspettava che si chiudesse un pannello
   // (e se l'app ne riapriva uno all'avvio, non arrivava mai)
   if (mascotChiusaOra) return;
+  // con un pannello aperto la bolla coprirebbe i pulsanti: meglio niente
+  if (document.querySelector(".sheet:not([hidden])")) return;
   if (mascotConteggio() >= 3) return;
   // un solo avviso per apertura dell'app: il refresh della pagina non ne manda un altro
   try { if (sessionStorage.getItem("fuori.mascotShown")) return; sessionStorage.setItem("fuori.mascotShown", "1"); } catch {}
@@ -12180,6 +12182,9 @@ function mfBollaDove() {
   const b = $("#mascotBubble");
   const btn = $("#aiBtn");
   if (!b || !btn || b.hidden) return;
+  // con un pannello aperto la bolla coprirebbe i pulsanti (Partecipo, Salva…):
+  // la mascotte resta lì, il messaggio no
+  if (document.querySelector(".sheet:not([hidden])")) { b.hidden = true; return; }
   const r = btn.getBoundingClientRect();
   if (!r.width && !r.height) return;
   const vw = window.innerWidth || 360;

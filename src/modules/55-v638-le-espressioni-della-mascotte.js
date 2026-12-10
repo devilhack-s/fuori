@@ -193,6 +193,8 @@ function mascotteMostra(b) {
   // 3 secondi e si mostra: prima aspettava che si chiudesse un pannello
   // (e se l'app ne riapriva uno all'avvio, non arrivava mai)
   if (mascotChiusaOra) return;
+  // con un pannello aperto la bolla coprirebbe i pulsanti: meglio niente
+  if (document.querySelector(".sheet:not([hidden])")) return;
   if (mascotConteggio() >= 3) return;
   // un solo avviso per apertura dell'app: il refresh della pagina non ne manda un altro
   try { if (sessionStorage.getItem("fuori.mascotShown")) return; sessionStorage.setItem("fuori.mascotShown", "1"); } catch {}

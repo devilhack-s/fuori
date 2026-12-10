@@ -2418,10 +2418,12 @@ h1 .why{vertical-align:middle;margin-left:5px;width:18px;height:18px;font-size:1
 .avatar #photoCamBtn:active{transform:scale(.94)}
 
 /* dettaglio evento: \"Partecipa\" e il cuore sulla stessa riga, senza spezzarsi */
-.det-actions{flex-wrap:wrap}
+.det-actions{flex-wrap:nowrap;gap:8px}
 .det-actions .btn,.det-actions .fav-inline{min-height:48px}
-.det-actions .btn#joinBtn,.det-actions .btn#askBtn{flex:1 1 58%}
-.det-actions .fav-inline{flex:0 0 auto}
+.det-actions .btn#joinBtn,.det-actions .btn#askBtn{flex:1 1 auto;min-width:0;padding-left:12px;padding-right:12px}
+.det-actions .iconbtn{flex:0 0 44px}
+.det-actions .fav-inline{flex:0 0 auto;padding:0 10px;gap:4px}
+.det-actions .fav-inline span{font-size:13px}
 .vibe-why{margin:-4px 0 12px;line-height:1.45}
 
 /* la chat chiusa è un invito, non un lucchetto */
@@ -2432,3 +2434,6 @@ h1 .why{vertical-align:middle;margin-left:5px;width:18px;height:18px;font-size:1
 
 /* la bolla della mappa: il primo pulsante apre l'evento */
 .map-pop .go-open{background:var(--lime);color:#0a0a0a;font-weight:800;border-radius:10px;margin-bottom:6px}
+
+/* con un pannello aperto gli avvisi in basso non coprono i pulsanti */
+body.has-sheet #pushAsk{display:none}

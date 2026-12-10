@@ -150,7 +150,7 @@ function renderDetail(d) {
       <div class="det-actions">
         <button class="btn primary" id="joinBtn">${esc(ev.approval ? t("detail.join") : t("detail.take"))}</button>
         <button class="iconbtn" id="shareBtn" aria-label="Condividi">↗</button>
-        <button class="btn ghost fav-inline" id="saveBtn" type="button">${heartIcon(isSaved)}<span>${esc(isSaved ? t("detail.saved") : t("detail.save"))}</span></button>
+        <button class="btn ghost fav-inline" id="saveBtn" type="button">${heartIcon(isSaved)}<span>${esc(isSaved ? "Salvato" : "Salva")}</span></button>
       </div>`;
   }
 
