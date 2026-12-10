@@ -9,6 +9,7 @@ let ianUrl = "/";
 
 function notifIcon(n) {
   const s = String(n.id || "");
+  if (s.startsWith("mt:")) return "💛";
   if (s.startsWith("msg:")) return "💬";
   if (s.startsWith("m:")) return "🕐";
   if (s.startsWith("e:")) return "🔔";

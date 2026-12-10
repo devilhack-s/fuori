@@ -2610,3 +2610,112 @@ body.has-sheet #pushAsk{display:none}
 .club-badge{background:#1d2409!important;border:1px solid #43511b!important;color:var(--lime)!important}
 .meet-head{justify-content:flex-start;padding-right:62px}
 .meet-head .meet-matches{margin-top:8px;padding:6px 11px;font-size:12px}
+
+/* ===== v689: la mascotte è viva =====
+   Disegno nuovo: faccia di zucchero con sfumatura, alone lime, riflesso
+   sul vetro e un secondo cerchio che gira piano. Poi le reazioni: salto
+   al tocco, ballo al doppio tocco, coccole se la accarezzi. */
+.mascot-face .mx-halo{fill:url(#mxHaloG);transform-box:view-box;transform-origin:50px 53px;animation:mvHalo 5.6s ease-in-out infinite;pointer-events:none}
+@keyframes mvHalo{0%,100%{opacity:.5;transform:scale(.96)}50%{opacity:1;transform:scale(1.05)}}
+.mascot-face .mx-breathe{transform-box:view-box;transform-origin:50px 60px;animation:mvBreathe 4.4s ease-in-out infinite}
+@keyframes mvBreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.022)}}
+.mascot-face .mx-plate{fill:url(#mxSugar);stroke:#e6cbaa;stroke-width:1.7}
+.mascot-face .mx-gloss{fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;opacity:.95;animation:mvGloss 6.4s ease-in-out infinite}
+@keyframes mvGloss{0%,100%{opacity:.8}50%{opacity:1}}
+.mascot-face .mx-shade{stroke:rgba(214,168,124,.2);stroke-width:3.6;stroke-linecap:round;filter:blur(1.6px)}
+.mascot-face .mx-ring{stroke:url(#mxLimeG);stroke-width:6}
+.mascot-face .mx-plane{fill:url(#mxLimeG)}
+.mascot-face .mx-ring2{fill:none;stroke:#c8ff3d;stroke-width:1.05;stroke-dasharray:3 10;stroke-linecap:round;opacity:.3;transform-box:view-box;transform-origin:50px 54px;animation:mvRing2 28s linear infinite}
+@keyframes mvRing2{to{transform:rotate(360deg)}}
+.mascot-face .mx-cheek{fill:url(#mxCheekG)}
+.mascot-face .mx-palm,.mascot-face .mx-fingers rect,.mascot-face .mx-thumb{fill:url(#mxSugar);stroke:#d3a98f;stroke-width:1.15}
+/* mani un filo più grandi: a 54px si leggono meglio */
+.mascot-face .mx-hand{scale:1.1}
+
+/* occhi a cuore per le coccole */
+.mascot-face .mx-elove{fill:#ff4d6d}
+[data-eyes="love"] .mx-eye .mx-eopen{opacity:0}
+[data-eyes="love"] .mx-elove{opacity:1;animation:mvBattito 1s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes mvBattito{0%,100%{transform:scale(1)}30%{transform:scale(1.16)}55%{transform:scale(.98)}}
+
+/* decorazioni nuove: stelline e note musicali */
+.mascot-face .mx-ex-sparkle{fill:#f2ffc4}
+.mascot-face .mx-ex-music{fill:#c8ff3d;stroke:#c8ff3d;stroke-width:1.5;stroke-linecap:round}
+.mascot-face .mx-ex-music path{fill:none}
+[data-extra="sparkle"] .mx-ex-sparkle{opacity:1;animation:mvTwinkle 2.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+[data-extra="music"] .mx-ex-music{opacity:1}
+[data-extra="music"] .mx-note{transform-box:fill-box;transform-origin:center;animation:mvNote 1.9s ease-in-out infinite}
+[data-extra="music"] .mx-note-b{animation-delay:.34s}
+@keyframes mvTwinkle{0%,100%{opacity:.3;transform:scale(.86) rotate(-6deg)}50%{opacity:1;transform:scale(1.1) rotate(4deg)}}
+@keyframes mvNote{0%{opacity:0;transform:translateY(4px) scale(.85)}28%{opacity:1}100%{opacity:0;transform:translateY(-8px) scale(1.06)}}
+
+/* il botto di puntini quando la tocchi */
+.mascot-face .mx-pop > *{opacity:0;fill:url(#mxLimeG);transform-box:fill-box;transform-origin:center}
+#aiBtn.mv-pop .mx-pop > *{animation:mvPop .62s ease-out}
+@keyframes mvPop{0%{opacity:0;transform:scale(.4)}30%{opacity:1}100%{opacity:0;transform:scale(1.7)}}
+
+/* le reazioni: salto, ballo, coccola */
+#aiBtn.mv-salto .mascot-face{animation:mvSalto .58s cubic-bezier(.3,1.5,.4,1)}
+@keyframes mvSalto{0%,100%{transform:translateY(0) scale(1,1)}22%{transform:translateY(-11px) scale(.92,1.1)}52%{transform:translateY(0) scale(1.12,.88)}72%{transform:translateY(-3px) scale(.98,1.03)}}
+#aiBtn.mv-balla .mascot-face{animation:mvBalla 1s ease-in-out infinite}
+@keyframes mvBalla{0%,100%{transform:rotate(-7deg) translateY(0)}25%{transform:rotate(0) translateY(-5px)}50%{transform:rotate(7deg) translateY(0)}75%{transform:rotate(0) translateY(-5px)}}
+#aiBtn.mv-coccola .mascot-face{animation:mvCoccola 1.1s ease-in-out infinite}
+@keyframes mvCoccola{0%,100%{transform:rotate(-4deg) scale(1.02)}50%{transform:rotate(4deg) scale(1.06)}}
+
+@media (prefers-reduced-motion:reduce){
+  .mascot-face .mx-halo,.mascot-face .mx-ring2,.mascot-face .mx-breathe,.mascot-face .mx-gloss,
+  #aiBtn.mv-salto .mascot-face,#aiBtn.mv-balla .mascot-face,#aiBtn.mv-coccola .mascot-face{animation:none}
+}
+
+/* ---------- v690: i match, fatti bene ---------- */
+/* un cuore solo per tutta l'app: gradiente, riflesso, ombra */
+.cuore{width:1.05em;height:1.05em;display:inline-block;vertical-align:-.16em;filter:drop-shadow(0 2px 6px #ff3d6e55)}
+.me-ico{font-size:0;background:linear-gradient(150deg,#3a1220,#1a0a10);border:1px solid #5a2033;box-shadow:0 0 20px #ff3d6e33,inset 0 1px 0 #ffffff14}
+.me-ico .cuore{width:22px;height:22px;filter:drop-shadow(0 2px 4px #7a002899)}
+.meet-matches{transition:transform .12s ease}
+.meet-matches:active{transform:scale(.96)}
+.meet-matches .cuore{width:15px;height:15px;vertical-align:-.2em}
+
+/* i filtri: una riga che li riassume, un pannello che li tiene tutti */
+.meet-filtri{display:flex;align-items:center;gap:8px;width:100%;margin:0 0 10px;padding:9px 11px;border-radius:14px;border:1px solid #2c2f22;background:#101110;text-align:left}
+.mt-fi{width:22px;height:22px;flex:0 0 auto;display:grid;place-items:center;border-radius:50%;background:#1d2409;color:var(--lime);font-size:12px}
+.mt-s{flex:1;min-width:0;font-size:11.8px;color:#d9ddd0;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt-go{flex:0 0 auto;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:850;color:var(--lime)}
+.meet-filtri-sheet .sheet-in{display:flex;flex-direction:column;max-height:92vh;overflow-y:auto;padding-bottom:calc(16px + var(--safe))}
+.meet-filtri-sheet .mf-row{flex-direction:column;align-items:stretch;gap:6px;margin:14px 0 2px}
+.meet-filtri-sheet .mf-lbl{width:auto}
+.mf-eta{margin:16px 0 6px;padding:12px;border-radius:14px;border:1px solid #262a1c;background:#101110}
+.mf-eta-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mf-eta-top b{font-size:13.5px;color:var(--lime);font-variant-numeric:tabular-nums}
+.mf-sl{display:flex;align-items:center;gap:8px;margin-top:6px}
+.mf-sl>span{width:22px;font-size:10.5px;color:var(--dim);font-weight:800;text-transform:uppercase;letter-spacing:.08em}
+.mf-sl input[type=range]{flex:1;min-width:0;height:28px;accent-color:#d7ff3e}
+.meet-filtri-sheet #meetInt{flex-wrap:wrap;overflow:visible}
+.mf-azioni{display:flex;gap:8px;margin:18px 0 4px}
+.mf-azioni .btn{flex:1}
+
+/* quante persone ti hanno già scelto */
+.meet-banner{display:flex;align-items:center;gap:9px;margin:0 0 10px;padding:10px 12px;border-radius:14px;border:1px solid #4a2231;background:linear-gradient(140deg,#24101a,#140a0f);color:#ffd7e2}
+.meet-banner>svg{width:26px;height:26px;flex:0 0 auto;animation:cuoreBatte 2.4s ease-in-out infinite}
+.meet-banner>span{display:flex;flex-direction:column;gap:2px;font-size:11.6px;line-height:1.35}
+.meet-banner b{font-size:12.8px;color:#fff}
+@keyframes cuoreBatte{0%,100%{transform:scale(1)}14%{transform:scale(1.16)}28%{transform:scale(1)}42%{transform:scale(1.1)}}
+
+/* il cuore del match e i cuori che salgono */
+.mw-heart{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:#2a0d17;border:1px solid #5a2033;animation:cuoreBatte 2s ease-in-out infinite}
+.mw-heart .cuore{width:19px;height:19px}
+.meet-win-sheet .sheet-in{position:relative;overflow:hidden}
+.meet-win-sheet #meetWinBody{position:relative;z-index:1}
+.mw-people{position:relative}
+.mw-hearts{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:2}
+.mw-hearts i{position:absolute;left:0;top:0;font-style:normal;opacity:0;animation:mwCuore 1.9s ease-out forwards;animation-delay:calc(var(--i) * 70ms)}
+.mw-hearts i .cuore{width:18px;height:18px}
+@keyframes mwCuore{0%{opacity:0;transform:translate(-50%,0) scale(.4)}14%{opacity:1;transform:translate(calc((var(--i) - 4) * 23px),calc(-16px - var(--i) * 6px)) scale(1)}100%{opacity:0;transform:translate(calc((var(--i) - 4) * 35px),calc(-54px - var(--i) * 12px)) scale(1.1)}}
+.meet-act.yes .cuore{width:30px;height:30px}
+.mw-heart .cuore{width:20px;height:20px}
+.meet-act.yes{animation:cuorePiano 3.4s ease-in-out infinite}
+@keyframes cuorePiano{0%,100%{box-shadow:0 10px 26px #ff3d6e55}50%{box-shadow:0 10px 34px #ff3d6e99}}
+
+@media (prefers-reduced-motion:reduce){
+  .meet-banner>svg,.mw-heart,.mw-hearts i,.meet-act.yes{animation:none}
+}

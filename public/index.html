@@ -22,17 +22,26 @@
 <meta name="twitter:image:alt" content="FUORI — eventi in Sicilia">
 <meta name="theme-color" content="#060606">
 <meta name="color-scheme" content="dark">
-<link rel="manifest" href="/manifest.webmanifest?v=688">
+<link rel="manifest" href="/manifest.webmanifest?v=695">
 <link rel="icon" href="/icons/fuori-favicon-32.png" sizes="32x32">
 <link rel="icon" href="/icons/fuori-favicon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="/icons/fuori-app-180.png">
 <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
-<script src="/boot.js?v=688"></script>
-<link rel="stylesheet" href="/styles.css?v=688">
-<link rel="preload" as="script" href="/app.min.js?v=688">
-<link rel="preload" as="image" href="/hand-fingers.svg?v=688" fetchpriority="high">
+<script src="/boot.js?v=695"></script>
+<link rel="stylesheet" href="/styles.css?v=695">
+<link rel="preload" as="script" href="/app.min.js?v=695">
+<link rel="preload" as="image" href="/hand-fingers.svg?v=695" fetchpriority="high">
 </head>
 <body>
+
+<svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute"><defs>
+  <linearGradient id="cuoreG" x1="0" y1="0" x2="0.35" y2="1">
+    <stop offset="0" stop-color="#ffb3c8"/><stop offset=".45" stop-color="#ff5d8f"/><stop offset="1" stop-color="#d6164e"/>
+  </linearGradient>
+  <radialGradient id="cuoreShine" cx=".5" cy=".5" r=".5">
+    <stop offset="0" stop-color="#fff" stop-opacity=".92"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+  </radialGradient>
+</defs></svg>
 
 <div id="app">
   <header class="bar">
@@ -104,7 +113,7 @@
   </section>
 
   <button class="meet-entry" id="meetEntry" type="button">
-    <span class="me-ico" aria-hidden="true">💛</span>
+    <span class="me-ico" aria-hidden="true"><svg class="cuore" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.7C9.8 19.2 3.2 14.4 3.2 9.5 3.2 6.4 5.4 4.4 8 4.4c1.7 0 3.1.9 4 2.3.9-1.4 2.3-2.3 4-2.3 2.6 0 4.8 2 4.8 5.1 0 4.9-6.6 9.7-8.8 11.2z" fill="url(#cuoreG)"/><ellipse cx="8.6" cy="8.4" rx="2.5" ry="1.7" fill="url(#cuoreShine)" transform="rotate(-24 8.6 8.4)"/></svg></span>
     <span class="me-txt"><b>Incontri</b><span>Persone con i tuoi interessi, vicino a te.</span></span>
     <span class="me-badge" id="meetBadge" hidden>0</span>
     <span class="me-go" aria-hidden="true">›</span>
@@ -246,7 +255,34 @@
 <button id="aiBtn" class="ai-bubble mascot" type="button" aria-label="Assistente FUORI">
   <!-- v644: occhi veri, occhiolino con due occhi visibili, mani con cinque dita che si muovono -->
   <svg class="mascot-face" viewBox="0 0 100 100" aria-hidden="true" data-eyes="open" data-mouth="smile" data-hands="rest" data-extra="">
+    <!-- v689: faccia di zucchero con sfumatura, alone lime e riflesso sul vetro -->
+    <defs>
+      <radialGradient id="mxSugar" cx="34%" cy="24%" r="86%">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="42%" stop-color="#fdf8ef"/>
+        <stop offset="100%" stop-color="#efdcc2"/>
+      </radialGradient>
+      <linearGradient id="mxLimeG" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#f0ffa8"/>
+        <stop offset="52%" stop-color="#c8ff3d"/>
+        <stop offset="100%" stop-color="#83d014"/>
+      </linearGradient>
+      <radialGradient id="mxHaloG" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#c8ff3d" stop-opacity=".42"/>
+        <stop offset="58%" stop-color="#a8f02a" stop-opacity=".12"/>
+        <stop offset="100%" stop-color="#a8f02a" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="mxCheekG" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#ff8a76" stop-opacity=".95"/>
+        <stop offset="70%" stop-color="#ff9c8a" stop-opacity=".45"/>
+        <stop offset="100%" stop-color="#ff9c8a" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <circle class="mx-halo" cx="50" cy="53" r="47"/>
+    <g class="mx-breathe">
     <circle class="mx-plate" cx="50" cy="54" r="26.5"/>
+    <path class="mx-gloss" d="M30.8 44.2a21.4 21.4 0 0 1 15.4-11.5"/>
+    <path class="mx-shade" d="M27.6 63.2a24 24 0 0 0 44.8 0" fill="none"/>
     <circle class="mx-cheek" cx="33.6" cy="62" r="4.4"/>
     <circle class="mx-cheek" cx="66.4" cy="62" r="4.4"/>
     <g class="mx-eye mx-eye-l">
@@ -267,6 +303,7 @@
       </g>
       <path class="mx-ehappy" d="M36.9 52.4q3.7-5.4 7.4 0"/>
       <path class="mx-eclosed" d="M36.2 52.4q4.4-4.6 8.8 0"/>
+      <path class="mx-elove" d="M40.6 49c-1.5-1.4-4.1-.6-4.1 1.5 0 1.8 2.3 3.4 4.1 4.7 1.8-1.3 4.1-2.9 4.1-4.7 0-2.1-2.6-2.9-4.1-1.5Z"/>
     </g>
     <g class="mx-eye mx-eye-r">
       <g class="mx-eopen">
@@ -286,6 +323,7 @@
       </g>
       <path class="mx-ehappy" d="M63.1 52.4q-3.7-5.4-7.4 0"/>
       <path class="mx-eclosed" d="M63.8 52.4q-4.4-4.6-8.8 0"/>
+      <path class="mx-elove" d="M59.4 49c1.5-1.4 4.1-.6 4.1 1.5 0 1.8-2.3 3.4-4.1 4.7-1.8-1.3-4.1-2.9-4.1-4.7 0-2.1 2.6-2.9 4.1-1.5Z"/>
     </g>
     <path class="mx-browup" d="M37.2 43.4q3.4-2.6 6.8 0"/>
     <path class="mx-browup" d="M56 43.4q3.4-2.6 6.8 0"/>
@@ -304,10 +342,12 @@
     <g class="mx-m mx-m-tongue"><path d="M41.4 61.8q8.6 8.2 17.2 0q-8.6 5.4-17.2 0Z"/><ellipse class="mx-tongue" cx="50" cy="68.4" rx="3.6" ry="2.8"/></g>
     <g class="mx-m mx-m-kiss"><path class="mx-lips" d="M45.2 62.8q4.8-3.4 9.6 0q-4.8 5.8-9.6 0Z"/></g>
     <g class="mx-orbit">
-      <path class="mx-ring" d="M60.94 23.93A32 32 0 1 1 39.06 23.93" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="butt"/>
+      <circle class="mx-ring2" cx="50" cy="54" r="40.4"/>
+      <path class="mx-ring" d="M61.63 22.05A34 34 0 1 1 38.37 22.05" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="butt"/>
       <g class="mx-plane" fill="currentColor">
-        <path d="M50 5 58.6 29.4 50 23.4 41.4 29.4Z"/>
-        <path d="M50 5 58.6 29.4 50 23.4Z" fill-opacity=".72"/>
+        <path d="M50 7.4 54.4 24.2 50 22 45.6 24.2Z"/>
+        <path d="M50 7.4 54.4 24.2 50 22Z" fill-opacity=".58"/>
+        <circle cx="50" cy="26.4" r="2"/>
       </g>
     </g>
     <g class="mx-handwrap" transform="translate(16 73.5)"><g class="mx-hand mx-l"><g class="mx-handin"><g class="mx-bob">
@@ -320,6 +360,15 @@
       <rect class="mx-thumb" x="5.1" y="-3" width="2.7" height="7.4" rx="1.35" transform="rotate(30 6.45 .5)"/>
       <ellipse class="mx-palm" cx="0" cy="0" rx="6.9" ry="7.3"/>
     </g></g></g></g></g>
+    <g class="mx-ex mx-ex-sparkle">
+      <path d="M25.4 12.6l1.5 3.6 3.6 1.5-3.6 1.5-1.5 3.6-1.5-3.6-3.6-1.5 3.6-1.5z"/>
+      <path d="M20.6 27.8l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1z"/>
+      <path d="M75.6 12.4l1.2 2.9 2.9 1.2-2.9 1.2-1.2 2.9-1.2-2.9-2.9-1.2 2.9-1.2z"/>
+    </g>
+    <g class="mx-ex mx-ex-music">
+      <g class="mx-note mx-note-a"><circle cx="35.4" cy="13.4" r="2.6"/><rect x="37.2" y="4.6" width="1.6" height="9"/><path d="M38.8 4.6q4.2.6 4.6 4.2"/></g>
+      <g class="mx-note mx-note-b"><circle cx="46.4" cy="18.6" r="2.1"/><rect x="47.9" y="10.6" width="1.4" height="8"/><path d="M49.3 10.6q3.4.5 3.8 3.4"/></g>
+    </g>
     <g class="mx-ex mx-ex-hearts">
       <path d="M30.6 20.4c-2-1.9-5-.7-5 1.8 0 2.1 2.8 4 5 5.6 2.2-1.6 5-3.5 5-5.6 0-2.5-3-3.7-5-1.8Z"/>
       <path d="M39.4 12c-1.4-1.3-3.5-.5-3.5 1.3 0 1.5 2 2.8 3.5 4 1.5-1.2 3.5-2.5 3.5-4 0-1.8-2.1-2.6-3.5-1.3Z"/>
@@ -333,6 +382,11 @@
     <g class="mx-ex mx-ex-dots"><circle cx="27.4" cy="20.4" r="2"/><circle cx="34.6" cy="15" r="2"/><circle cx="41.6" cy="9.8" r="2"/></g>
     <g class="mx-ex mx-ex-qmark"><path d="M29.4 14.6q0-4.6 4.2-4.6t4.2 4.6q0 2.9-4.2 4.2v2"/><circle cx="33.6" cy="24.4" r="1.4"/></g>
     <g class="mx-ex mx-ex-sweat"><path d="M73.6 20.4c0 0 5 5.8 5 8.6a5 5 0 0 1-10 0c0-2.8 5-8.6 5-8.6Z"/><path class="mx-sweatshine" d="M72.2 28.6q.5-1.9 1.7-3.4"/></g>
+    </g>
+  <g class="mx-pop">
+    <circle cx="50" cy="13" r="2.2"/><circle cx="84.6" cy="33" r="2.2"/><circle cx="84.6" cy="73" r="2.2"/>
+    <circle cx="50" cy="93" r="2.2"/><circle cx="15.4" cy="73" r="2.2"/><circle cx="15.4" cy="33" r="2.2"/>
+  </g>
   </svg>
 </button>
 <div id="mascotBubble" class="mascot-bubble" hidden>
@@ -918,31 +972,61 @@
     <button class="x" data-close type="button" aria-label="Chiudi">×</button>
     <div class="meet-head">
       <div><p class="kicker">Incontri</p><h2>Chi c'è fuori</h2>
-        <button class="meet-matches" id="meetMatchesBtn" type="button">♥ <b id="meetMatchCount">0</b> match</button>
+        <button class="meet-matches" id="meetMatchesBtn" type="button"><svg class="cuore" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.7C9.8 19.2 3.2 14.4 3.2 9.5 3.2 6.4 5.4 4.4 8 4.4c1.7 0 3.1.9 4 2.3.9-1.4 2.3-2.3 4-2.3 2.6 0 4.8 2 4.8 5.1 0 4.9-6.6 9.7-8.8 11.2z" fill="url(#cuoreG)"/><ellipse cx="8.6" cy="8.4" rx="2.5" ry="1.7" fill="url(#cuoreShine)" transform="rotate(-24 8.6 8.4)"/></svg> <b id="meetMatchCount">0</b> match</button>
       </div>
     </div>
-    <div class="meet-filters">
-      <div class="mf-row">
-        <span class="mf-lbl">Entro</span>
-        <div class="mf-chips" id="meetKm">
-          <button type="button" data-km="0" class="on">Tutta la zona</button>
-          <button type="button" data-km="5">5 km</button>
-          <button type="button" data-km="10">10 km</button>
-          <button type="button" data-km="25">25 km</button>
-          <button type="button" data-km="50">50 km</button>
-        </div>
-      </div>
-      <div class="mf-row">
-        <span class="mf-lbl">Interessi</span>
-        <div class="mf-chips" id="meetInt"></div>
-      </div>
-    </div>
+    <button class="meet-filtri" id="meetFiltersBtn" type="button">
+      <span class="mt-fi" aria-hidden="true">⚙</span>
+      <span class="mt-s" id="meetFiltersSum">Tutti · 18–99 anni · Tutta la zona</span>
+      <span class="mt-go">Cambia</span>
+    </button>
+    <div class="meet-banner" id="meetBanner" hidden></div>
     <div class="meet-deck" id="meetDeck"></div>
     <div class="meet-actions" id="meetActions" hidden>
       <button class="meet-act no" id="meetPass" type="button" aria-label="Passa">✕</button>
-      <button class="meet-act yes" id="meetLike" type="button" aria-label="Mi interessa">♥</button>
+      <button class="meet-act yes" id="meetLike" type="button" aria-label="Mi interessa"><svg class="cuore" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.7C9.8 19.2 3.2 14.4 3.2 9.5 3.2 6.4 5.4 4.4 8 4.4c1.7 0 3.1.9 4 2.3.9-1.4 2.3-2.3 4-2.3 2.6 0 4.8 2 4.8 5.1 0 4.9-6.6 9.7-8.8 11.2z" fill="url(#cuoreG)"/><ellipse cx="8.6" cy="8.4" rx="2.5" ry="1.7" fill="url(#cuoreShine)" transform="rotate(-24 8.6 8.4)"/></svg></button>
     </div>
     <div class="meet-empty" id="meetEmpty" hidden></div>
+  </div>
+</div>
+
+<div class="sheet meet-filtri-sheet" id="meetFiltri" hidden>
+  <div class="sheet-in">
+    <button class="x" data-close type="button" aria-label="Chiudi">×</button>
+    <p class="kicker">Chi cerco</p>
+    <h2 class="meet-h2">I filtri, tutti qui</h2>
+    <div class="mf-row">
+      <span class="mf-lbl">Chi</span>
+      <div class="mf-chips" id="meetSex">
+        <button type="button" data-sex="" class="on">Tutti</button>
+        <button type="button" data-sex="f">Donne</button>
+        <button type="button" data-sex="m">Uomini</button>
+      </div>
+    </div>
+    <div class="mf-eta">
+      <div class="mf-eta-top"><span class="mf-lbl">Età</span><b id="meetEtaLbl">18–99 anni</b></div>
+      <label class="mf-sl"><span>Da</span><input type="range" id="meetEtaMin" min="18" max="99" step="1" value="18"></label>
+      <label class="mf-sl"><span>A</span><input type="range" id="meetEtaMax" min="18" max="99" step="1" value="99"></label>
+    </div>
+    <div class="mf-row">
+      <span class="mf-lbl">Entro</span>
+      <div class="mf-chips" id="meetKm">
+        <button type="button" data-km="0" class="on">Tutta la zona</button>
+        <button type="button" data-km="5">5 km</button>
+        <button type="button" data-km="10">10 km</button>
+        <button type="button" data-km="25">25 km</button>
+        <button type="button" data-km="50">50 km</button>
+      </div>
+    </div>
+    <div class="mf-row">
+      <span class="mf-lbl">Interessi</span>
+      <div class="mf-chips" id="meetInt"></div>
+    </div>
+    <p class="hint" id="meetFiltriHint">Puoi scegliere fino a 3 interessi.</p>
+    <div class="mf-azioni">
+      <button class="btn ghost" type="button" id="meetFiltriReset">Azzera</button>
+      <button class="btn primary" type="button" id="meetFiltriOk">Mostra le persone</button>
+    </div>
   </div>
 </div>
 
@@ -1515,6 +1599,6 @@
 </div>
 
 <div class="toast" id="toast" hidden></div>
-<script src="/app.min.js?v=688" defer></script>
+<script src="/app.min.js?v=695" defer></script>
 </body>
 </html>

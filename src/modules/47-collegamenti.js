@@ -174,6 +174,8 @@ function bind() {
   // v639: toccarla non la mette a tacere per sempre, apre solo la chat
   $("#aiBtn").onclick = () => { chiudiBolla(); openAi(); };
   mascotteTrascina();
+  // v689: reazioni al tocco (salto, ballo, coccole)
+  mascotViva();
   const mascotX = $("#mascotClose");
   if (mascotX) mascotX.onclick = (e) => { e.stopPropagation(); nascondiMascotte(true); };
   const mascotB = $("#mascotBubble");

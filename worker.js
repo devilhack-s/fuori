@@ -39,7 +39,7 @@ const SCHEMA_V = 14;
 
 // la versione dell'app: la aggiorna build.sh da sola leggendo src/app.js.
 // I telefoni la chiedono ogni minuto e, se è cambiata, si aggiornano da soli.
-const CLIENT_V = "688";
+const CLIENT_V = "695";
 
 async function initDb(env) {
   if (ready) return;
@@ -7715,6 +7715,35 @@ async function appNotif(env, url) {
     }
   }
 
+  // incontri: qualcuno ti ha scelto, è nato un match, e quanti ne hai in tutto
+  let devicesIncontri = dev ? [dev] : [];
+  if (!devicesIncontri.length && isEmail(email)) {
+    devicesIncontri = (await all(`SELECT device FROM leads WHERE email = ?`, email)).map((r) => r.device).filter(Boolean);
+  }
+  if (devicesIncontri.length) {
+    await ensureMeet(env).catch(() => {});
+    const segniI = devicesIncontri.map(() => "?").join(",");
+    for (const n of await all(
+      `SELECT n.id, n.kind, l.first_name FROM meet_notif n LEFT JOIN leads l ON l.device = n.who
+       WHERE n.device IN (${segniI}) AND n.seen = 0 ORDER BY n.at DESC LIMIT 4`,
+      ...devicesIncontri
+    )) {
+      if (n.kind === "match") {
+        aggiungi(`mt:${n.id}`, `È un match con ${n.first_name || "una persona"}`, "Vi siete scelti: ditevi qualcosa o scegliete cosa fare insieme.");
+      } else {
+        aggiungi(`mt:${n.id}`, "Qualcuno è interessato a te", "Continua a dire ciao: quando è reciproco diventa un match.");
+      }
+    }
+    const [quantiMatch, quantiInteressati] = await Promise.all([
+      all(`SELECT COUNT(*) AS n FROM meet_likes a JOIN meet_likes b ON b.a = a.b AND b.b = a.a WHERE a.a IN (${segniI})`, ...devicesIncontri),
+      all(`SELECT COUNT(*) AS n FROM meet_likes a WHERE a.b IN (${segniI}) AND NOT EXISTS (SELECT 1 FROM meet_likes b WHERE b.a = a.b AND b.b = a.a)`, ...devicesIncontri),
+    ]);
+    const totMatch = Number(quantiMatch[0]?.n) || 0;
+    const totInteressati = Number(quantiInteressati[0]?.n) || 0;
+    if (totMatch) aggiungi(`mt:tot:${totMatch}`, totMatch === 1 ? "Hai 1 match" : `Hai ${totMatch} match`, "Aprite la chat e ditevi qualcosa.");
+    if (totInteressati) aggiungi(`mt:int:${totInteressati}`, totInteressati === 1 ? "1 persona è interessata a te" : `${totInteressati} persone sono interessate a te`, "Tocca Incontri e continua a dire ciao.");
+  }
+
   if (nuovi.length) {
     await env.DB.batch(
       nuovi.map((n) => env.DB.prepare(`INSERT OR IGNORE INTO notif_sent (chi, k, at) VALUES (?, ?, ?)`).bind(chi, n.k, now))
@@ -8440,8 +8469,13 @@ async function ensureMeet(env) {
     env.DB.prepare(
       `CREATE TABLE IF NOT EXISTS club (device TEXT PRIMARY KEY, points INTEGER NOT NULL DEFAULT 0, streak INTEGER NOT NULL DEFAULT 0, days INTEGER NOT NULL DEFAULT 0, last_day TEXT)`
     ),
+    // ogni volta che qualcuno ti sceglie o nasce un match resta un segno qui
+    env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS meet_notif (id INTEGER PRIMARY KEY AUTOINCREMENT, device TEXT NOT NULL, kind TEXT NOT NULL, who TEXT NOT NULL, at INTEGER NOT NULL, seen INTEGER NOT NULL DEFAULT 0, UNIQUE(device, kind, who))`
+    ),
   ]).catch(() => {});
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS meet_msgs_pair ON meet_msgs (pair, at)`).run().catch(() => {});
+  await env.DB.prepare(`CREATE INDEX IF NOT EXISTS meet_notif_dev ON meet_notif (device, seen)`).run().catch(() => {});
 }
 
 function meetPair(a, b) {
@@ -8498,6 +8532,11 @@ async function meetList(env, url) {
   const lat = Number(url.searchParams.get("lat")), lng = Number(url.searchParams.get("lng"));
   const posso = Number.isFinite(lat) && Number.isFinite(lng);
   const kmMax = Math.min(Math.max(Number(url.searchParams.get("km")) || 0, 0), 300);
+  // chi cerco: "f" donne, "m" uomini, vuoto tutti. Poi l'età (0 = nessun limite).
+  const sesso = String(url.searchParams.get("sex") || "").toLowerCase();
+  const etaMin = Math.min(Math.max(Number(url.searchParams.get("eta_min")) || 0, 0), 99);
+  const etaMax = Math.min(Math.max(Number(url.searchParams.get("eta_max")) || 0, 0), 99);
+  const filtroEta = etaMin > 0 || (etaMax > 0 && etaMax < 99);
   const scelti = String(url.searchParams.get("interests") || "")
     .split("|").map((x) => x.trim()).filter(Boolean).slice(0, 12);
   const { results } = await env.DB.prepare(
@@ -8510,10 +8549,17 @@ async function meetList(env, url) {
        AND NOT EXISTS (SELECT 1 FROM meet_likes k WHERE k.a = ? AND k.b = l.device)
        AND NOT EXISTS (SELECT 1 FROM meet_pass p WHERE p.a = ? AND p.b = l.device)
      ORDER BY l.last_seen DESC
-     LIMIT 120`
+     LIMIT 200`
   ).bind(device, device, device).all().catch(() => ({ results: [] }));
   const out = [];
   for (const r of results || []) {
+    if ((sesso === "f" || sesso === "m") && r.sex !== sesso) continue;
+    if (filtroEta) {
+      const eta = Number(r.age) || 0;
+      if (!eta) continue;
+      if (etaMin > 0 && eta < etaMin) continue;
+      if (etaMax > 0 && eta > etaMax) continue;
+    }
     const suoi = listaSicura(r.interests);
     // interessi scelti: la persona deve averne almeno uno
     if (scelti.length && !scelti.some((x) => suoi.includes(x))) continue;
@@ -8526,7 +8572,31 @@ async function meetList(env, url) {
   const conta = await env.DB.prepare(
     `SELECT COUNT(*) AS n FROM meet_likes a JOIN meet_likes b ON b.a = a.b AND b.b = a.a WHERE a.a = ?`
   ).bind(device).first().catch(() => null);
-  return json({ persone: out.slice(0, 30), match: Number(conta?.n) || 0, interessi: miei });
+  // persone che ti hanno già scelto e aspettano solo il tuo ciao
+  const aspettano = await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM meet_likes a
+     WHERE a.b = ? AND NOT EXISTS (SELECT 1 FROM meet_likes b WHERE b.a = a.b AND b.b = a.a)`
+  ).bind(device).first().catch(() => null);
+  return json({
+    persone: out.slice(0, 30),
+    match: Number(conta?.n) || 0,
+    interessati: Number(aspettano?.n) || 0,
+    interessi: miei,
+    filtri: { sex: sesso === "f" || sesso === "m" ? sesso : "", etaMin, etaMax, km: kmMax },
+  });
+}
+
+// un avviso all'altra persona: dentro l'app e, se ha acceso gli avvisi, sul telefono
+async function meetAvvisa(env, request, target, who, kind, titolo, testo, anchePush) {
+  const origin = new URL(request.url).origin;
+  await env.DB.prepare(`INSERT OR IGNORE INTO meet_notif (device, kind, who, at, seen) VALUES (?, ?, ?, ?, 0)`)
+    .bind(String(target).slice(0, 64), kind, String(who).slice(0, 64), Date.now())
+    .run()
+    .catch(() => {});
+  if (!anchePush) return;
+  const eps = await endpointsForDevices(env, [target]);
+  if (!eps.length) return;
+  await deliverEndpoints(env, eps, { title: titolo, body: testo, url: "/?meet=1" }, origin).catch(() => {});
 }
 
 async function meetLike(env, request) {
@@ -8541,10 +8611,25 @@ async function meetLike(env, request) {
   const now = Date.now();
   await env.DB.prepare(`INSERT OR REPLACE INTO meet_likes (a, b, at) VALUES (?, ?, ?)`).bind(device, target, now).run();
   const ricambio = await env.DB.prepare(`SELECT 1 AS x FROM meet_likes WHERE a = ? AND b = ?`).bind(target, device).first().catch(() => null);
+  const mioNome = String(io.first_name || "").trim().slice(0, 24) || "Qualcuno";
+  const suoNome = String(altra.first_name || "").trim().slice(0, 24) || "una persona";
   await clubAward(env, device, "like");
-  if (!ricambio) return json({ ok: true, match: false });
+  if (!ricambio) {
+    // il nome resta nascosto: si sa solo che qualcuno ti ha scelto
+    await meetAvvisa(env, request, target, device, "like",
+      "Qualcuno è interessato a te",
+      "Continua a dire ciao: quando è reciproco diventa un match.", true);
+    return json({ ok: true, match: false });
+  }
   await clubAward(env, device, "match");
   await clubAward(env, target, "match");
+  await meetAvvisa(env, request, target, device, "match",
+    `È un match con ${mioNome}`,
+    "Vi siete scelti. Ditevi qualcosa o scegliete cosa fare insieme.", true);
+  // chi ha appena toccato il cuore lo vede già: per lui basta il segno nell'app
+  await meetAvvisa(env, request, device, target, "match",
+    `È un match con ${suoNome}`,
+    "Vi siete scelti. Ditevi qualcosa o scegliete cosa fare insieme.", false);
   return json({ ok: true, match: true, person: meetPerson(altra, null, listaSicura(io.interests)) });
 }
 

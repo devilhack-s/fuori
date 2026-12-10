@@ -19,8 +19,13 @@ const meet = {
   scelto: 0,
   km: Number(localStorage.getItem(MEET_KM_KEY) || 0) || 0,
   interessi: (() => { try { const v = JSON.parse(localStorage.getItem(MEET_INT_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } })(),
+  // chi cerco e che età: si ricordano come la distanza
+  sex: "",
+  etaMin: 18,
+  etaMax: 99,
   miei: [],
   match: 0,
+  interessati: 0,
   loaded: false,
   chat: { target: "", timer: null, last: 0, person: null },
   corrente: null,
@@ -80,16 +85,21 @@ async function meetLoad() {
   const qs = new URLSearchParams({ device });
   if (pos) { qs.set("lat", pos.lat); qs.set("lng", pos.lng); }
   if (meet.km) qs.set("km", String(meet.km));
+  if (meet.sex === "f" || meet.sex === "m") qs.set("sex", meet.sex);
+  if (meet.etaMin > 18) qs.set("eta_min", String(meet.etaMin));
+  if (meet.etaMax < 99) qs.set("eta_max", String(meet.etaMax));
   if (meet.interessi.length) qs.set("interests", meet.interessi.join("|"));
   try {
     const d = await api("/meet/list?" + qs.toString());
     meet.persone = d.persone || [];
     meet.miei = d.interessi || [];
     meet.match = Number(d.match) || 0;
+    meet.interessati = Number(d.interessati) || 0;
     meet.scelto = 0;
     meet.loaded = true;
     meetChipsInteressi();
     meetPaintKm();
+    if (typeof meetPaintBanner === "function") meetPaintBanner();
     const badge = $("#meetMatchCount");
     if (badge) badge.textContent = String(meet.match);
     const entry = $("#meetBadge");
@@ -117,7 +127,12 @@ function meetEmpty(testo) {
     <span>Allarga la zona o togli un interesse: c'è sempre qualcuno che aspetta un ciao.</span>
     <button class="btn primary sm" type="button" id="meetReload">Riprova</button>`;
   const b = $("#meetReload");
-  if (b) b.onclick = () => { meet.km = 0; meet.interessi = []; meetSave(); meetLoad(); };
+  if (b) b.onclick = () => {
+    meet.km = 0; meet.interessi = []; meet.sex = ""; meet.etaMin = 18; meet.etaMax = 99;
+    meetSave();
+    if (typeof meetSalvaFiltri === "function") meetSalvaFiltri();
+    meetLoad();
+  };
 }
 
 function meetPaintCard() {
@@ -211,12 +226,12 @@ function meetWin(p, opt = {}) {
     ? [{ id: opt.insieme, ...(MEET_IDEE.find((x) => x.id === opt.insieme) || {}) }]
     : MEET_IDEE;
   box.innerHTML = `
-    ${opt.nuovo ? `<div class="mw-confetti" aria-hidden="true">${Array.from({ length: 14 }).map((_, i) => `<i style="--i:${i}"></i>`).join("")}</div>` : ""}
     <p class="kicker">${opt.nuovo ? "È un match" : "Il vostro match"}</p>
     <h2 class="mw-title">${opt.nuovo ? "Vi siete scelti." : `Tu e ${esc(p.name)}`}</h2>
     <div class="mw-people">
+      <div class="mw-hearts" aria-hidden="true">${Array.from({ length: 9 }).map((_, i) => `<i style="--i:${i}">${CUORE}</i>`).join("")}</div>
       ${meetAvatar(p)}
-      <span class="mw-heart">💛</span>
+      <span class="mw-heart">${CUORE}</span>
       ${meetAvatar(typeof person !== "undefined" && person ? { name: person.firstName, photo: person.photo } : {})}
     </div>
     <p class="mw-sub">${opt.nuovo

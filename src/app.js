@@ -5,7 +5,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "688";
+const VERSION = "695";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -9647,6 +9647,8 @@ function bind() {
   // v639: toccarla non la mette a tacere per sempre, apre solo la chat
   $("#aiBtn").onclick = () => { chiudiBolla(); openAi(); };
   mascotteTrascina();
+  // v689: reazioni al tocco (salto, ballo, coccole)
+  mascotViva();
   const mascotX = $("#mascotClose");
   if (mascotX) mascotX.onclick = (e) => { e.stopPropagation(); nascondiMascotte(true); };
   const mascotB = $("#mascotBubble");
@@ -12635,6 +12637,7 @@ let ianUrl = "/";
 
 function notifIcon(n) {
   const s = String(n.id || "");
+  if (s.startsWith("mt:")) return "💛";
   if (s.startsWith("msg:")) return "💬";
   if (s.startsWith("m:")) return "🕐";
   if (s.startsWith("e:")) return "🔔";
@@ -13023,8 +13026,13 @@ const meet = {
   scelto: 0,
   km: Number(localStorage.getItem(MEET_KM_KEY) || 0) || 0,
   interessi: (() => { try { const v = JSON.parse(localStorage.getItem(MEET_INT_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } })(),
+  // chi cerco e che età: si ricordano come la distanza
+  sex: "",
+  etaMin: 18,
+  etaMax: 99,
   miei: [],
   match: 0,
+  interessati: 0,
   loaded: false,
   chat: { target: "", timer: null, last: 0, person: null },
   corrente: null,
@@ -13084,16 +13092,21 @@ async function meetLoad() {
   const qs = new URLSearchParams({ device });
   if (pos) { qs.set("lat", pos.lat); qs.set("lng", pos.lng); }
   if (meet.km) qs.set("km", String(meet.km));
+  if (meet.sex === "f" || meet.sex === "m") qs.set("sex", meet.sex);
+  if (meet.etaMin > 18) qs.set("eta_min", String(meet.etaMin));
+  if (meet.etaMax < 99) qs.set("eta_max", String(meet.etaMax));
   if (meet.interessi.length) qs.set("interests", meet.interessi.join("|"));
   try {
     const d = await api("/meet/list?" + qs.toString());
     meet.persone = d.persone || [];
     meet.miei = d.interessi || [];
     meet.match = Number(d.match) || 0;
+    meet.interessati = Number(d.interessati) || 0;
     meet.scelto = 0;
     meet.loaded = true;
     meetChipsInteressi();
     meetPaintKm();
+    if (typeof meetPaintBanner === "function") meetPaintBanner();
     const badge = $("#meetMatchCount");
     if (badge) badge.textContent = String(meet.match);
     const entry = $("#meetBadge");
@@ -13121,7 +13134,12 @@ function meetEmpty(testo) {
     <span>Allarga la zona o togli un interesse: c'è sempre qualcuno che aspetta un ciao.</span>
     <button class="btn primary sm" type="button" id="meetReload">Riprova</button>`;
   const b = $("#meetReload");
-  if (b) b.onclick = () => { meet.km = 0; meet.interessi = []; meetSave(); meetLoad(); };
+  if (b) b.onclick = () => {
+    meet.km = 0; meet.interessi = []; meet.sex = ""; meet.etaMin = 18; meet.etaMax = 99;
+    meetSave();
+    if (typeof meetSalvaFiltri === "function") meetSalvaFiltri();
+    meetLoad();
+  };
 }
 
 function meetPaintCard() {
@@ -13215,12 +13233,12 @@ function meetWin(p, opt = {}) {
     ? [{ id: opt.insieme, ...(MEET_IDEE.find((x) => x.id === opt.insieme) || {}) }]
     : MEET_IDEE;
   box.innerHTML = `
-    ${opt.nuovo ? `<div class="mw-confetti" aria-hidden="true">${Array.from({ length: 14 }).map((_, i) => `<i style="--i:${i}"></i>`).join("")}</div>` : ""}
     <p class="kicker">${opt.nuovo ? "È un match" : "Il vostro match"}</p>
     <h2 class="mw-title">${opt.nuovo ? "Vi siete scelti." : `Tu e ${esc(p.name)}`}</h2>
     <div class="mw-people">
+      <div class="mw-hearts" aria-hidden="true">${Array.from({ length: 9 }).map((_, i) => `<i style="--i:${i}">${CUORE}</i>`).join("")}</div>
       ${meetAvatar(p)}
-      <span class="mw-heart">💛</span>
+      <span class="mw-heart">${CUORE}</span>
       ${meetAvatar(typeof person !== "undefined" && person ? { name: person.firstName, photo: person.photo } : {})}
     </div>
     <p class="mw-sub">${opt.nuovo
@@ -13472,4 +13490,313 @@ function meetOpen() {
   const form = $("#mchatForm"); if (form) form.onsubmit = meetSendChat;
   // appena l'app è pronta, il club si fa vedere
   setTimeout(clubLoad, 1400);
+})();
+/* ---------- v689: la mascotte è viva ----------
+   Il disegno nuovo è in index.html (module 64 non lo tocca). Qui ci sono le
+   reazioni al dito: un tocco la fa saltare, due tocchi la fanno ballare, tre
+   tocchi di fila la fanno sciogliere in coccole. Il tocco apre sempre la chat,
+   ma dopo la reazione (0,3s), così si vede quello che fa.
+   Con "meno movimento" attivo (prefers-reduced-motion) resta tutto come prima:
+   il tocco apre la chat subito, senza salti. */
+const MV_BALLA = [
+  "Balliamo un pezzo? Questo è per te.",
+  "Musica! Ti va un giro di ballo?",
+  "Ti ballo qualcosa, dai.",
+];
+const MV_COCCOLA = [
+  "Che coccola! Mi sciolgo.",
+  "Ancora una carezza e mi addormento felice.",
+  "Mi hai fatto arrossire, lo sai?",
+];
+const MV_POSTO = [
+  "Bel posto: mi ci trovo bene.",
+  "Qui si sta comodi, grazie.",
+  "Mi hai messa in un angolo carino.",
+];
+const MV_CIAO = [
+  "Ciao! Sono io, la tua bussola.",
+  "Toccami: ti trovo qualcosa da fare.",
+];
+
+let mvTocchi = [];
+let mvCicloT = 0;
+let mvApriT = 0;
+let mvTrascinata = 0;
+let mvGiu = null;
+let mvCalmo = false;
+try { mvCalmo = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch {}
+
+function mvFrase(lista) {
+  const i = Math.floor(Math.random() * lista.length);
+  return lista[i] || "";
+}
+
+function mvPosa(t) {
+  if (typeof mascotCiclo === "function") mascotCiclo(false);
+  if (typeof mascotPosa === "function") mascotPosa(t);
+}
+
+// la posa torna al giro normale dopo un po', ma solo se non sta parlando
+function mvFine(ms) {
+  if (mvCicloT) clearTimeout(mvCicloT);
+  mvCicloT = setTimeout(() => {
+    mvCicloT = 0;
+    if (mvApriT) return;
+    if (typeof mascotteUmore === "function") mascotteUmore("");
+  }, ms);
+}
+
+function mvSalto() {
+  const b = $("#aiBtn");
+  if (!b) return;
+  b.classList.add("mv-pop", "mv-salto");
+  mvPosa({ n: "salto", e: "big", m: "ooh", h: "up", x: "sparkle" });
+  setTimeout(() => {
+    b.classList.remove("mv-salto");
+    mvPosa({ n: "salto2", e: "happy", m: "grin", h: "cheer", x: "sparkle" });
+  }, 390);
+  setTimeout(() => b.classList.remove("mv-pop"), 660);
+  mvFine(1500);
+}
+
+function mvBalla() {
+  const b = $("#aiBtn");
+  if (!b) return;
+  mvPosa({ n: "balla", e: "happy", m: "laugh", h: "party", x: "music" });
+  b.classList.add("mv-balla");
+  if (!mascotChiusaOra && typeof mfDici === "function") mfDici(mvFrase(MV_BALLA), 3000, "info", true);
+  if (mvCicloT) clearTimeout(mvCicloT);
+  mvCicloT = setTimeout(() => {
+    mvCicloT = 0;
+    b.classList.remove("mv-balla");
+    if (typeof mascotteUmore === "function") mascotteUmore("");
+  }, 3000);
+}
+
+function mvCoccola() {
+  const b = $("#aiBtn");
+  if (!b) return;
+  mvPosa({ n: "coccola", e: "love", m: "kiss", h: "cheek", x: "hearts" });
+  b.classList.add("mv-coccola");
+  if (!mascotChiusaOra && typeof mfDici === "function") mfDici(mvFrase(MV_COCCOLA), 3200, "info", true);
+  if (mvCicloT) clearTimeout(mvCicloT);
+  mvCicloT = setTimeout(() => {
+    mvCicloT = 0;
+    b.classList.remove("mv-coccola");
+    if (typeof mascotteUmore === "function") mascotteUmore("");
+  }, 3200);
+}
+
+function mascotViva() {
+  const el = $("#aiBtn");
+  if (!el || el.dataset.viva === "1") return;
+  el.dataset.viva = "1";
+  const b = el;
+
+  // ---- il dito: la prende, la sposta, la lascia ----
+  el.addEventListener("pointerdown", (e) => {
+    mvGiu = { x: e.clientX, y: e.clientY, t: Date.now() };
+    if (mvCalmo || !mvGiu) return;
+    // presa: occhi grandi, mani in alto
+    mvPosa({ n: "presa", e: "big", m: "ooh", h: "up", x: "" });
+  }, true);
+
+  const lascia = (e) => {
+    if (!mvGiu) return;
+    const dx = (e.clientX || 0) - mvGiu.x;
+    const dy = (e.clientY || 0) - mvGiu.y;
+    const mossa = Math.hypot(dx, dy) > 8;
+    const durata = Date.now() - mvGiu.t;
+    mvGiu = null;
+    if (!mossa) return;
+    // trascinata: resta sorpresa un attimo, poi si sistema
+    mvTrascinata = Date.now();
+    b.classList.remove("mv-pop");
+    mvPosa({ n: "posata", e: "happy", m: "smile", h: "wave", x: "" });
+    if (durata > 260 && !mascotChiusaOra && Math.random() < 0.45 && typeof mfDici === "function") {
+      mfDici(mvFrase(MV_POSTO), 4200, "info", true);
+    }
+    mvFine(1600);
+  };
+  el.addEventListener("pointerup", lascia, true);
+  el.addEventListener("pointercancel", lascia, true);
+
+  // ---- il tocco: reazione, poi la chat ----
+  document.addEventListener("click", (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest("#aiBtn") : null;
+    if (!btn) return;
+    // dopo un trascinamento il tocco non vale
+    if (Date.now() - mvTrascinata < 450) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    if (mvCalmo) return; // comportamento di sempre: la chat si apre subito
+    e.preventDefault();
+    e.stopPropagation();
+
+    const ora = Date.now();
+    mvTocchi = mvTocchi.filter((t) => ora - t < 1600);
+    mvTocchi.push(ora);
+    // "vicino" = due tocchi di seguito, a meno di mezzo secondo
+    const vicino = ora - (mvTocchi[mvTocchi.length - 2] || 0) < 450;
+    const pannello = document.querySelector(".sheet:not([hidden])");
+    if (mvApriT) { clearTimeout(mvApriT); mvApriT = 0; }
+
+    if (!pannello && vicino && mvTocchi.length >= 3) {
+      mvTocchi = [];
+      mvCoccola();
+      return;
+    }
+    // al secondo tocco balla, ma i tocchi restano contati: al terzo arrivano le coccole
+    if (!pannello && vicino && mvTocchi.length === 2) {
+      mvBalla();
+      return;
+    }
+    mvSalto();
+    // la chat si apre dopo il saltino, così la reazione si vede
+    mvApriT = setTimeout(() => {
+      mvApriT = 0;
+      if (typeof chiudiBolla === "function") chiudiBolla();
+      if (typeof openAi === "function") openAi();
+    }, 300);
+  }, true);
+
+  // ---- ogni tanto una stellina, per farla sembrare viva ----
+  setInterval(() => {
+    if (mvCalmo || mascotChiusaOra || document.hidden) return;
+    if (mvApriT || mvCicloT) return;
+    const bx = $("#mascotBubble");
+    if (bx && !bx.hidden) return;
+    mvPosa({ n: "luccica", e: "open", m: "smile", h: "rest", x: "sparkle" });
+    mvFine(1800);
+  }, 17000);
+}
+
+/* ---------- v690: i match, fatti bene ---------- */
+// I filtri stanno tutti in un punto solo: chi cerco, età, distanza, interessi.
+// Il cuore è disegnato una volta sola e si usa dappertutto, così è sempre uguale.
+// Quando qualcuno ti sceglie o nasce un match, l'avviso arriva anche all'altra persona.
+const CUORE = `<svg class="cuore" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.7C9.8 19.2 3.2 14.4 3.2 9.5 3.2 6.4 5.4 4.4 8 4.4c1.7 0 3.1.9 4 2.3.9-1.4 2.3-2.3 4-2.3 2.6 0 4.8 2 4.8 5.1 0 4.9-6.6 9.7-8.8 11.2z" fill="url(#cuoreG)"/><ellipse cx="8.6" cy="8.4" rx="2.5" ry="1.7" fill="url(#cuoreShine)" transform="rotate(-24 8.6 8.4)"/></svg>`;
+const MEET_PREF_KEY = "fuori.meetPref";
+
+function meetLeggiFiltri() {
+  let v = {};
+  try { v = JSON.parse(localStorage.getItem(MEET_PREF_KEY) || "{}") || {}; } catch {}
+  meet.sex = v.sex === "f" || v.sex === "m" ? v.sex : "";
+  meet.etaMin = Math.min(Math.max(Number(v.etaMin) || 18, 18), 99);
+  meet.etaMax = Math.min(Math.max(Number(v.etaMax) || 99, 18), 99);
+  if (meet.etaMax < meet.etaMin) meet.etaMax = meet.etaMin;
+}
+
+function meetSalvaFiltri() {
+  try {
+    localStorage.setItem(MEET_PREF_KEY, JSON.stringify({ sex: meet.sex, etaMin: meet.etaMin, etaMax: meet.etaMax }));
+  } catch {}
+}
+
+function meetFiltriSommario() {
+  const s = $("#meetFiltersSum");
+  if (!s) return;
+  const chi = meet.sex === "f" ? "Donne" : meet.sex === "m" ? "Uomini" : "Tutti";
+  const dove = meet.km ? `entro ${meet.km} km` : "tutta la zona";
+  s.textContent = `${chi} · ${meet.etaMin}–${meet.etaMax} anni · ${dove}`;
+}
+
+function meetPaintEta() {
+  const mn = $("#meetEtaMin"), mx = $("#meetEtaMax");
+  if (mn) mn.value = String(meet.etaMin);
+  if (mx) mx.value = String(meet.etaMax);
+  const lbl = $("#meetEtaLbl");
+  if (lbl) lbl.textContent = `${meet.etaMin}–${meet.etaMax} anni`;
+  meetFiltriSommario();
+}
+
+function meetPaintFiltri() {
+  document.querySelectorAll("#meetSex [data-sex]").forEach((b) => {
+    b.classList.toggle("on", (b.dataset.sex || "") === (meet.sex || ""));
+  });
+  meetPaintEta();
+  if (typeof meetChipsInteressi === "function") meetChipsInteressi();
+  if (typeof meetPaintKm === "function") meetPaintKm();
+}
+
+function meetEtaCambia() {
+  const mn = $("#meetEtaMin"), mx = $("#meetEtaMax");
+  let a = Number(mn && mn.value) || 18;
+  let b = Number(mx && mx.value) || 99;
+  // i due cursori non si scavalcano: quello che muovi spinge l'altro
+  if (a > b) {
+    if (document.activeElement === mn) b = a;
+    else a = b;
+  }
+  meet.etaMin = a;
+  meet.etaMax = b;
+  meetPaintEta();
+}
+
+// quante persone ti hanno già scelto: si vede subito, senza aprire altro
+function meetPaintBanner() {
+  const b = $("#meetBanner");
+  if (!b) return;
+  const n = Number(meet.interessati) || 0;
+  b.hidden = !n;
+  if (!n) { b.innerHTML = ""; return; }
+  b.innerHTML = `${CUORE}<span><b>${n === 1 ? "1 persona ti ha già scelto" : `${n} persone ti hanno già scelto`}</b>
+    <span>Continua a dire ciao: quando è reciproco diventa un match.</span></span>`;
+}
+
+function meetApriFiltri() {
+  meetPaintFiltri();
+  show("meetFiltri");
+}
+
+function meetChiudiFiltri(applica) {
+  meetSalvaFiltri();
+  hide("meetFiltri");
+  if (applica) meetLoad();
+}
+
+(function initMatchBelli() {
+  meetLeggiFiltri();
+  meetFiltriSommario();
+
+  const sex = $("#meetSex");
+  if (sex) {
+    sex.querySelectorAll("[data-sex]").forEach((b) => {
+      b.onclick = () => {
+        meet.sex = b.dataset.sex === "f" || b.dataset.sex === "m" ? b.dataset.sex : "";
+        meetPaintFiltri();
+        meetSalvaFiltri();
+      };
+    });
+  }
+  const mn = $("#meetEtaMin"), mx = $("#meetEtaMax");
+  if (mn) mn.oninput = meetEtaCambia;
+  if (mx) mx.oninput = meetEtaCambia;
+
+  const apre = $("#meetFiltersBtn");
+  if (apre) apre.onclick = meetApriFiltri;
+  const ok = $("#meetFiltriOk");
+  if (ok) ok.onclick = () => meetChiudiFiltri(true);
+  const reset = $("#meetFiltriReset");
+  if (reset) reset.onclick = () => {
+    meet.sex = ""; meet.etaMin = 18; meet.etaMax = 99; meet.km = 0; meet.interessi = [];
+    meetSalvaFiltri();
+    if (typeof meetSave === "function") meetSave();
+    meetPaintFiltri();
+    meetLoad();
+  };
+
+  // i pulsanti della distanza e degli interessi stanno nel modulo degli incontri:
+  // qui aggiorno solo la riga che riassume i filtri
+  const pannello = $("#meetFiltri");
+  if (pannello) pannello.addEventListener("click", () => setTimeout(meetFiltriSommario, 0));
+
+  // tocco sull'avviso: si apre direttamente Incontri
+  try {
+    if (new URLSearchParams(location.search).get("meet") === "1") {
+      setTimeout(() => { if (typeof meetOpen === "function") meetOpen(); }, 900);
+    }
+  } catch {}
 })();
