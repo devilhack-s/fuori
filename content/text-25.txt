@@ -1,5 +1,7 @@
 create.age|Fascia d'età|Age range|Rango de edad|Faixa de idade
-create.ageHint|Trascina i due pallini. Agli estremi vuol dire “per tutti”.|Drag the two dots. At the ends it means "for everyone".|Arrastra los dos puntos. En los extremos significa "para todos".|Arraste os dois pontos. Nas pontas significa "para todos".
+create.ageHint|Da 18 a 90 anni vale per tutti.|18 to 90 years means everyone.|De 18 a 90 años vale para todos.|De 18 a 90 anos vale para todos.
+create.ageFrom|Da|From|Desde|De
+create.ageTo|A|To|Hasta|Até
 age.all|Per tutti|For everyone|Para todos|Para todos
 age.range|Da {a} a {b} anni|Ages {a} to {b}|De {a} a {b} años|De {a} a {b} anos
 age.min|Dai {a} anni in su|Ages {a} and up|Desde {a} años|A partir de {a} anos

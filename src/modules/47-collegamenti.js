@@ -472,8 +472,12 @@ function bind() {
   }
   const ageLoEl = $("#ageMin"), ageHiEl = $("#ageMax");
   if (ageLoEl && ageHiEl) {
-    ageLoEl.oninput = paintAge;
-    ageHiEl.oninput = paintAge;
+    ageLoEl.oninput = () => paintAge(false);
+    ageHiEl.oninput = () => paintAge(false);
+    ageLoEl.onchange = () => paintAge(true);
+    ageHiEl.onchange = () => paintAge(true);
+    ageLoEl.onblur = () => paintAge(true);
+    ageHiEl.onblur = () => paintAge(true);
     paintAge();
   }
   $("#regForm").onsubmit = submitRegister;

@@ -30,7 +30,11 @@ function tuneFields(root) {
     const fit = () => {
       if (!ta.offsetParent) return;
       ta.style.height = "auto";
-      ta.style.height = Math.max(132, Math.min(460, ta.scrollHeight + 4)) + "px";
+      // nel modulo "Crea evento" i campi di testo sono più bassi, per tenere tutto compatto
+      const inCrea = ta.closest("#create");
+      const min = inCrea ? (ta.name === "short" ? 64 : 84) : 132;
+      const max = inCrea ? 160 : 460;
+      ta.style.height = Math.max(min, Math.min(max, ta.scrollHeight + 4)) + "px";
     };
     ta.addEventListener("input", fit);
     fit();

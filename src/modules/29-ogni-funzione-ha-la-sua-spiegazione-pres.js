@@ -16,7 +16,7 @@ const HELP = {
   "crea.luogo": { t: "Luogo", g: "crea", s: "Scegli il luogo dell'evento. Con Portami lì chi partecipa può aprire direttamente il navigatore e raggiungerlo." },
   "crea.descrizione": { t: "Descrizione", g: "crea", s: "Scrivi una breve descrizione: cosa farete, cosa portare e quello che serve per stare bene insieme." },
   "crea.partecipanti": { t: "Numero di partecipanti", g: "crea", s: "Puoi stabilire il numero di partecipanti. Una volta pubblicato, gli altri utenti potranno scoprirlo e partecipare secondo le condizioni che hai stabilito." },
-  "crea.eta": { t: "Fascia d'età", g: "crea", s: "Scegli la fascia d'età con due cursori: agli estremi vale per tutti." },
+  "crea.eta": { t: "Fascia d'età", g: "crea", s: "Scrivi l'età minima e massima: da 18 a 90 anni vale per tutti." },
   "crea.accesso": { t: "Requisiti di accesso", g: "crea", s: "Scegli chi può entrare all'evento: solo persone verificate oppure solo su invito, con indirizzo nascosto." },
   "crea.approvazione": { t: "Modalità di approvazione", g: "crea", s: "Scegli chi può aggiungersi: chiunque oppure solo chi approvi tu." },
   "crea.scadenza": { t: "Scadenza delle iscrizioni", g: "crea", s: "Puoi stabilire la scadenza delle iscrizioni: dopo quel momento non si entra più, secondo le condizioni che hai scelto." },

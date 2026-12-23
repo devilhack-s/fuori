@@ -22,14 +22,14 @@
 <meta name="twitter:image:alt" content="FUORI — eventi in Sicilia">
 <meta name="theme-color" content="#060606">
 <meta name="color-scheme" content="dark">
-<link rel="manifest" href="/manifest.webmanifest?v=736">
+<link rel="manifest" href="/manifest.webmanifest?v=738">
 <link rel="icon" href="/icons/fuori-favicon-32.png" sizes="32x32">
 <link rel="icon" href="/icons/fuori-favicon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="/icons/fuori-app-180.png">
 <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
-<script src="/boot.js?v=736"></script>
-<link rel="stylesheet" href="/styles.css?v=736">
-<link rel="preload" as="script" href="/app.min.js?v=736">
+<script src="/boot.js?v=738"></script>
+<link rel="stylesheet" href="/styles.css?v=738">
+<link rel="preload" as="script" href="/app.min.js?v=738">
 </head>
 <body>
 
@@ -536,151 +536,167 @@
     <h2 id="createTitle" data-i="create.title">Nuovo evento</h2>
     <p class="muted" id="createSub" data-i="create.sub"></p>
     <form id="createForm" novalidate>
-      <p class="sec-t" data-i="create.secBase">Cosa fai</p>
-      <label class="field"><span data-i="create.name"></span><input name="title" maxlength="80" data-ph="create.namePh" autocomplete="off" required></label>
-      <div class="field" id="evPhotosField">
-        <span data-i="create.photos"></span>
-        <div class="evphotos" id="evPhotos"></div>
-        <input type="file" id="evPhotoInput" accept="image/*" multiple hidden>
-        <input type="file" id="evPhotoCamInput" accept="image/*" capture="environment" hidden>
-        <button class="photopick" type="button" id="evPhotoAdd"></button>
-        <span class="hint" data-i="create.photoHint"></span>
-      </div>
-      <div class="row">
-        <label class="field"><span data-i="create.cat"></span><select name="category" id="catSelect"></select></label>
-        <div class="field act-field"><span data-i="create.activity"></span>
-          <div class="act-pick" id="activityPick">
-            <input name="activity" id="activityInput" maxlength="40" autocomplete="off" data-ph="create.activityPh">
-            <button type="button" class="act-arrow" id="activityArrow" aria-label="Mostra tutte le attività" aria-expanded="false">▾</button>
-            <div class="act-drop" id="activityDrop" hidden></div>
+      <section class="cb">
+        <h3 class="cb-head"><span data-i="create.secBase">Cosa fai</span></h3>
+        <label class="field"><span data-i="create.name"></span><input name="title" maxlength="80" data-ph="create.namePh" autocomplete="off" required></label>
+        <div class="row">
+          <label class="field"><span data-i="create.cat"></span><select name="category" id="catSelect"></select></label>
+          <div class="field act-field"><span data-i="create.activity"></span>
+            <div class="act-pick" id="activityPick">
+              <input name="activity" id="activityInput" maxlength="40" autocomplete="off" data-ph="create.activityPh">
+              <button type="button" class="act-arrow" id="activityArrow" aria-label="Mostra tutte le attività" aria-expanded="false">▾</button>
+              <div class="act-drop" id="activityDrop" hidden></div>
+            </div>
           </div>
-          <span class="hint" data-i="create.activityHint"></span>
         </div>
-      </div>
-      <label class="field"><span data-i="create.when"></span><input name="when" type="datetime-local" required></label>
-      <div class="rep-box">
-        <p class="sec-t" data-i="create.repTitle">Si ripete?</p>
-        <label class="field">
-          <select name="mode" id="repMode">
-            <option value="single" data-i="create.repSingle"></option>
-            <option value="range" data-i="create.repRange"></option>
-            <option value="days" data-i="create.repDays"></option>
-            <option value="weekly" data-i="create.repWeekly"></option>
+        <p class="hint act-hint" data-i="create.activityHint"></p>
+        <div class="field" id="evPhotosField">
+          <span data-i="create.photos"></span>
+          <div class="evphotos" id="evPhotos"></div>
+          <input type="file" id="evPhotoInput" accept="image/*" multiple hidden>
+          <input type="file" id="evPhotoCamInput" accept="image/*" capture="environment" hidden>
+          <button class="photopick" type="button" id="evPhotoAdd"></button>
+          <span class="hint" data-i="create.photoHint"></span>
+        </div>
+        <div class="field">
+          <span>Prezzo</span>
+          <div class="chips pick" id="pricePick">
+            <button class="chip on" type="button" data-price="gratis">Gratis</button>
+            <button class="chip" type="button" data-price="pagamento">A pagamento</button>
+            <button class="chip" type="button" data-price="offerta">Offerta libera</button>
+            <button class="chip" type="button" data-price="consumo">Consumo obbligatorio</button>
+            <button class="chip" type="button" data-price="arci">Tessera ARCI</button>
+          </div>
+          <input type="hidden" name="price" id="priceValue" value="gratis">
+        </div>
+      </section>
+
+      <section class="cb">
+        <h3 class="cb-head"><span data-i="create.when">Quando</span></h3>
+        <label class="field"><input name="when" type="datetime-local" required aria-label="Data e ora"></label>
+        <div class="rep-box">
+          <label class="field rep-mode"><span data-i="create.repTitle">Si ripete?</span>
+            <select name="mode" id="repMode">
+              <option value="single" data-i="create.repSingle"></option>
+              <option value="range" data-i="create.repRange"></option>
+              <option value="days" data-i="create.repDays"></option>
+              <option value="weekly" data-i="create.repWeekly"></option>
+            </select>
+          </label>
+          <label class="field" id="repEndWrap" hidden><span data-i="create.repEnd"></span><input name="endWhen" type="datetime-local">
+            <label class="tiny check"><input type="checkbox" id="repVaryTimes"> <span data-i="create.repVary"></span></label>
+          </label>
+          <div class="field" id="repRangeRows" hidden></div>
+          <div class="field" id="repDaysWrap" hidden>
+            <span data-i="create.repDaysList"></span>
+            <div class="pos"><input name="dayPick" id="dayPick" type="date"><input name="timePick" id="timePick" type="time"><button class="tiny" type="button" id="dayAdd" data-i="create.dayAdd"></button></div>
+            <div class="chips" id="dayChips"></div>
+          </div>
+          <div class="field" id="repWeekWrap" hidden>
+            <span data-i="create.repWeekday"></span>
+            <div class="pos"><select name="weekday" id="weekdaySel">
+              <option value="1" data-i="day.lun"></option>
+              <option value="2" data-i="day.mar"></option>
+              <option value="3" data-i="day.mer"></option>
+              <option value="4" data-i="day.gio"></option>
+              <option value="5" data-i="day.ven"></option>
+              <option value="6" data-i="day.sab"></option>
+              <option value="0" data-i="day.dom"></option>
+            </select><input name="weekdayTime" id="weekdayTime" type="time"><button class="tiny" type="button" id="weekdayAdd" data-i="create.dayAdd"></button></div>
+            <div class="chips" id="weekdayChips"></div>
+            <label class="field"><span data-i="create.repUntil"></span><input name="repeatUntil" type="date"></label>
+          </div>
+        </div>
+      </section>
+
+      <section class="cb">
+        <h3 class="cb-head"><span data-i="create.where">Dove</span></h3>
+        <div class="field">
+          <div class="pos">
+            <input name="place" id="placeInput" maxlength="90" data-ph="create.wherePh" autocomplete="off" required aria-label="Dove">
+            <div class="sugg" id="placeSugg" hidden></div>
+          </div>
+          <button class="tiny left near-btn" id="createNearBtn" type="button" data-i="place.near"></button>
+        </div>
+        <div class="field">
+          <span>Dove si svolge</span>
+          <div class="chips pick" id="onlinePick">
+            <button class="chip on" type="button" data-online="0">Di persona</button>
+            <button class="chip" type="button" data-online="1">Online</button>
+          </div>
+          <input type="hidden" name="online" id="onlineValue" value="0">
+        </div>
+        <label class="field"><span>In breve (max 140)</span><textarea name="short" rows="2" maxlength="140" data-ph="Due righe per far capire subito di cosa si tratta" autocomplete="off"></textarea>
+          <span class="hint count-hint" id="shortCount">0/140</span>
+        </label>
+        <label class="field"><span data-i="create.desc"></span><textarea name="description" rows="3" maxlength="500" data-ph="create.descPh" autocomplete="off"></textarea></label>
+      </section>
+
+      <section class="cb">
+        <h3 class="cb-head"><span data-i="create.secMood">Come sarà</span></h3>
+        <div class="field">
+          <span data-i="create.vibe">Che aria si respira</span>
+          <div class="chips pick" id="vibePick">
+            <button class="chip" type="button" data-vibe="calmo">Calmo</button>
+            <button class="chip" type="button" data-vibe="sociale">Sociale</button>
+            <button class="chip" type="button" data-vibe="vivace">Vivace</button>
+            <button class="chip" type="button" data-vibe="avventura">Avventuroso</button>
+          </div>
+          <input type="hidden" name="vibe" id="vibeValue" value="">
+        </div>
+        <div class="field">
+          <span data-i="create.comfort">Quanto è impegnativo</span>
+          <div class="chips pick" id="comfortPick">
+            <button class="chip" type="button" data-comfort="comodo">Facile</button>
+            <button class="chip" type="button" data-comfort="medio">Medio</button>
+            <button class="chip" type="button" data-comfort="osa">Impegnativo</button>
+          </div>
+          <p class="hint" id="comfortHint">Facile: senza sforzo. Medio: serve un po' di impegno. Impegnativo: ti mette alla prova. Lo vedono anche gli altri prima di partecipare.</p>
+          <input type="hidden" name="comfort" id="comfortValue" value="">
+        </div>
+      </section>
+
+      <section class="cb">
+        <h3 class="cb-head"><span data-i="create.secWho">Chi può partecipare</span></h3>
+        <div class="row">
+          <label class="field"><span data-i="create.capacityTitle">Numero partecipanti</span><input name="capacity" type="number" min="2" max="500" value="12" inputmode="numeric"></label>
+          <label class="field"><span data-i="create.host"></span><input name="host" maxlength="40" data-ph="create.host"></label>
+        </div>
+        <div class="field age-field"><span data-i="create.age">Fascia d'età</span>
+          <div class="age-row" id="ageSlide">
+            <label class="age-box"><i data-i="create.ageFrom">Da</i><input type="number" id="ageMin" min="18" max="90" step="1" value="18" inputmode="numeric" aria-label="Età minima"></label>
+            <span class="age-sep" aria-hidden="true"></span>
+            <label class="age-box"><i data-i="create.ageTo">A</i><input type="number" id="ageMax" min="18" max="90" step="1" value="90" inputmode="numeric" aria-label="Età massima"></label>
+          </div>
+          <span class="hint" id="ageHint" data-i="create.ageHint"></span>
+        </div>
+        <label class="field"><span data-i="create.accessTitle">Chi può entrare</span>
+          <select name="access">
+            <option value="verified" data-i="create.accessVerified"></option>
+            <option value="invite" data-i="create.accessInvite"></option>
           </select>
         </label>
-        <label class="field" id="repEndWrap" hidden><span data-i="create.repEnd"></span><input name="endWhen" type="datetime-local">
-          <label class="tiny check"><input type="checkbox" id="repVaryTimes"> <span data-i="create.repVary"></span></label>
+        <label class="field"><span data-i="create.approvalTitle">Chi si può aggiungere</span>
+          <select name="approval">
+            <option value="0" data-i="create.approvalAll"></option>
+            <option value="1" data-i="create.approvalMine"></option>
+          </select>
         </label>
-        <div class="field" id="repRangeRows" hidden></div>
-        <div class="field" id="repDaysWrap" hidden>
-          <span data-i="create.repDaysList"></span>
-          <div class="pos"><input name="dayPick" id="dayPick" type="date"><input name="timePick" id="timePick" type="time"><button class="tiny" type="button" id="dayAdd" data-i="create.dayAdd"></button></div>
-          <div class="chips" id="dayChips"></div>
-        </div>
-        <div class="field" id="repWeekWrap" hidden>
-          <span data-i="create.repWeekday"></span>
-          <div class="pos"><select name="weekday" id="weekdaySel">
-            <option value="1" data-i="day.lun"></option>
-            <option value="2" data-i="day.mar"></option>
-            <option value="3" data-i="day.mer"></option>
-            <option value="4" data-i="day.gio"></option>
-            <option value="5" data-i="day.ven"></option>
-            <option value="6" data-i="day.sab"></option>
-            <option value="0" data-i="day.dom"></option>
-          </select><input name="weekdayTime" id="weekdayTime" type="time"><button class="tiny" type="button" id="weekdayAdd" data-i="create.dayAdd"></button></div>
-          <div class="chips" id="weekdayChips"></div>
-          <label class="field"><span data-i="create.repUntil"></span><input name="repeatUntil" type="date"></label>
-        </div>
+        <label class="field"><span data-i="create.deadline">Iscrizioni chiuse</span>
+          <select name="signupHours">
+            <option value="0" data-i="create.deadline0"></option>
+            <option value="2" data-i="create.deadline2"></option>
+            <option value="4" data-i="create.deadline4"></option>
+            <option value="6" data-i="create.deadline6"></option>
+            <option value="12" data-i="create.deadline12"></option>
+            <option value="24" data-i="create.deadline24"></option>
+          </select>
+        </label>
+      </section>
+      <div class="create-actions">
+        <p class="err" id="formError" hidden></p>
+        <button class="btn primary wide" id="publishBtn" type="submit"><span data-i="create.publish"></span></button>
       </div>
-      <label class="field"><span data-i="create.where"></span>
-        <div class="pos">
-          <input name="place" id="placeInput" maxlength="90" data-ph="create.wherePh" autocomplete="off" required>
-          <div class="sugg" id="placeSugg" hidden></div>
-        </div>
-        <button class="tiny left" id="createNearBtn" type="button" data-i="place.near"></button>
-      </label>
-      <label class="field"><span>In breve (max 140)</span><textarea name="short" rows="2" maxlength="140" data-ph="Due righe per far capire subito di cosa si tratta" autocomplete="off"></textarea>
-        <span class="hint count-hint" id="shortCount">0/140</span>
-      </label>
-      <label class="field"><span data-i="create.desc"></span><textarea name="description" rows="3" maxlength="500" data-ph="create.descPh" autocomplete="off"></textarea></label>
-      <div class="field">
-        <span>Prezzo</span>
-        <div class="chips pick" id="pricePick">
-          <button class="chip on" type="button" data-price="gratis">Gratis</button>
-          <button class="chip" type="button" data-price="pagamento">A pagamento</button>
-          <button class="chip" type="button" data-price="offerta">Offerta libera</button>
-          <button class="chip" type="button" data-price="consumo">Consumo obbligatorio</button>
-          <button class="chip" type="button" data-price="arci">Tessera ARCI</button>
-        </div>
-        <input type="hidden" name="price" id="priceValue" value="gratis">
-      </div>
-      <div class="field">
-        <span>Dove si svolge</span>
-        <div class="chips pick" id="onlinePick">
-          <button class="chip on" type="button" data-online="0">Di persona</button>
-          <button class="chip" type="button" data-online="1">Online</button>
-        </div>
-        <input type="hidden" name="online" id="onlineValue" value="0">
-      </div>
-      <p class="sec-t" data-i="create.secMood">Come sarà</p>
-      <div class="field">
-        <span data-i="create.vibe">Che aria si respira</span>
-        <div class="chips pick" id="vibePick">
-          <button class="chip" type="button" data-vibe="calmo">Calmo</button>
-          <button class="chip" type="button" data-vibe="sociale">Sociale</button>
-          <button class="chip" type="button" data-vibe="vivace">Vivace</button>
-          <button class="chip" type="button" data-vibe="avventura">Avventuroso</button>
-        </div>
-        <input type="hidden" name="vibe" id="vibeValue" value="">
-      </div>
-      <div class="field">
-        <span data-i="create.comfort">Quanto è impegnativo</span>
-        <div class="chips pick" id="comfortPick">
-          <button class="chip" type="button" data-comfort="comodo">Facile</button>
-          <button class="chip" type="button" data-comfort="medio">Medio</button>
-          <button class="chip" type="button" data-comfort="osa">Impegnativo</button>
-        </div>
-        <p class="hint" id="comfortHint">Facile: senza sforzo. Medio: serve un po' di impegno. Impegnativo: ti mette alla prova. Lo vedono anche gli altri prima di partecipare.</p>
-        <input type="hidden" name="comfort" id="comfortValue" value="">
-      </div>
-      <p class="sec-t" data-i="create.secWho">Chi può partecipare</p>
-      <div class="row">
-        <label class="field"><span data-i="create.capacityTitle">Numero partecipanti</span><input name="capacity" type="number" min="2" max="500" value="12" inputmode="numeric"></label>
-        <label class="field"><span data-i="create.host"></span><input name="host" maxlength="40" data-ph="create.host"></label>
-      </div>
-      <label class="field"><span data-i="create.age">Fascia d'età</span>
-        <div class="ageslide" id="ageSlide">
-          <div class="ageslide-track"><b id="ageFill"></b></div>
-          <input type="range" id="ageMin" min="18" max="90" step="1" value="18" aria-label="Età minima">
-          <input type="range" id="ageMax" min="18" max="90" step="1" value="90" aria-label="Età massima">
-        </div>
-        <span class="hint" id="ageHint" data-i="create.ageHint"></span>
-      </label>
-      <label class="field"><span data-i="create.accessTitle">Chi può entrare</span>
-        <select name="access">
-          <option value="verified" data-i="create.accessVerified"></option>
-          <option value="invite" data-i="create.accessInvite"></option>
-        </select>
-      </label>
-      <label class="field"><span data-i="create.approvalTitle">Chi si può aggiungere</span>
-        <select name="approval">
-          <option value="0" data-i="create.approvalAll"></option>
-          <option value="1" data-i="create.approvalMine"></option>
-        </select>
-      </label>
-      <p class="sec-t" data-i="create.secWhen">Quando chiudono le iscrizioni</p>
-      <label class="field"><span data-i="create.deadline">Iscrizioni chiuse</span>
-        <select name="signupHours">
-          <option value="0" data-i="create.deadline0"></option>
-          <option value="2" data-i="create.deadline2"></option>
-          <option value="4" data-i="create.deadline4"></option>
-          <option value="6" data-i="create.deadline6"></option>
-          <option value="12" data-i="create.deadline12"></option>
-          <option value="24" data-i="create.deadline24"></option>
-        </select>
-      </label>
-      <p class="err" id="formError" hidden></p>
-      <button class="btn primary wide" id="publishBtn" type="submit"><span data-i="create.publish"></span></button>
     </form>
   </div>
 </div>
@@ -791,7 +807,7 @@
         <p class="body">Premi il pulsante <b>Crea</b> nella home oppure il + al centro in basso.</p>
         <p class="body">Scegli titolo, fotografie (fino a tre), categoria e attività, data e ora, luogo, un testo breve e la descrizione. Puoi ripetere l'evento in più giorni di fila, in giorni scelti oppure ogni settimana.</p>
         <p class="body">Decidi il prezzo (gratis, a pagamento, offerta libera, consumo obbligatorio o tessera ARCI), se è di persona o online, che aria si respira e quanto osa chi partecipa: lo vedono anche gli altri prima di partecipare.</p>
-        <p class="body">In «Chi può partecipare» scegli il numero massimo di partecipanti, la fascia d'età con due cursori (agli estremi vale per tutti), «Chi può entrare» (solo persone verificate oppure solo su invito, con indirizzo nascosto), «Chi si può aggiungere» (chiunque oppure solo chi approvi tu) e quando chiudono le iscrizioni.</p>
+        <p class="body">In «Chi può partecipare» scegli il numero massimo di partecipanti, scrivi l'età minima e massima (da 18 a 90 anni vale per tutti), «Chi può entrare» (solo persone verificate oppure solo su invito, con indirizzo nascosto), «Chi si può aggiungere» (chiunque oppure solo chi approvi tu) e quando chiudono le iscrizioni.</p>
         <p class="body">Quando lo pubblichi, chi ha gli avvisi attivi riceve una notifica. Se annulli un evento, chi si era iscritto lo viene a sapere.</p>
       </div>
 
@@ -1835,6 +1851,6 @@
 </div>
 
 <div class="toast" id="toast" hidden></div>
-<script src="/app.min.js?v=736" defer></script>
+<script src="/app.min.js?v=738" defer></script>
 </body>
 </html>

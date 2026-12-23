@@ -3715,3 +3715,129 @@ body.has-sheet{overflow:hidden!important;overscroll-behavior:none}
 @media (min-width:900px){
   .photo-album-sheet .sheet-in{border-radius:24px;border-bottom:1px solid var(--line)}
 }
+
+/* ================= v737: Crea evento compatto, organizzato in blocchi ================= */
+#create .sheet-in{
+  max-width:540px;padding:14px 14px 0;color-scheme:dark;
+  background:radial-gradient(120% 70% at 100% 0%,rgba(215,255,62,.085),transparent 44%),linear-gradient(180deg,#0d0e0a 0%,#090a07 100%);
+  border-color:#22261b;
+}
+#create .x{top:10px;right:10px;width:32px;height:32px;font-size:18px;background:#14160f;border:1px solid #272b1f;color:#c7cdb8}
+#createTitle{font-size:23px;line-height:1.1;letter-spacing:-.025em;margin:2px 40px 0 0;color:#f0ffa6}
+#createSub{font-size:12.5px;line-height:1.35;color:#9aa18b;margin:4px 0 11px}
+#createForm{display:flex;flex-direction:column;gap:8px}
+#create .cb{
+  position:relative;padding:11px 11px 10px;border:1px solid #23271c;border-radius:17px;
+  background:linear-gradient(160deg,rgba(255,255,255,.03),rgba(255,255,255,.006));
+}
+#create .cb-head{
+  display:flex;align-items:center;gap:8px;margin:0 0 9px;line-height:1.2;
+  font-size:11.5px;font-weight:850;letter-spacing:.06em;text-transform:uppercase;color:#dfff86;
+}
+#create .cb-head::before{content:"";width:4px;height:12px;border-radius:2px;background:var(--lime);box-shadow:0 0 8px rgba(215,255,62,.45);flex:0 0 auto}
+#create .field{margin:0 0 9px;min-width:0}
+#create .cb>*:last-child,#create .rep-box>*:last-child,#create .cb>.row:last-child .field{margin-bottom:0}
+#create .field>span:first-child{
+  display:block;margin:0 0 5px;font-size:10.5px;line-height:1.25;font-weight:750;
+  letter-spacing:.045em;text-transform:uppercase;color:#9ca38a;
+}
+#create .field input,#create .field select,#create .field textarea{
+  width:100%;min-width:0;padding:10px 11px;border:1px solid #2a2e21;border-radius:11px;
+  background:#090a07;color:#f1f4e7;font-size:14.5px;line-height:1.35;box-shadow:none;
+}
+#create .field input:focus,#create .field select:focus,#create .field textarea:focus{
+  outline:0;border-color:rgba(215,255,62,.55);background:#0c0e08;box-shadow:0 0 0 2px rgba(215,255,62,.09);
+}
+#create .field input::placeholder,#create .field textarea::placeholder{color:#646b5b;opacity:1}
+#create .field textarea{resize:none;height:auto;min-height:0;overflow:hidden;padding:10px 11px;line-height:1.42}
+#create textarea[name="short"]{min-height:62px}
+#create textarea[name="description"]{min-height:84px}
+#create .row{gap:8px;align-items:flex-start}
+#create .row .field{min-width:0}
+#create .hint{font-size:10.5px;line-height:1.35;color:#878e78;margin-top:4px}
+#create .act-hint{margin:-3px 0 9px}
+#create .count-hint{display:block;margin:4px 0 0;text-align:right;font-size:10px;color:#7a816c}
+
+/* tendina attività, più compatta */
+#create .act-field input{padding-right:38px}
+#create .act-arrow{right:3px;width:30px;height:30px;font-size:16px;border-radius:8px;color:#c9ef71}
+#create .act-drop{width:315px;max-width:calc(100vw - 48px);max-height:220px;padding:6px;gap:4px;border-radius:12px;border-color:#2f3325;background:#0c0d09;box-shadow:0 12px 28px rgba(0,0,0,.6)}
+#create .act-grp{margin:6px 2px 2px;font-size:9.5px;letter-spacing:.06em;color:#aeb87d}
+#create .act-opt{padding:6px 8px;border-radius:8px;font-size:11.5px;line-height:1.25;border-color:#25291d;background:#11130d;color:#e6eadd}
+#create .act-none{padding:7px 5px;font-size:11.5px;color:#989f87}
+
+/* foto evento: riquadro compatto */
+#create #evPhotosField .evphotos{gap:6px;margin:0 0 6px}
+#create .evphotos .ph{width:58px;height:58px;border-radius:11px;border-color:#2b2f22;background:#0a0b08}
+#create .evphotos .ph button{top:2px;right:2px;width:19px;height:19px;font-size:12px}
+#create .evphotos .ph .ph-n{left:3px;bottom:3px;font-size:9.5px;padding:1px 5px}
+#create .photopick{margin-top:0;padding:8px 9px;gap:9px;border:1px dashed #353b2b;border-radius:13px;background:#0a0b08}
+#create .photopick:active{background:#12150c}
+#create .pp-plus{flex:0 0 34px;width:34px;height:34px;border-radius:10px;font-size:20px;background:#171b0e;border-color:#394126;color:var(--lime)}
+#create .pp-t{gap:1px}
+#create .pp-t b{font-size:12.5px;font-weight:750;color:#edf3df;line-height:1.25}
+#create .pp-t i{font-size:10.5px;line-height:1.3;color:#858c76;opacity:1}
+#create #evPhotosField .hint{display:block;margin-top:5px}
+
+/* scelte rapide */
+#create .chips{gap:6px;margin:0}
+#create .chips .chip,#create .chips.pick .chip{
+  margin:0;padding:7px 10px;border:1px solid #303526;border-radius:999px;
+  background:#0b0c09;color:#d7dccb;font-size:11.5px;font-weight:650;line-height:1.15;
+}
+#create .chips .chip.on,#create .chips.pick .chip.on{background:var(--lime);border-color:var(--lime);color:#0b0f00;font-weight:800;box-shadow:0 3px 10px rgba(215,255,62,.14)}
+#create .chips .chip:active{transform:scale(.97)}
+
+/* quando e ripetizione */
+#create .rep-box{margin-top:2px;padding-top:9px;border-top:1px solid rgba(255,255,255,.06)}
+#create .rep-box .field{margin-bottom:8px}
+#create .rep-box .pos{gap:6px;align-items:center}
+#create .rep-box .pos input[type="date"],#create .rep-box .pos input[type="time"],#create .rep-box .pos select{flex:1 1 0;width:auto;min-width:0}
+#create .rep-box .pos .tiny{flex:0 0 auto;padding:8px 10px;border:1px solid #303526;border-radius:10px;background:#0b0c09;color:#dce8b8;font-size:11px;line-height:1.15;white-space:nowrap}
+#create .check{margin:5px 0 7px;gap:7px;font-size:11.5px;line-height:1.3;color:#a6ad97}
+#create .check input{width:15px;height:15px;margin:0;accent-color:var(--lime)}
+#create .rr{gap:8px;padding:6px 0}
+#create .rr span{font-size:12px;color:#dde3cf}
+#create .rr input[type="time"]{padding:6px 7px;font-size:12px;border-radius:9px;border-color:#2a2e21;background:#090a07;color:#f1f4e7}
+
+/* luogo */
+#create #createNearBtn{
+  display:inline-flex;align-items:center;gap:5px;margin-top:6px;padding:5px 9px;width:auto;
+  border:1px solid rgba(215,255,62,.24);border-radius:999px;background:rgba(215,255,62,.06);
+  color:#dcff7c;font-size:10.5px;font-weight:700;line-height:1.2;text-align:left;
+}
+#create #createNearBtn:active{background:rgba(215,255,62,.13)}
+
+/* numero partecipanti e fascia d'età: si scrivono nei riquadri */
+#create .age-row{display:flex;align-items:center;gap:7px}
+#create .age-box{
+  flex:1 1 0;min-width:0;height:44px;display:flex;align-items:center;gap:7px;padding:0 10px;
+  border:1px solid #2a2e21;border-radius:11px;background:#090a07;
+}
+#create .age-box:focus-within{border-color:rgba(215,255,62,.55);background:#0c0e08;box-shadow:0 0 0 2px rgba(215,255,62,.09)}
+#create .age-box i{
+  flex:0 0 auto;font-style:normal;font-size:10px;font-weight:800;letter-spacing:.05em;
+  text-transform:uppercase;color:#8e967c;
+}
+#create .age-box input{
+  flex:1 1 0;width:100%;min-width:0;height:100%;padding:0;border:0;border-radius:0;
+  background:transparent;box-shadow:none;appearance:textfield;-moz-appearance:textfield;
+  text-align:right;font-size:17px;font-weight:800;color:#f4f8e8;
+}
+#create .age-box input:focus{outline:0;border:0;box-shadow:none;background:transparent}
+#create .age-box input::-webkit-outer-spin-button,#create .age-box input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+#create .age-sep{flex:0 0 10px;width:10px;height:1px;border-radius:1px;background:#3b402f}
+
+/* pubblica sempre a portata di pollice */
+#create .create-actions{
+  position:sticky;bottom:0;z-index:7;margin:2px -14px 0;
+  padding:8px 14px calc(13px + var(--safe));
+  background:linear-gradient(180deg,#0c0d09,#090a07);
+  border-top:1px solid rgba(255,255,255,.06);box-shadow:0 -12px 24px rgba(9,10,7,.6);
+}
+#create #formError{margin:0 0 7px;padding:8px 10px;border-radius:10px;font-size:12px;line-height:1.3}
+#create #publishBtn{height:46px;padding:0 16px;border-radius:14px;font-size:14px;letter-spacing:.01em;font-weight:800;box-shadow:0 8px 22px rgba(215,255,62,.16)}
+@media (min-width:720px){
+  #create .sheet-in{max-width:620px;padding:20px 22px 0;border-radius:24px;border-bottom:1px solid #22261b}
+  #create .create-actions{margin:2px -22px 0;padding:8px 22px 16px}
+}

@@ -5,7 +5,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "736";
+const VERSION = "738";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -446,7 +446,11 @@ function tuneFields(root) {
     const fit = () => {
       if (!ta.offsetParent) return;
       ta.style.height = "auto";
-      ta.style.height = Math.max(132, Math.min(460, ta.scrollHeight + 4)) + "px";
+      // nel modulo "Crea evento" i campi di testo sono più bassi, per tenere tutto compatto
+      const inCrea = ta.closest("#create");
+      const min = inCrea ? (ta.name === "short" ? 64 : 84) : 132;
+      const max = inCrea ? 160 : 460;
+      ta.style.height = Math.max(min, Math.min(max, ta.scrollHeight + 4)) + "px";
     };
     ta.addEventListener("input", fit);
     fit();
@@ -2272,21 +2276,29 @@ function ageWho(ev) {
 
 const AGE_LO = 18, AGE_HI = 90;
 
-function paintAge() {
-  const lo = $("#ageMin"), hi = $("#ageMax"), fill = $("#ageFill"), hint = $("#ageHint");
+function paintAge(normalize = true) {
+  const lo = $("#ageMin"), hi = $("#ageMax"), hint = $("#ageHint");
   if (!lo || !hi) return;
-  let a = Number(lo.value), b = Number(hi.value);
-  if (a > b - 1) { a = Math.min(a, b - 1); lo.value = String(a); }
-  if (b < a + 1) { b = Math.max(b, a + 1); hi.value = String(b); }
-  const span = AGE_HI - AGE_LO;
-  if (fill) {
-    fill.style.left = `${((a - AGE_LO) / span) * 100}%`;
-    fill.style.width = `${((b - a) / span) * 100}%`;
+  let a = lo.value === "" ? NaN : Number(lo.value);
+  let b = hi.value === "" ? NaN : Number(hi.value);
+  if (normalize) {
+    if (!Number.isFinite(a)) a = AGE_LO;
+    if (!Number.isFinite(b)) b = AGE_HI;
+    a = Math.max(AGE_LO, Math.min(AGE_HI, Math.round(a)));
+    b = Math.max(AGE_LO, Math.min(AGE_HI, Math.round(b)));
+    if (a > b) [a, b] = [b, a];
+    lo.value = String(a);
+    hi.value = String(b);
   }
   if (hint) {
-    const ev = { ageMin: a > AGE_LO ? a : null, ageMax: b < AGE_HI ? b : null };
-    // sotto il cursore si leggono sempre i due numeri scelti
-    hint.textContent = ev.ageMin || ev.ageMax ? t("age.span", { a, b }) : t("age.all");
+    if (!Number.isFinite(a) || !Number.isFinite(b)) {
+      hint.textContent = t("create.ageHint");
+      return;
+    }
+    const aa = Math.max(AGE_LO, Math.min(AGE_HI, Math.round(Math.min(a, b))));
+    const bb = Math.max(AGE_LO, Math.min(AGE_HI, Math.round(Math.max(a, b))));
+    const ev = { ageMin: aa > AGE_LO ? aa : null, ageMax: bb < AGE_HI ? bb : null };
+    hint.textContent = ev.ageMin || ev.ageMax ? t("age.span", { a: aa, b: bb }) : t("age.all");
   }
 }
 
@@ -5264,7 +5276,7 @@ const HELP = {
   "crea.luogo": { t: "Luogo", g: "crea", s: "Scegli il luogo dell'evento. Con Portami lì chi partecipa può aprire direttamente il navigatore e raggiungerlo." },
   "crea.descrizione": { t: "Descrizione", g: "crea", s: "Scrivi una breve descrizione: cosa farete, cosa portare e quello che serve per stare bene insieme." },
   "crea.partecipanti": { t: "Numero di partecipanti", g: "crea", s: "Puoi stabilire il numero di partecipanti. Una volta pubblicato, gli altri utenti potranno scoprirlo e partecipare secondo le condizioni che hai stabilito." },
-  "crea.eta": { t: "Fascia d'età", g: "crea", s: "Scegli la fascia d'età con due cursori: agli estremi vale per tutti." },
+  "crea.eta": { t: "Fascia d'età", g: "crea", s: "Scrivi l'età minima e massima: da 18 a 90 anni vale per tutti." },
   "crea.accesso": { t: "Requisiti di accesso", g: "crea", s: "Scegli chi può entrare all'evento: solo persone verificate oppure solo su invito, con indirizzo nascosto." },
   "crea.approvazione": { t: "Modalità di approvazione", g: "crea", s: "Scegli chi può aggiungersi: chiunque oppure solo chi approvi tu." },
   "crea.scadenza": { t: "Scadenza delle iscrizioni", g: "crea", s: "Puoi stabilire la scadenza delle iscrizioni: dopo quel momento non si entra più, secondo le condizioni che hai scelto." },
@@ -10702,8 +10714,12 @@ function bind() {
   }
   const ageLoEl = $("#ageMin"), ageHiEl = $("#ageMax");
   if (ageLoEl && ageHiEl) {
-    ageLoEl.oninput = paintAge;
-    ageHiEl.oninput = paintAge;
+    ageLoEl.oninput = () => paintAge(false);
+    ageHiEl.oninput = () => paintAge(false);
+    ageLoEl.onchange = () => paintAge(true);
+    ageHiEl.onchange = () => paintAge(true);
+    ageLoEl.onblur = () => paintAge(true);
+    ageHiEl.onblur = () => paintAge(true);
     paintAge();
   }
   $("#regForm").onsubmit = submitRegister;
@@ -17034,7 +17050,7 @@ const T710 = {
   "nella home oppure il + al centro in basso.": ["button on the home page or the + at the bottom center.","botón en la página de inicio o el + en la parte inferior central.","botão na página inicial ou o + na parte inferior central."],
   "Scegli titolo, fotografie (fino a tre), categoria e attività, data e ora, luogo, un testo breve e la descrizione. Puoi ripetere l'evento in più giorni di fila, in giorni scelti oppure ogni settimana.": ["Choose a title, photos (up to three), category and activity, date and time, place, a short text and the description. You can repeat the event over several days in a row, on chosen days or every week.","Elige título, fotografías (hasta tres), categoría y actividad, fecha y hora, lugar, un texto breve y la descripción. Puedes repetir el evento en varios días seguidos, en días elegidos o cada semana.","Escolha título, fotos (até três), categoria e atividade, data e hora, local, um texto curto e a descrição. Você pode repetir o evento em vários dias seguidos, em dias escolhidos ou toda semana."],
   "Decidi il prezzo (gratis, a pagamento, offerta libera, consumo obbligatorio o tessera ARCI), se è di persona o online, che aria si respira e quanto osa chi partecipa: lo vedono anche gli altri prima di partecipare.": ["Decide the price (free, paid, pay what you want, mandatory consumption or ARCI card), whether it is in person or online, the mood and how bold the event is: others see it too before participating.","Decide el precio (gratis, de pago, oferta libre, consumo obligatorio o tarjeta ARCI), si es presencial u online, qué ambiente se respira y cuánto se atreve: los demás también lo ven antes de participar.","Decida o preço (grátis, pago, oferta livre, consumo obrigatório ou cartão ARCI), se é presencial ou online, o clima e quanto o evento ousa: os outros também veem antes de participar."],
-  "In «Chi può partecipare» scegli il numero massimo di partecipanti, la fascia d'età con due cursori (agli estremi vale per tutti), «Chi può entrare» (solo persone verificate oppure solo su invito, con indirizzo nascosto), «Chi si può aggiungere» (chiunque oppure solo chi approvi tu) e quando chiudono le iscrizioni.": ["Under «Who can join» choose the maximum number of participants, the age range with two sliders (at the ends it means everyone), «Who can get in» (verified people only or invite only, with a hidden address), «Who can join by themselves» (anyone or only those you approve) and when sign-ups close.","En «Quién puede participar» elige el número máximo de participantes, la franja de edad con dos controles (en los extremos vale para todos), «Quién puede entrar» (solo personas verificadas o solo por invitación, con dirección oculta), «Quién puede apuntarse» (cualquiera o solo quien tú apruebes) y cuándo cierran las inscripciones.","Em «Quem pode participar» escolha o número máximo de participantes, a faixa de idade com dois controles (nas pontas vale para todos), «Quem pode entrar» (apenas pessoas verificadas ou somente por convite, com endereço oculto), «Quem pode se inscrever» (qualquer pessoa ou apenas quem você aprovar) e quando fecham as inscrições."],
+  "In «Chi può partecipare» scegli il numero massimo di partecipanti, scrivi l'età minima e massima (da 18 a 90 anni vale per tutti), «Chi può entrare» (solo persone verificate oppure solo su invito, con indirizzo nascosto), «Chi si può aggiungere» (chiunque oppure solo chi approvi tu) e quando chiudono le iscrizioni.": ["Under «Who can join» choose the maximum number of participants, type the minimum and maximum age (18 to 90 means everyone), «Who can get in» (verified people only or invite only, with a hidden address), «Who can join by themselves» (anyone or only those you approve) and when sign-ups close.","En «Quién puede participar» elige el número máximo de participantes, escribe la edad mínima y máxima (de 18 a 90 años vale para todos), «Quién puede entrar» (solo personas verificadas o solo por invitación, con dirección oculta), «Quién puede apuntarse» (cualquiera o solo quien tú apruebes) y cuándo cierran las inscripciones.","Em «Quem pode participar» escolha o número máximo de participantes, escreva a idade mínima e máxima (de 18 a 90 anos vale para todos), «Quem pode entrar» (apenas pessoas verificadas ou somente por convite, com endereço oculto), «Quem pode se inscrever» (qualquer pessoa ou apenas quem você aprovar) e quando fecham as inscrições."],
   "La mappa mostra gli eventi intorno a te e le persone che hanno scelto di mostrarsi in zona. Tocca un segnaposto per vedere l'evento, chi partecipa o il profilo di chi è in zona.": ["The map shows events around you and people who chose to show themselves in the area. Tap a pin to see the event, who is attending or the profile of who is in the area.","El mapa muestra los eventos a tu alrededor y las personas que han elegido mostrarse en la zona. Toca un marcador para ver el evento, quién participa o el perfil de quien está en la zona.","O mapa mostra os eventos ao seu redor e as pessoas que escolheram aparecer na área. Toque em um marcador para ver o evento, quem participa ou o perfil de quem está na área."],
   "Puoi filtrare gli eventi da vedere: tutti, solo i preferiti, quelli che scegli tu o solo quelli in linea con i tuoi interessi. Con": ["You can filter the events to see: all, only favourites, the ones you choose or only those matching your interests. With","Puedes filtrar los eventos para ver: todos, solo los favoritos, los que elijas tú o solo los que coincidan con tus intereses. Con","Pode filtrar os eventos para ver: todos, apenas os favoritos, aqueles que você escolher ou apenas os que combinam com seus interesses. Com"],
   "Mostrami sulla mappa": ["Show me on the map","Muéstrame en el mapa","Mostre-me no mapa"],
@@ -17059,7 +17075,7 @@ const T710 = {
   "Aggiungi fino a tre fotografie del tuo evento: si vedono nella scheda e nella community.": ["Add up to three photos of your event: they appear on the event page and in the community.","Añade hasta tres fotografías de tu evento: se ven en la ficha y en la comunidad.","Adicione até três fotos do seu evento: elas aparecem na ficha e na comunidade."],
   "Scegli quando si svolge l'evento. Puoi ripeterlo in più giorni di fila, in giorni scelti oppure ogni settimana.": ["Choose when the event takes place. You can repeat it over several days in a row, on chosen days or every week.","Elige cuándo se celebra el evento. Puedes repetirlo en varios días seguidos, en días elegidos o cada semana.","Escolha quando o evento acontece. Você pode repeti-lo em vários dias seguidos, em dias escolhidos ou toda semana."],
   "Fascia d'età": ["Age range","Franja de edad","Faixa de idade"],
-  "Scegli la fascia d'età con due cursori: agli estremi vale per tutti.": ["Choose the age range with two sliders: at the ends it means everyone.","Elige la franja de edad con dos controles: en los extremos vale para todos.","Escolha a faixa de idade com dois controles: nas pontas vale para todos."],
+  "Scrivi l'età minima e massima: da 18 a 90 anni vale per tutti.": ["Type the minimum and maximum age: 18 to 90 years means everyone.","Escribe la edad mínima y máxima: de 18 a 90 años vale para todos.","Escreva a idade mínima e máxima: de 18 a 90 anos vale para todos."],
   "Scegli chi può entrare all'evento: solo persone verificate oppure solo su invito, con indirizzo nascosto.": ["Choose who can get into the event: verified people only or invite only, with a hidden address.","Elige quién puede entrar al evento: solo personas verificadas o solo por invitación, con dirección oculta.","Escolha quem pode entrar no evento: apenas pessoas verificadas ou somente por convite, com endereço oculto."],
   "Scegli chi può aggiungersi: chiunque oppure solo chi approvi tu.": ["Choose who can join: anyone or only those you approve.","Elige quién puede apuntarse: cualquiera o solo quien tú apruebes.","Escolha quem pode se inscrever: qualquer pessoa ou apenas quem você aprovar."],
   "Qui trovi gli eventi conclusi degli ultimi due mesi: puoi vedere chi ha partecipato, le foto e lasciare una valutazione. Solo chi c'era può mettere le stelle e il pollice.": ["Here you find completed events from the last two months: you can see who took part, the photos and leave a rating. Only those who were there can give stars and a thumb.","Aquí encuentras los eventos concluidos de los últimos dos meses: puedes ver quién participó, las fotos y dejar una valoración. Solo quien estuvo puede poner las estrellas y el pulgar.","Aqui você encontra os eventos concluídos dos últimos dois meses: pode ver quem participou, as fotos e deixar uma avaliação. Só quem estava pode dar as estrelas e o polegar."],

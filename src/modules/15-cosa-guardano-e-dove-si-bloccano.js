@@ -38,21 +38,29 @@ function ageWho(ev) {
 
 const AGE_LO = 18, AGE_HI = 90;
 
-function paintAge() {
-  const lo = $("#ageMin"), hi = $("#ageMax"), fill = $("#ageFill"), hint = $("#ageHint");
+function paintAge(normalize = true) {
+  const lo = $("#ageMin"), hi = $("#ageMax"), hint = $("#ageHint");
   if (!lo || !hi) return;
-  let a = Number(lo.value), b = Number(hi.value);
-  if (a > b - 1) { a = Math.min(a, b - 1); lo.value = String(a); }
-  if (b < a + 1) { b = Math.max(b, a + 1); hi.value = String(b); }
-  const span = AGE_HI - AGE_LO;
-  if (fill) {
-    fill.style.left = `${((a - AGE_LO) / span) * 100}%`;
-    fill.style.width = `${((b - a) / span) * 100}%`;
+  let a = lo.value === "" ? NaN : Number(lo.value);
+  let b = hi.value === "" ? NaN : Number(hi.value);
+  if (normalize) {
+    if (!Number.isFinite(a)) a = AGE_LO;
+    if (!Number.isFinite(b)) b = AGE_HI;
+    a = Math.max(AGE_LO, Math.min(AGE_HI, Math.round(a)));
+    b = Math.max(AGE_LO, Math.min(AGE_HI, Math.round(b)));
+    if (a > b) [a, b] = [b, a];
+    lo.value = String(a);
+    hi.value = String(b);
   }
   if (hint) {
-    const ev = { ageMin: a > AGE_LO ? a : null, ageMax: b < AGE_HI ? b : null };
-    // sotto il cursore si leggono sempre i due numeri scelti
-    hint.textContent = ev.ageMin || ev.ageMax ? t("age.span", { a, b }) : t("age.all");
+    if (!Number.isFinite(a) || !Number.isFinite(b)) {
+      hint.textContent = t("create.ageHint");
+      return;
+    }
+    const aa = Math.max(AGE_LO, Math.min(AGE_HI, Math.round(Math.min(a, b))));
+    const bb = Math.max(AGE_LO, Math.min(AGE_HI, Math.round(Math.max(a, b))));
+    const ev = { ageMin: aa > AGE_LO ? aa : null, ageMax: bb < AGE_HI ? bb : null };
+    hint.textContent = ev.ageMin || ev.ageMax ? t("age.span", { a: aa, b: bb }) : t("age.all");
   }
 }
 
