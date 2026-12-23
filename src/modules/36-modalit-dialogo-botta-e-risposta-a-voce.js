@@ -218,15 +218,8 @@ function renderVoice() {
 // al posto loro va un punto e la frase dopo riparte con la maiuscola.
 // Orari e link restano interi.
 function senzaDuePunti(t) {
-  let s = String(t || "");
-  if (s.indexOf(":") < 0) return s;
-  s = s.replace(/(\d):(\d)/g, "$1\u0001$2").replace(/(\d):(?=\D|$)/g, "$1\u0001");
-  s = s.replace(/(https?):(?=\/|$)/gi, "$1\u0002").replace(/:\/\//g, "\u0002//");
-  s = s.replace(/([.!?…])\s*:\s*/g, "$1 ");
-  s = s.replace(/\s*:\s*/g, ". ");
-  s = s.replace(/\. (?!https?\b)([a-zà-öø-ÿ])/g, (m, c) => ". " + c.toUpperCase());
-  s = s.replace(/\.\s+\./g, ".").replace(/^\.\s*/, "").trim();
-  return s.replace(/\u0001/g, ":").replace(/\u0002/g, ":");
+  // i due punti usati come pausa diventano una virgola; orari e link restano interi
+  return pausaConVirgola(t);
 }
 
 // le righe-istruzione (AZIONE=, NAVIGA=) non si leggono e non si dicono:

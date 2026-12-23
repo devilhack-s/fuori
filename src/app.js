@@ -5,7 +5,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "725";
+const VERSION = "728";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -7098,9 +7098,22 @@ function domandeGiuste(t) {
   return pezzi.join("");
 }
 
+// i due punti a metà frase sono una pausa: al loro posto va una virgola.
+// Orari (20:30) e link restano interi.
+function pausaConVirgola(t) {
+  let s = String(t || "");
+  if (s.indexOf(":") < 0) return s;
+  s = s.replace(/(\d):(\d)/g, "$1\u0001$2").replace(/(\d):(?=\D|$)/g, "$1\u0001");
+  s = s.replace(/(https?):(?=\/|$)/gi, "$1\u0002").replace(/:\/\//g, "\u0002//");
+  s = s.replace(/([.!?…])\s*:\s*/g, "$1 ");
+  s = s.replace(/\s*:\s*/g, ", ");
+  s = s.replace(/\s+,/g, ",").replace(/,\s*,/g, ", ");
+  return s.replace(/\u0001/g, ":").replace(/\u0002/g, ":");
+}
+
 // solo i refusi visti davvero: niente regole larghe che rovinano parole giuste
 function paroleGiuste(t) {
-  let s = String(t || "");
+  let s = pausaConVirgola(t);
   for (const [cerca, metti] of FRASI_STORTE) s = s.replace(cerca, metti);
   return s;
 }
@@ -7925,15 +7938,8 @@ function renderVoice() {
 // al posto loro va un punto e la frase dopo riparte con la maiuscola.
 // Orari e link restano interi.
 function senzaDuePunti(t) {
-  let s = String(t || "");
-  if (s.indexOf(":") < 0) return s;
-  s = s.replace(/(\d):(\d)/g, "$1\u0001$2").replace(/(\d):(?=\D|$)/g, "$1\u0001");
-  s = s.replace(/(https?):(?=\/|$)/gi, "$1\u0002").replace(/:\/\//g, "\u0002//");
-  s = s.replace(/([.!?…])\s*:\s*/g, "$1 ");
-  s = s.replace(/\s*:\s*/g, ". ");
-  s = s.replace(/\. (?!https?\b)([a-zà-öø-ÿ])/g, (m, c) => ". " + c.toUpperCase());
-  s = s.replace(/\.\s+\./g, ".").replace(/^\.\s*/, "").trim();
-  return s.replace(/\u0001/g, ":").replace(/\u0002/g, ":");
+  // i due punti usati come pausa diventano una virgola; orari e link restano interi
+  return pausaConVirgola(t);
 }
 
 // le righe-istruzione (AZIONE=, NAVIGA=) non si leggono e non si dicono:
@@ -12464,20 +12470,20 @@ function paintMoodSay() {
 
 /* ---------- v594: la mascotte al posto della scritta AI ---------- */
 const MASCOT_LINES = [
-  "Dimmi cosa ti va di fare: ti trovo qualcosa vicino a te.",
+  "Dimmi cosa ti va di fare, ti trovo qualcosa vicino a te.",
   "Hai voglia di uscire? Ti mostro gli eventi di oggi.",
-  "C'è qualcosa che fa per te, vicino a te: vuoi che te lo mostri?",
+  "C'è qualcosa che fa per te, vicino a te, vuoi che te lo mostri?",
   "Cerchi compagnia per stasera? Posso cercarti qualcosa.",
-  "Dimmi che tipo di giornata vuoi: ti propongo io qualcosa.",
+  "Dimmi che tipo di giornata vuoi, ti propongo io qualcosa.",
   "Vuoi provare qualcosa di nuovo o rimettere qualcosa che ti piaceva?",
 ];
 
 function mascotteOra() {
   const h = new Date().getHours();
-  if (h >= 5 && h < 12) return "Buongiorno: oggi che tipo di giornata vuoi?";
-  if (h >= 12 && h < 18) return "Buon pomeriggio: ti va di fare qualcosa oggi?";
+  if (h >= 5 && h < 12) return "Buongiorno, oggi che tipo di giornata vuoi?";
+  if (h >= 12 && h < 18) return "Buon pomeriggio, ti va di fare qualcosa oggi?";
   if (h >= 18 && h < 23) return "Stasera hai voglia di uscire o di stare tranquillo?";
-  return "Ancora sveglio: domani ti va di fare qualcosa?";
+  return "Ancora sveglio, domani ti va di fare qualcosa?";
 }
 
 let mascotTimer = 0;
@@ -12727,7 +12733,7 @@ function mascotteRispondi(si) {
   if (mascotViciniStato === "no") {
     toast(mascotScegliFrase("vuoto"));
   } else {
-    toast("Guarda la lista: gli eventi della zona sono lì.");
+    toast("Guarda la lista, gli eventi della zona sono lì.");
   }
   const box = $("#list");
   if (box) box.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -12789,12 +12795,12 @@ const MASCOT_GIRO = {
   uno: [
     "C'è un evento qui vicino. Vuoi vederlo?",
     "Ho trovato un evento qui vicino. Lo apriamo?",
-    "Un evento qui vicino: ti va di dare un'occhiata?",
+    "Un evento qui vicino, ti va di dare un'occhiata?",
   ],
   molti: [
     "Ci sono {n} eventi qui vicino. Vuoi vederli?",
     "Ho trovato {n} eventi qui vicino. Te li mostro?",
-    "{n} eventi qui vicino: dai un'occhiata?",
+    "{n} eventi qui vicino, dai un'occhiata?",
   ],
   filtro: [
     "Con questo filtro non esce niente. Toglielo e guarda tutta la zona.",
@@ -12806,7 +12812,7 @@ const MASCOT_GIRO = {
     "Ancora niente in programma qui. Lo creiamo insieme?",
   ],
   pos: [
-    "Non so dove sei: attiva la posizione e ti dico cosa c'è intorno.",
+    "Non so dove sei, attiva la posizione e ti dico cosa c'è intorno.",
     "Accendi la posizione e ti dico cosa c'è qui vicino.",
     "Mi serve la tua posizione per dirti cosa c'è qui intorno.",
   ],
@@ -12858,11 +12864,11 @@ const mfHintVisti = new Set();
 
 // una frase di contesto per i pannelli che si aprono davvero spesso
 const MF_HINT = {
-  create: "Qui decidi tu: nome, giorno e posto. Ci vuole un minuto.",
+  create: "Qui decidi tu, nome, giorno e posto. Ci vuole un minuto.",
   assistant: "Scrivimi che serata ti va e ti cerco qualcosa io.",
-  mapSheet: "Sposta la mappa: gli eventi vicini si accendono da soli.",
+  mapSheet: "Sposta la mappa, gli eventi vicini si accendono da soli.",
   fav: "Qui resta quello che hai messo da parte, senza fretta.",
-  register: "Bastano due dati e sei dentro: poi crei anche i tuoi eventi.",
+  register: "Bastano due dati e sei dentro, poi crei anche i tuoi eventi.",
 };
 
 /* v667: le frasi dipendono da quello che la mascotte ha verificato davvero.
@@ -12873,20 +12879,20 @@ const MF_HINT = {
 // di testo. Dicono solo quello che la mascotte ha verificato davvero.
 const MF_IDLE_PIENO = [
   "C'è qualcosa nella zona. Te lo mostro?",
-  "Ho guardato la zona: c'è qualcosa. Lo apriamo?",
+  "Ho guardato la zona, c'è qualcosa. Lo apriamo?",
   "Ci sono eventi in zona. Vuoi vederli?",
 ];
 
 const MF_IDLE_VUOTO = [
   "Qui non ci sono eventi, per ora. Ne vuoi creare uno tu?",
   "Nessun evento qui intorno adesso. Ti va di inventarne uno?",
-  "Ancora niente in programma qui. Possiamo rimediare: crealo tu.",
+  "Ancora niente in programma qui. Possiamo rimediare, crealo tu.",
 ];
 
 const MF_IDLE_NOTO = [
   "Non so dove sei. Attiva la posizione e ti dico cosa c'è.",
   "Mi serve la tua posizione per dirti cosa c'è qui intorno.",
-  "Accendi la posizione: così ti dico cosa c'è qui vicino.",
+  "Accendi la posizione, così ti dico cosa c'è qui vicino.",
 ];
 
 let mfIdleUltima = "";
@@ -14389,13 +14395,13 @@ const MV_COCCOLA = [
   "Mi hai fatto arrossire, lo sai?",
 ];
 const MV_POSTO = [
-  "Bel posto: mi ci trovo bene.",
+  "Bel posto, mi ci trovo bene.",
   "Qui si sta comodi, grazie.",
   "Mi hai messa in un angolo carino.",
 ];
 const MV_CIAO = [
   "Ciao! Sono io, la tua bussola.",
-  "Toccami: ti trovo qualcosa da fare.",
+  "Toccami, ti trovo qualcosa da fare.",
 ];
 
 let mvTocchi = [];

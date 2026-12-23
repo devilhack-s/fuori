@@ -16,13 +16,13 @@ const MV_COCCOLA = [
   "Mi hai fatto arrossire, lo sai?",
 ];
 const MV_POSTO = [
-  "Bel posto: mi ci trovo bene.",
+  "Bel posto, mi ci trovo bene.",
   "Qui si sta comodi, grazie.",
   "Mi hai messa in un angolo carino.",
 ];
 const MV_CIAO = [
   "Ciao! Sono io, la tua bussola.",
-  "Toccami: ti trovo qualcosa da fare.",
+  "Toccami, ti trovo qualcosa da fare.",
 ];
 
 let mvTocchi = [];

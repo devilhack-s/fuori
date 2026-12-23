@@ -242,7 +242,7 @@ function mascotteRispondi(si) {
   if (mascotViciniStato === "no") {
     toast(mascotScegliFrase("vuoto"));
   } else {
-    toast("Guarda la lista: gli eventi della zona sono lì.");
+    toast("Guarda la lista, gli eventi della zona sono lì.");
   }
   const box = $("#list");
   if (box) box.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -304,12 +304,12 @@ const MASCOT_GIRO = {
   uno: [
     "C'è un evento qui vicino. Vuoi vederlo?",
     "Ho trovato un evento qui vicino. Lo apriamo?",
-    "Un evento qui vicino: ti va di dare un'occhiata?",
+    "Un evento qui vicino, ti va di dare un'occhiata?",
   ],
   molti: [
     "Ci sono {n} eventi qui vicino. Vuoi vederli?",
     "Ho trovato {n} eventi qui vicino. Te li mostro?",
-    "{n} eventi qui vicino: dai un'occhiata?",
+    "{n} eventi qui vicino, dai un'occhiata?",
   ],
   filtro: [
     "Con questo filtro non esce niente. Toglielo e guarda tutta la zona.",
@@ -321,7 +321,7 @@ const MASCOT_GIRO = {
     "Ancora niente in programma qui. Lo creiamo insieme?",
   ],
   pos: [
-    "Non so dove sei: attiva la posizione e ti dico cosa c'è intorno.",
+    "Non so dove sei, attiva la posizione e ti dico cosa c'è intorno.",
     "Accendi la posizione e ti dico cosa c'è qui vicino.",
     "Mi serve la tua posizione per dirti cosa c'è qui intorno.",
   ],

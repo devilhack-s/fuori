@@ -12,11 +12,11 @@ const mfHintVisti = new Set();
 
 // una frase di contesto per i pannelli che si aprono davvero spesso
 const MF_HINT = {
-  create: "Qui decidi tu: nome, giorno e posto. Ci vuole un minuto.",
+  create: "Qui decidi tu, nome, giorno e posto. Ci vuole un minuto.",
   assistant: "Scrivimi che serata ti va e ti cerco qualcosa io.",
-  mapSheet: "Sposta la mappa: gli eventi vicini si accendono da soli.",
+  mapSheet: "Sposta la mappa, gli eventi vicini si accendono da soli.",
   fav: "Qui resta quello che hai messo da parte, senza fretta.",
-  register: "Bastano due dati e sei dentro: poi crei anche i tuoi eventi.",
+  register: "Bastano due dati e sei dentro, poi crei anche i tuoi eventi.",
 };
 
 /* v667: le frasi dipendono da quello che la mascotte ha verificato davvero.
@@ -27,20 +27,20 @@ const MF_HINT = {
 // di testo. Dicono solo quello che la mascotte ha verificato davvero.
 const MF_IDLE_PIENO = [
   "C'è qualcosa nella zona. Te lo mostro?",
-  "Ho guardato la zona: c'è qualcosa. Lo apriamo?",
+  "Ho guardato la zona, c'è qualcosa. Lo apriamo?",
   "Ci sono eventi in zona. Vuoi vederli?",
 ];
 
 const MF_IDLE_VUOTO = [
   "Qui non ci sono eventi, per ora. Ne vuoi creare uno tu?",
   "Nessun evento qui intorno adesso. Ti va di inventarne uno?",
-  "Ancora niente in programma qui. Possiamo rimediare: crealo tu.",
+  "Ancora niente in programma qui. Possiamo rimediare, crealo tu.",
 ];
 
 const MF_IDLE_NOTO = [
   "Non so dove sei. Attiva la posizione e ti dico cosa c'è.",
   "Mi serve la tua posizione per dirti cosa c'è qui intorno.",
-  "Accendi la posizione: così ti dico cosa c'è qui vicino.",
+  "Accendi la posizione, così ti dico cosa c'è qui vicino.",
 ];
 
 let mfIdleUltima = "";

@@ -301,9 +301,22 @@ function domandeGiuste(t) {
   return pezzi.join("");
 }
 
+// i due punti a metà frase sono una pausa: al loro posto va una virgola.
+// Orari (20:30) e link restano interi.
+function pausaConVirgola(t) {
+  let s = String(t || "");
+  if (s.indexOf(":") < 0) return s;
+  s = s.replace(/(\d):(\d)/g, "$1\u0001$2").replace(/(\d):(?=\D|$)/g, "$1\u0001");
+  s = s.replace(/(https?):(?=\/|$)/gi, "$1\u0002").replace(/:\/\//g, "\u0002//");
+  s = s.replace(/([.!?…])\s*:\s*/g, "$1 ");
+  s = s.replace(/\s*:\s*/g, ", ");
+  s = s.replace(/\s+,/g, ",").replace(/,\s*,/g, ", ");
+  return s.replace(/\u0001/g, ":").replace(/\u0002/g, ":");
+}
+
 // solo i refusi visti davvero: niente regole larghe che rovinano parole giuste
 function paroleGiuste(t) {
-  let s = String(t || "");
+  let s = pausaConVirgola(t);
   for (const [cerca, metti] of FRASI_STORTE) s = s.replace(cerca, metti);
   return s;
 }

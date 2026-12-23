@@ -39,7 +39,7 @@ const SCHEMA_V = 16;
 
 // la versione dell'app: la aggiorna build.sh da sola leggendo src/app.js.
 // I telefoni la chiedono ogni minuto e, se è cambiata, si aggiornano da soli.
-const CLIENT_V = "725";
+const CLIENT_V = "728";
 
 async function initDb(env) {
   if (ready) return;
@@ -6552,7 +6552,7 @@ function askPrompt(lang, eventsBlock, nowIso, nowLocal = "", timeLocal = "", chi
     "Non ripetere la domanda cambiandola: rispondi a quella, non a una simile che ti sembra più comoda.",
     "Se non hai un dato certo, dillo in una frase (non lo so, non ce l'ho qui) e proponi cosa si può fare nell'app.",
     "Non aprire con Ciao o Salve: entra nel discorso. Se ti chiedono come stai, rispondi di te con positività e chiedi come sta la persona.",
-    "Scrivi come si parla: punteggiatura normale, niente elenchi, asterischi, titoli, emoji o parentesi. Gli orari sempre completi: 20:30, non 20.",
+    "Scrivi come si parla: punteggiatura normale, niente elenchi, asterischi, titoli, emoji o parentesi. Non usare i due punti per fare una pausa: se serve, usa la virgola. Gli orari sempre completi: 20:30, non 20.",
     "Se proponi un evento dì sempre titolo, cosa si fa, giorno, ora e zona. Scegli UN evento dall'elenco qui sotto e raccontalo con parole tue.",
     "L'elenco degli eventi serve a te: non copiarlo, non leggere titoli e orari in fila.",
     "Non inventare mai eventi, locali, indirizzi, prezzi, orari, persone o meteo. Se un dato non è nell'elenco, non c'è: dillo o fai una domanda.",
@@ -6593,7 +6593,7 @@ function askPromptSemplice(lang, eventsBlock, nowLocal, timeLocal, sessoUtente) 
     "Non cambiare le parole della persona (padel non è pallavolo, sushi non è pizza): se non capisci, chiedi in una riga.",
     "Se ti chiede cosa fare, scegli uno o due eventi veri dall'elenco e dì titolo, giorno, ora e zona. Se non c'è niente, dillo chiaramente e proponi una cosa semplice.",
     "Non inventare eventi, locali, orari o meteo. Se il meteo non è scritto nell'elenco, non parlarne e non dare consigli su vestiti, caldo o freddo.",
-    "Non contraddirti e non fare domande strane. Fai una sola domanda semplice e pertinente. Niente elenchi, asterischi, titoli o emoji. Scrivi gli orari completi: 10:00, 16:00, 20:30, mai troncati.",
+    "Non contraddirti e non fare domande strane. Fai una sola domanda semplice e pertinente. Niente elenchi, asterischi, titoli o emoji. Non usare i due punti per fare una pausa: se serve, usa la virgola. Scrivi gli orari completi: 10:00, 16:00, 20:30, mai troncati.",
     "Dai del tu. Non dire se sei maschio o femmina e non inventare ricordi.",
     "Non puoi iscrivere, creare o invitare al posto della persona: dille che deve toccare lei il pulsante nell'app.",
     sessoUtente === "m"
@@ -6716,17 +6716,15 @@ function domandeGiuste(t) {
 }
 
 // il modello infila i due punti a metà frase ("Ecco: il mercato apre alle 20:30").
-// Al posto loro va un punto e la frase dopo riparte con la maiuscola. Orari e link restano interi.
+// Al posto loro va una virgola, che fa una pausa breve. Orari e link restano interi.
 function senzaDuePunti(t) {
   let s = String(t || "");
   if (s.indexOf(":") < 0) return s;
   s = s.replace(/(\d):(\d)/g, "$1\u0001$2").replace(/(\d):(?=\D|$)/g, "$1\u0001");
   s = s.replace(/(https?):(?=\/|$)/gi, "$1\u0002").replace(/:\/\//g, "\u0002//");
-  // se prima c'è già un punto, il due punti sparisce senza raddoppiare
   s = s.replace(/([.!?…])\s*:\s*/g, "$1 ");
-  s = s.replace(/\s*:\s*/g, ". ");
-  s = s.replace(/\. (?!https?\b)([a-zà-öø-ÿ])/g, (m, c) => ". " + c.toUpperCase());
-  s = s.replace(/\.\s+\./g, ".").replace(/^\.\s*/, "").trim();
+  s = s.replace(/\s*:\s*/g, ", ");
+  s = s.replace(/\s+,/g, ",").replace(/,\s*,/g, ", ").replace(/^\.\s*/, "").trim();
   return s.replace(/\u0001/g, ":").replace(/\u0002/g, ":");
 }
 
