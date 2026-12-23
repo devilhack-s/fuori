@@ -3479,3 +3479,12 @@ body.has-sheet{overflow:hidden!important;overscroll-behavior:none}
 .pf-tool:not(:disabled):active{background:#252b16;transform:scale(.96)}
 .pf-tool.del{padding:0 11px;border-color:rgba(255,92,110,.5);background:rgba(255,59,92,.12);color:#ff98a6;font-size:12px}
 .pf-tool.ok{padding:0 11px;border-color:rgba(215,255,62,.65);background:var(--lime);color:#0b0c09;font-size:12px}
+
+/* ================= v731: suggerimenti di autocompletamento nel profilo ================= */
+.auto-field .pos{position:relative}
+.prof-sugg{z-index:45;max-height:216px;-webkit-overflow-scrolling:touch;background:#11130d;border-color:#2d3320;box-shadow:0 14px 34px rgba(0,0,0,.66)}
+.prof-sugg.up{top:auto;bottom:calc(100% + 4px)}
+.prof-sugg .sugg-i{padding:10px 12px;font-size:13.5px;color:#f1f4e7}
+.prof-sugg .sugg-i b{font-size:13.5px;font-weight:600;line-height:1.25;color:inherit}
+.prof-sugg .sugg-i.on{background:#1f2414;color:#eaff9a}
+.prof-sugg .sugg-i:active{background:#252b16}
