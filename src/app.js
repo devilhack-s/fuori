@@ -5,7 +5,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "708";
+const VERSION = "709";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -4271,10 +4271,24 @@ function openProfile() {
   set("#profileAge", person.age);
   $("#profileSex").value = person.sex || "n";
   const pz = $("#profileZodiac"); if (pz) pz.value = person.zodiac || "";
+  // v709: la scheda più ricca, come in un profilo vero
+  set("#profileJob", person.job);
+  set("#profileEducation", person.education);
+  set("#profileHometown", person.hometown);
+  set("#profileHeight", person.height ? String(person.height) : "");
+  set("#profileSport", person.sport);
+  set("#profileSchool", person.school);
+  set("#profileAlcohol", person.alcohol);
+  set("#profileSmoking", person.smoking);
+  set("#profileChildren", person.children);
+  set("#profileFamily", person.family);
+  set("#profilePolitics", person.politics);
+  set("#profileReligion", person.religion);
   const img = $("#profilePhoto");
   if (person.photo) { img.src = person.photo; img.style.display = "block"; } else { img.removeAttribute("src"); img.style.display = "none"; }
   renderProfileBadges();
-  if (typeof paintProfileHobby === "function") paintProfileHobby();
+  if (typeof paintProfileScelte === "function") paintProfileScelte();
+  else if (typeof paintProfileHobby === "function") paintProfileHobby();
   caricaMioProfilo();
   if (typeof clubLoad === "function") clubLoad();
   show("profile");
@@ -4293,6 +4307,18 @@ async function saveProfile() {
     age: Number($("#profileAge").value) || null,
     sex: $("#profileSex").value,
     zodiac: ($("#profileZodiac") && $("#profileZodiac").value) || "",
+    job: ($("#profileJob") && $("#profileJob").value.trim()) || "",
+    education: ($("#profileEducation") && $("#profileEducation").value.trim()) || "",
+    hometown: ($("#profileHometown") && $("#profileHometown").value.trim()) || "",
+    height: Number($("#profileHeight") && $("#profileHeight").value) || null,
+    sport: ($("#profileSport") && $("#profileSport").value) || "",
+    school: ($("#profileSchool") && $("#profileSchool").value) || "",
+    alcohol: ($("#profileAlcohol") && $("#profileAlcohol").value) || "",
+    smoking: ($("#profileSmoking") && $("#profileSmoking").value) || "",
+    children: ($("#profileChildren") && $("#profileChildren").value) || "",
+    family: ($("#profileFamily") && $("#profileFamily").value) || "",
+    politics: ($("#profilePolitics") && $("#profilePolitics").value) || "",
+    religion: ($("#profileReligion") && $("#profileReligion").value) || "",
     device,
   };
   try {
@@ -14299,6 +14325,37 @@ const T702 = {
   "Scegli come vedere i ricordi della community.": ["Choose how to see community memories.", "Elige cómo ver los recuerdos de la comunidad.", "Escolha como ver as memórias da comunidade."],
   "Scegli quello che ti piace: così trovi persone con i tuoi stessi gusti.": ["Pick what you like: this way you find people with the same tastes.", "Elige lo que te gusta: así encuentras personas con tus mismos gustos.", "Escolha o que gosta: assim encontra pessoas com os mesmos gostos."],
   "Nessun hobby trovato. Prova con un'altra parola.": ["No hobbies found. Try another word.", "No se encontraron aficiones. Prueba con otra palabra.", "Nenhum hobby encontrado. Tente outra palavra."],
+  // v709: nuove categorie hobby, musica, lingue e scheda persona
+  "Sport e fitness": ["Sport and fitness", "Deporte y fitness", "Desporto e fitness"],
+  "TV e film": ["TV and films", "TV y películas", "TV e filmes"],
+  "Uscire la sera": ["Going out at night", "Salir por la noche", "Sair à noite"],
+  "Valori e attivismo": ["Values and activism", "Valores y activismo", "Valores e ativismo"],
+  "Generi musicali preferiti": ["Favourite music genres", "Géneros musicales preferidos", "Géneros musicais preferidos"],
+  "Generi musicali": ["Music genres", "Géneros musicales", "Géneros musicais"],
+  "Scegli i generi musicali": ["Choose music genres", "Elige géneros musicales", "Escolha os géneros musicais"],
+  "Nessun genere scelto": ["No genre chosen", "Ningún género elegido", "Nenhum género escolhido"],
+  "Nessun genere scelto: aggiungi quelli che ascolti di più.": ["No genre chosen: add the ones you listen to most.", "Ningún género elegido: añade los que más escuchas.", "Nenhum género escolhido: adicione os que mais ouve."],
+  "Lingue": ["Languages", "Idiomas", "Línguas"],
+  "Scegli le lingue": ["Choose languages", "Elige idiomas", "Escolha as línguas"],
+  "Nessuna lingua scelta": ["No language chosen", "Ningún idioma elegido", "Nenhuma língua escolhida"],
+  "Aggiungi le lingue che parli.": ["Add the languages you speak.", "Añade los idiomas que hablas.", "Adicione as línguas que fala."],
+  "Un po' di te": ["A bit about you", "Un poco sobre ti", "Um pouco sobre si"],
+  "Lavoro": ["Job", "Trabajo", "Trabalho"],
+  "Formazione": ["Education", "Formación", "Formação"],
+  "Città natale": ["Hometown", "Ciudad natal", "Cidade natal"],
+  "Altezza (cm)": ["Height (cm)", "Altura (cm)", "Altura (cm)"],
+  "Altezza": ["Height", "Altura", "Altura"],
+  "Sport": ["Sport", "Deporte", "Desporto"],
+  "Grado di istruzione": ["Education level", "Nivel de estudios", "Nível de escolaridade"],
+  "Alcol": ["Alcohol", "Alcohol", "Álcool"],
+  "Fumo": ["Smoking", "Tabaco", "Fumo"],
+  "Figli": ["Children", "Hijos", "Filhos"],
+  "Famiglia": ["Family", "Familia", "Família"],
+  "Politica": ["Politics", "Política", "Política"],
+  "Religione": ["Religion", "Religión", "Religião"],
+  "Preferisco non dirlo": ["I prefer not to say", "Prefiero no decirlo", "Prefiro não dizer"],
+  "Scegli i tuoi hobby": ["Choose your hobbies", "Elige tus aficiones", "Escolha os seus hobbies"],
+  "Musica": ["Music", "Música", "Música"],
 };
 
 function traduci702(root) {
@@ -14379,11 +14436,24 @@ function disegnaMeetPerson(p) {
         ${(p.shared || []).length ? `<p class="mp-note">In comune con te: ${esc(p.shared.join(", "))}</p>` : ""}
       </section>`
     : "";
+  const fatto = (e, k, v) => v ? `<div class="mp-fact"><span aria-hidden="true">${e}</span><b>${esc(k)}</b><span>${esc(String(v))}</span></div>` : "";
   const fatti = [
-    p.city ? `<div class="mp-fact"><span aria-hidden="true">🏙</span><b>Città</b><span>${esc(p.city)}</span></div>` : "",
+    fatto("🏙", "Città", p.city),
     p.km !== null && p.km !== undefined ? `<div class="mp-fact"><span aria-hidden="true">🧭</span><b>Distanza</b><span>${p.km <= 1 ? "meno di 1 km" : `${p.km} km`}</span></div>` : "",
-    segno ? `<div class="mp-fact"><span aria-hidden="true">✨</span><b>Segno zodiacale</b><span>${esc(segno)}</span></div>` : "",
+    fatto("✨", "Segno zodiacale", segno),
     p.sex ? `<div class="mp-fact"><span aria-hidden="true">👤</span><b>Genere</b><span>${p.sex === "f" ? "Donna" : p.sex === "m" ? "Uomo" : "Non indicato"}</span></div>` : "",
+    fatto("🏠", "Città natale", p.hometown),
+    fatto("💼", "Lavoro", p.job),
+    fatto("🎓", "Formazione", p.education),
+    fatto("📏", "Altezza", p.height ? `${p.height} cm` : ""),
+    fatto("🏃", "Sport", p.sport),
+    fatto("🎓", "Grado di istruzione", p.school),
+    fatto("🍷", "Alcol", p.alcohol),
+    fatto("🚭", "Fumo", p.smoking),
+    fatto("👶", "Figli", p.children),
+    fatto("🏡", "Famiglia", p.family),
+    fatto("⚖️", "Politica", p.politics),
+    fatto("🙏", "Religione", p.religion),
     p.since ? `<div class="mp-fact"><span aria-hidden="true">📅</span><b>Su FUORI dal</b><span>${new Date(Number(p.since)).toLocaleDateString("it-IT", { month: "long", year: "numeric" })}</span></div>` : "",
   ].join("");
 
@@ -14395,6 +14465,8 @@ function disegnaMeetPerson(p) {
       ${blocco("📝", "Si racconta", p.bio)}
       ${blocco("🎯", "Cosa cerca", p.lookingFor)}
       ${blocco("🎪", "Cosa gli piace fare", p.done)}
+      ${(p.music || []).length ? `<section class="mp-block"><h3><span aria-hidden="true">🎵</span> Generi musicali preferiti</h3><div class="mp-chips">${p.music.map((x) => `<span class="mp-chip">${esc(x)}</span>`).join("")}</div></section>` : ""}
+      ${(p.languages || []).length ? `<section class="mp-block"><h3><span aria-hidden="true">🗣</span> Lingue</h3><div class="mp-chips">${p.languages.map((x) => `<span class="mp-chip">${esc(x)}</span>`).join("")}</div></section>` : ""}
       ${fatti ? `<section class="mp-block"><h3><span aria-hidden="true">💡</span> Da sapere su di me</h3><div class="mp-facts">${fatti}</div></section>` : ""}
       ${chips}
       ${(p.photos || []).length ? `<section class="mp-block"><h3><span aria-hidden="true">📸</span> Le sue foto</h3><div class="mp-grid">${p.photos.map((u) => `<button type="button" class="mp-g" data-mp-foto="${esc(u)}"><img src="${esc(u)}" alt="Foto di ${esc(p.name || "persona")}" loading="lazy" decoding="async"></button>`).join("")}</div></section>` : ""}
@@ -14605,8 +14677,71 @@ const HOBBY_GRUPPI = [
     ["🎙", "Podcast"], ["🎥", "Vlogging"], ["😂", "Meme"], ["🌐", "Metaverso"],
     ["📌", "Pinterest"], ["📱", "Social media"], ["☁️", "SoundCloud"], ["🎧", "Spotify"],
     ["📱", "TikTok"], ["📺", "Twitch"], ["🕶", "Realtà virtuale"], ["▶️", "YouTube"],
-    ["📝", "Scrivere un blog"],
+    ["📸", "Instagram"], ["🎬", "Netflix"], ["✖️", "X"], ["📝", "Scrivere un blog"],
   ] },
+  { n: "Sport e fitness", items: [
+    ["🏎", "Motorsport"], ["🏋️", "Crossfit"], ["🏃", "Atletica"], ["🎯", "Tiro sportivo"],
+    ["🏒", "Hockey su ghiaccio"], ["⚽", "Calcio"], ["🏏", "Cricket"], ["🏈", "Football"],
+    ["🏸", "Badminton"], ["🥊", "Boxe"], ["🏉", "Rugby"], ["🏀", "Pallacanestro"],
+    ["🎾", "Tennis"], ["🏹", "Tiro con l'arco"], ["⚾", "Baseball"], ["🏎", "Corse automobilistiche"],
+    ["📣", "Cheerleading"], ["🐎", "Equitazione"], ["🏋️", "Palestra"], ["🤸", "Ginnastica"],
+    ["🏑", "Hockey"], ["🏃", "Jogging"], ["⚽", "Sport"], ["🏃", "Maratona"],
+    ["🥋", "Arti marziali"], ["🎾", "Padel"], ["🧘", "Pilates"], ["💃", "Pole dance"],
+    ["🛹", "Skateboard"], ["🏓", "Ping Pong"], ["🏐", "Pallavolo"], ["🏋️", "Sollevamento pesi"],
+    ["🤼", "Wrestling"], ["🚶", "Passeggiare"], ["🏃", "Corsa"], ["🤸", "Attività fisica"],
+    ["🏊", "Nuoto"], ["🚴", "Ciclismo"], ["🏐", "Sport da spiaggia"], ["🏋️", "Lezioni di fitness"],
+    ["⛸", "Pattinaggio"], ["🧗", "Arrampicata"],
+  ] },
+  { n: "TV e film", items: [
+    ["🇮🇳", "Bollywood"], ["👻", "Film Horror"], ["👽", "Sci-Fi"], ["😂", "Commedia"],
+    ["⛩", "Anime"], ["💥", "Film d'azione"], ["🎬", "Film d'animazione"], ["🕵", "Polizieschi"],
+    ["🎥", "Documentari"], ["🎭", "Serie drammatiche"], ["🧙", "Film fantasy"],
+    ["📻", "Film indipendenti"], ["📺", "Reality show"], ["❤️", "Commedie romantiche"],
+    ["🏀", "Programmi sportivi"], ["😱", "Thriller"], ["🇰🇷", "Serie K-drama"], ["🎬", "Film"],
+  ] },
+  { n: "Uscire la sera", items: [
+    ["🎪", "Festival"], ["🖼", "Mostre"], ["🪩", "Discoteca"], ["🏍", "Moto"],
+    ["🔑", "Escape room"], ["🏛", "Musei"], ["👜", "Acquisti di seconda mano"], ["🍺", "Bar"],
+    ["🚗", "Cinema drive-in"], ["🕺", "Rave"], ["🎉", "Party"], ["🛍", "Shopping"],
+    ["🤣", "Cabaret"], ["🏠", "Feste in casa"], ["🚗", "Macchine"], ["📝", "Serate quiz al pub"],
+    ["🍻", "Pub"], ["🎭", "Teatro"], ["🍹", "Aperitivo"], ["🖼", "Gallerie d'arte"],
+    ["🍺", "Tour dei pub"], ["🎳", "Bowling"], ["🎬", "Festival cinematografici"],
+    ["🎸", "Musica dal vivo"], ["🛼", "Pattinaggio a rotelle"], ["💨", "Shisha"],
+    ["🏘", "Sagre di paese"], ["🎤", "Karaoke"], ["☕", "Bar hopping"], ["🐠", "Acquario"],
+    ["🎭", "Musical"], ["🎸", "Concerti"], ["🌃", "Vita notturna"],
+  ] },
+  { n: "Valori e attivismo", items: [
+    ["🤝", "Volontariato"], ["🌿", "Ambientalismo"], ["✊", "Attivismo"], ["⚖️", "Politica"],
+    ["✊", "Black Lives Matter"], ["🗳", "Diritti degli elettori"], ["🌍", "Cambiamento climatico"],
+    ["🧠", "Sensibilizzazione sulla salute mentale"], ["🏳️‍🌈", "Diritti LGBTQIA+"],
+    ["♀️", "Femminismo"], ["♿", "Diritti delle persone con disabilità"],
+    ["⚖️", "Parità dei diritti"], ["⚖️", "Diritti umani"], ["🧩", "Inclusione sociale"],
+    ["👥", "Attivismo sociale"], ["🕊", "Pace nel mondo"], ["🌱", "Attivismo giovanile"], ["🏳️‍🌈", "Pride"],
+  ] },
+];
+
+// i generi musicali preferiti: una scelta a parte, con le sue chips
+const MUSICA_GENERI = [
+  ["🎤", "Pop"], ["🎸", "Rock"], ["🎧", "Hip hop"], ["🎤", "Rap"], ["🎤", "Trap"],
+  ["⚡", "EDM"], ["🔊", "House"], ["🎹", "Techno"], ["🎷", "Jazz"], ["🎺", "Blues"],
+  ["🎵", "Soul"], ["🎵", "R&B"], ["🕺", "Funk"], ["🪩", "Disco"], ["🪘", "Reggaeton"],
+  ["💃", "Musica latina"], ["💃", "Salsa"], ["💃", "Bachata"], ["🇰🇷", "K-Pop"],
+  ["🇯🇵", "J-Pop"], ["🤘", "Metal"], ["🎸", "Punk"], ["🎸", "Indie"],
+  ["🎸", "Alternative"], ["🎻", "Classica"], ["🎭", "Opera"], ["🪕", "Folk"],
+  ["🤠", "Country"], ["🙏", "Gospel"], ["🎤", "Grime"], ["🇬🇧", "Britpop"],
+  ["🕹", "Anni 80"], ["📼", "Anni 90"], ["💿", "Anni 2000"], ["🎛", "Elettronica"],
+  ["🌙", "Lo-fi"], ["🌌", "Ambient"], ["🎷", "Swing"], ["💃", "Tango"],
+  ["🎤", "Musica italiana"], ["🎶", "Cantautorato"], ["🎤", "Musica napoletana"],
+  ["🌋", "Musica siciliana"], ["🎼", "Colonne sonore"],
+];
+
+// le lingue che parli
+const LINGUE = [
+  ["🇮🇹", "Italiano"], ["🇬🇧", "Inglese"], ["🇫🇷", "Francese"], ["🇪🇸", "Spagnolo"],
+  ["🇩🇪", "Tedesco"], ["🇵🇹", "Portoghese"], ["🇸🇦", "Arabo"], ["🇨🇳", "Cinese"],
+  ["🇯🇵", "Giapponese"], ["🇰🇷", "Coreano"], ["🇷🇺", "Russo"], ["🇳🇱", "Olandese"],
+  ["🇵🇱", "Polacco"], ["🇷🇴", "Rumeno"], ["🇦🇱", "Albanese"], ["🇹🇷", "Turco"],
+  ["🇬🇷", "Greco"], ["🇮🇳", "Hindi"], ["🇺🇦", "Ucraino"],
 ];
 
 // da nome a emoji: serve per mostrare i pallini scelti in cima
@@ -14619,6 +14754,8 @@ const HOBBY_EMOJI = (() => {
 let hobbySel = [];
 let hobbyTerm = "";
 const hobbyOpen = new Set();
+let musicSel = [];
+let lingueSel = [];
 
 function paintProfileHobby() {
   const box = $("#profileHobbyChips");
@@ -14629,6 +14766,34 @@ function paintProfileHobby() {
   box.innerHTML = list.length
     ? list.map((x) => `<span class="mp-chip">${esc(x)}</span>`).join("")
     : `<p class="pf-hobby-empty">Scegli quello che ti piace: così trovi persone con i tuoi stessi gusti.</p>`;
+}
+
+function paintProfileMusica() {
+  const box = $("#profileMusicChips");
+  if (!box) return;
+  const list = (person && person.music) || [];
+  const c = $("#profileMusicCount");
+  if (c) c.textContent = String(list.length);
+  box.innerHTML = list.length
+    ? list.map((x) => `<span class="mp-chip">${esc(x)}</span>`).join("")
+    : `<p class="pf-hobby-empty">Nessun genere scelto: aggiungi quelli che ascolti di più.</p>`;
+}
+
+function paintProfileLingue() {
+  const box = $("#profileLingueChips");
+  if (!box) return;
+  const list = (person && person.languages) || [];
+  const c = $("#profileLingueCount");
+  if (c) c.textContent = String(list.length);
+  box.innerHTML = list.length
+    ? list.map((x) => `<span class="mp-chip">${esc(x)}</span>`).join("")
+    : `<p class="pf-hobby-empty">Aggiungi le lingue che parli.</p>`;
+}
+
+function paintProfileScelte() {
+  paintProfileMusica();
+  paintProfileLingue();
+  paintProfileHobby();
 }
 
 function apriHobby() {
@@ -14704,10 +14869,76 @@ async function toggleHobby(nome) {
   }
 }
 
+/* ---------- v709: generi musicali e lingue, scelti con le chips ---------- */
+function sceltaDati(tipo) {
+  if (tipo === "music") {
+    return { list: MUSICA_GENERI, sel: musicSel, box: "#musicGroups", chosen: "#musicChosen", count: "#musicCount", key: "music", paint: paintProfileMusica };
+  }
+  return { list: LINGUE, sel: lingueSel, box: "#lingueGroups", chosen: "#lingueChosen", count: "#lingueCount", key: "languages", paint: paintProfileLingue };
+}
+
+function apriScelta(tipo) {
+  if (!person) { openRegister(); return; }
+  if (tipo === "music") musicSel = [...(person.music || [])];
+  else lingueSel = [...(person.languages || [])];
+  disegnaScelta(tipo);
+  show(tipo === "music" ? "music" : "lingue");
+}
+
+function disegnaScelta(tipo) {
+  const d = sceltaDati(tipo);
+  const box = $(d.box);
+  const chosen = $(d.chosen);
+  const count = $(d.count);
+  if (count) count.textContent = String(d.sel.length);
+  if (chosen) {
+    chosen.innerHTML = d.sel.length
+      ? d.sel.map((x) => `<button type="button" class="hb-ch" data-sc-rm="${esc(x)}" data-sc-tipo="${tipo}"><span aria-hidden="true">${(d.list.find((i) => i[1] === x) || ["✨"])[0]}</span>${esc(x)} <i>×</i></button>`).join("")
+      : `<span class="hb-none">${tipo === "music" ? "Nessun genere scelto" : "Nessuna lingua scelta"}</span>`;
+    chosen.querySelectorAll("[data-sc-rm]").forEach((b) => { b.onclick = () => toggleScelta(tipo, b.dataset.scRm); });
+  }
+  if (!box) return;
+  box.innerHTML = d.list
+    .map(([e, n]) => `<button type="button" class="hb-item${d.sel.includes(n) ? " on" : ""}" data-sc-item="${esc(n)}" data-sc-tipo="${tipo}"><span aria-hidden="true">${e}</span>${esc(n)}</button>`)
+    .join("");
+  box.querySelectorAll("[data-sc-item]").forEach((b) => { b.onclick = () => toggleScelta(tipo, b.dataset.scItem); });
+}
+
+let sceltaBusy = false;
+async function toggleScelta(tipo, nome) {
+  if (!nome || !person || sceltaBusy) return;
+  const d = sceltaDati(tipo);
+  const prima = [...d.sel];
+  const i = d.sel.indexOf(nome);
+  if (i >= 0) d.sel.splice(i, 1); else d.sel.push(nome);
+  if (tipo === "music") musicSel = d.sel; else lingueSel = d.sel;
+  sceltaBusy = true;
+  disegnaScelta(tipo);
+  person[d.key] = [...d.sel];
+  save(K.person, person);
+  d.paint();
+  try {
+    await api("/profile", { method: "POST", body: JSON.stringify({ email: person.email, device, music: musicSel, languages: lingueSel }) });
+  } catch (err) {
+    if (tipo === "music") musicSel = prima; else lingueSel = prima;
+    person[d.key] = [...prima];
+    save(K.person, person);
+    d.paint();
+    disegnaScelta(tipo);
+    toastErr((err && err.data && err.data.error) || t("toast.error"));
+  } finally {
+    sceltaBusy = false;
+  }
+}
+
 (function init708() {
   const ib = $("#interestsBtn");
   if (ib) ib.onclick = apriHobby;
   const hs = $("#hobbySearch");
   if (hs) hs.oninput = () => { hobbyTerm = hs.value; disegnaHobby(); };
-  if (person) paintProfileHobby();
+  const mb = $("#musicBtn");
+  if (mb) mb.onclick = () => apriScelta("music");
+  const lb = $("#lingueBtn");
+  if (lb) lb.onclick = () => apriScelta("lingue");
+  if (person) paintProfileScelte();
 })();

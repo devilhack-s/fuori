@@ -3154,3 +3154,11 @@ body.has-sheet{overflow:hidden!important;overscroll-behavior:none}
 .hb-item.on{background:#fff;color:#0b0b0b;border-color:#fff}
 .hb-item:active{transform:scale(.97)}
 .hb-more{display:block;margin:10px auto 2px;color:#c9cdbf;font:inherit;font-size:12px;font-weight:700;padding:6px 14px}
+
+/* ================= v709: scheda persona più ricca, musica e lingue ================= */
+.pf-info{margin:10px 0 14px;padding:12px;border:1px solid #262a1c;border-radius:16px;background:#0f100d}
+.pf-info .mp-chips{margin-bottom:8px}
+.pf-info .btn{width:100%}
+.pf-sec-t{margin:18px 0 10px;font-size:12px;font-weight:850;letter-spacing:.09em;text-transform:uppercase;color:var(--lime)}
+#musicGroups,#lingueGroups{flex:1;overflow-y:auto;align-content:flex-start;padding-bottom:12px;-webkit-overflow-scrolling:touch}
+.hb-music-items{gap:8px}

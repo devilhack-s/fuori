@@ -43,11 +43,24 @@ function disegnaMeetPerson(p) {
         ${(p.shared || []).length ? `<p class="mp-note">In comune con te: ${esc(p.shared.join(", "))}</p>` : ""}
       </section>`
     : "";
+  const fatto = (e, k, v) => v ? `<div class="mp-fact"><span aria-hidden="true">${e}</span><b>${esc(k)}</b><span>${esc(String(v))}</span></div>` : "";
   const fatti = [
-    p.city ? `<div class="mp-fact"><span aria-hidden="true">🏙</span><b>Città</b><span>${esc(p.city)}</span></div>` : "",
+    fatto("🏙", "Città", p.city),
     p.km !== null && p.km !== undefined ? `<div class="mp-fact"><span aria-hidden="true">🧭</span><b>Distanza</b><span>${p.km <= 1 ? "meno di 1 km" : `${p.km} km`}</span></div>` : "",
-    segno ? `<div class="mp-fact"><span aria-hidden="true">✨</span><b>Segno zodiacale</b><span>${esc(segno)}</span></div>` : "",
+    fatto("✨", "Segno zodiacale", segno),
     p.sex ? `<div class="mp-fact"><span aria-hidden="true">👤</span><b>Genere</b><span>${p.sex === "f" ? "Donna" : p.sex === "m" ? "Uomo" : "Non indicato"}</span></div>` : "",
+    fatto("🏠", "Città natale", p.hometown),
+    fatto("💼", "Lavoro", p.job),
+    fatto("🎓", "Formazione", p.education),
+    fatto("📏", "Altezza", p.height ? `${p.height} cm` : ""),
+    fatto("🏃", "Sport", p.sport),
+    fatto("🎓", "Grado di istruzione", p.school),
+    fatto("🍷", "Alcol", p.alcohol),
+    fatto("🚭", "Fumo", p.smoking),
+    fatto("👶", "Figli", p.children),
+    fatto("🏡", "Famiglia", p.family),
+    fatto("⚖️", "Politica", p.politics),
+    fatto("🙏", "Religione", p.religion),
     p.since ? `<div class="mp-fact"><span aria-hidden="true">📅</span><b>Su FUORI dal</b><span>${new Date(Number(p.since)).toLocaleDateString("it-IT", { month: "long", year: "numeric" })}</span></div>` : "",
   ].join("");
 
@@ -59,6 +72,8 @@ function disegnaMeetPerson(p) {
       ${blocco("📝", "Si racconta", p.bio)}
       ${blocco("🎯", "Cosa cerca", p.lookingFor)}
       ${blocco("🎪", "Cosa gli piace fare", p.done)}
+      ${(p.music || []).length ? `<section class="mp-block"><h3><span aria-hidden="true">🎵</span> Generi musicali preferiti</h3><div class="mp-chips">${p.music.map((x) => `<span class="mp-chip">${esc(x)}</span>`).join("")}</div></section>` : ""}
+      ${(p.languages || []).length ? `<section class="mp-block"><h3><span aria-hidden="true">🗣</span> Lingue</h3><div class="mp-chips">${p.languages.map((x) => `<span class="mp-chip">${esc(x)}</span>`).join("")}</div></section>` : ""}
       ${fatti ? `<section class="mp-block"><h3><span aria-hidden="true">💡</span> Da sapere su di me</h3><div class="mp-facts">${fatti}</div></section>` : ""}
       ${chips}
       ${(p.photos || []).length ? `<section class="mp-block"><h3><span aria-hidden="true">📸</span> Le sue foto</h3><div class="mp-grid">${p.photos.map((u) => `<button type="button" class="mp-g" data-mp-foto="${esc(u)}"><img src="${esc(u)}" alt="Foto di ${esc(p.name || "persona")}" loading="lazy" decoding="async"></button>`).join("")}</div></section>` : ""}

@@ -46,10 +46,24 @@ function openProfile() {
   set("#profileAge", person.age);
   $("#profileSex").value = person.sex || "n";
   const pz = $("#profileZodiac"); if (pz) pz.value = person.zodiac || "";
+  // v709: la scheda più ricca, come in un profilo vero
+  set("#profileJob", person.job);
+  set("#profileEducation", person.education);
+  set("#profileHometown", person.hometown);
+  set("#profileHeight", person.height ? String(person.height) : "");
+  set("#profileSport", person.sport);
+  set("#profileSchool", person.school);
+  set("#profileAlcohol", person.alcohol);
+  set("#profileSmoking", person.smoking);
+  set("#profileChildren", person.children);
+  set("#profileFamily", person.family);
+  set("#profilePolitics", person.politics);
+  set("#profileReligion", person.religion);
   const img = $("#profilePhoto");
   if (person.photo) { img.src = person.photo; img.style.display = "block"; } else { img.removeAttribute("src"); img.style.display = "none"; }
   renderProfileBadges();
-  if (typeof paintProfileHobby === "function") paintProfileHobby();
+  if (typeof paintProfileScelte === "function") paintProfileScelte();
+  else if (typeof paintProfileHobby === "function") paintProfileHobby();
   caricaMioProfilo();
   if (typeof clubLoad === "function") clubLoad();
   show("profile");
@@ -68,6 +82,18 @@ async function saveProfile() {
     age: Number($("#profileAge").value) || null,
     sex: $("#profileSex").value,
     zodiac: ($("#profileZodiac") && $("#profileZodiac").value) || "",
+    job: ($("#profileJob") && $("#profileJob").value.trim()) || "",
+    education: ($("#profileEducation") && $("#profileEducation").value.trim()) || "",
+    hometown: ($("#profileHometown") && $("#profileHometown").value.trim()) || "",
+    height: Number($("#profileHeight") && $("#profileHeight").value) || null,
+    sport: ($("#profileSport") && $("#profileSport").value) || "",
+    school: ($("#profileSchool") && $("#profileSchool").value) || "",
+    alcohol: ($("#profileAlcohol") && $("#profileAlcohol").value) || "",
+    smoking: ($("#profileSmoking") && $("#profileSmoking").value) || "",
+    children: ($("#profileChildren") && $("#profileChildren").value) || "",
+    family: ($("#profileFamily") && $("#profileFamily").value) || "",
+    politics: ($("#profilePolitics") && $("#profilePolitics").value) || "",
+    religion: ($("#profileReligion") && $("#profileReligion").value) || "",
     device,
   };
   try {

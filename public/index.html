@@ -22,14 +22,14 @@
 <meta name="twitter:image:alt" content="FUORI — eventi in Sicilia">
 <meta name="theme-color" content="#060606">
 <meta name="color-scheme" content="dark">
-<link rel="manifest" href="/manifest.webmanifest?v=708">
+<link rel="manifest" href="/manifest.webmanifest?v=709">
 <link rel="icon" href="/icons/fuori-favicon-32.png" sizes="32x32">
 <link rel="icon" href="/icons/fuori-favicon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="/icons/fuori-app-180.png">
 <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
-<script src="/boot.js?v=708"></script>
-<link rel="stylesheet" href="/styles.css?v=708">
-<link rel="preload" as="script" href="/app.min.js?v=708">
+<script src="/boot.js?v=709"></script>
+<link rel="stylesheet" href="/styles.css?v=709">
+<link rel="preload" as="script" href="/app.min.js?v=709">
 </head>
 <body>
 
@@ -948,9 +948,66 @@
       <div id="profileHobbyChips" class="mp-chips"></div>
       <button class="btn ghost wide" id="interestsBtn" type="button">Scegli i tuoi hobby</button>
     </section>
+    <section class="pf-info" id="profileMusicBox">
+      <div class="pf-hobby-top"><b>Generi musicali preferiti</b><span id="profileMusicCount">0</span></div>
+      <div id="profileMusicChips" class="mp-chips"></div>
+      <button class="btn ghost wide" id="musicBtn" type="button">Scegli i generi musicali</button>
+    </section>
+    <section class="pf-info" id="profileLingueBox">
+      <div class="pf-hobby-top"><b>Lingue</b><span id="profileLingueCount">0</span></div>
+      <div id="profileLingueChips" class="mp-chips"></div>
+      <button class="btn ghost wide" id="lingueBtn" type="button">Scegli le lingue</button>
+    </section>
     <label class="field"><span data-i="prof.bio"></span><textarea id="profileBio" rows="3" maxlength="280" data-ph="prof.bioPh"></textarea></label>
     <label class="field"><span data-i="prof.looking"></span><textarea id="profileLooking" rows="2" maxlength="200" data-ph="prof.lookingPh"></textarea></label>
     <label class="field"><span data-i="prof.done"></span><textarea id="profileDone" rows="2" maxlength="300" data-ph="prof.donePh"></textarea></label>
+    <h3 class="pf-sec-t">Un po' di te</h3>
+    <div class="row">
+      <label class="field"><span>Lavoro</span><input id="profileJob" maxlength="60" placeholder="Che lavoro fai"></label>
+      <label class="field"><span>Formazione</span><input id="profileEducation" maxlength="60" placeholder="Cosa hai studiato"></label>
+    </div>
+    <label class="field"><span>Città natale</span><input id="profileHometown" maxlength="40" placeholder="Dove sei nato"></label>
+    <div class="row">
+      <label class="field"><span>Altezza (cm)</span><input id="profileHeight" type="number" min="120" max="230" inputmode="numeric" placeholder="es. 175"></label>
+      <label class="field"><span>Sport</span><select id="profileSport">
+        <option value="">Preferisco non dirlo</option>
+        <option>Mai</option><option>Ogni tanto</option><option>Regolarmente</option><option>Ogni giorno</option>
+      </select></label>
+    </div>
+    <label class="field"><span>Grado di istruzione</span><select id="profileSchool">
+      <option value="">Preferisco non dirlo</option>
+      <option>Scuola media</option><option>Scuola superiore</option><option>Laurea triennale</option><option>Laurea magistrale</option><option>Master</option><option>Dottorato</option><option>Altro</option>
+    </select></label>
+    <div class="row">
+      <label class="field"><span>Alcol</span><select id="profileAlcohol">
+        <option value="">Preferisco non dirlo</option>
+        <option>Non bevo</option><option>A volte</option><option>Spesso</option>
+      </select></label>
+      <label class="field"><span>Fumo</span><select id="profileSmoking">
+        <option value="">Preferisco non dirlo</option>
+        <option>Non fumo</option><option>Fumatore occasionale</option><option>Fumatore</option><option>Sto smettendo</option><option>Svapo</option>
+      </select></label>
+    </div>
+    <div class="row">
+      <label class="field"><span>Figli</span><select id="profileChildren">
+        <option value="">Preferisco non dirlo</option>
+        <option>Non ho figli</option><option>Ho figli</option><option>Voglio figli</option><option>Non voglio figli</option><option>Forse un giorno</option>
+      </select></label>
+      <label class="field"><span>Famiglia</span><select id="profileFamily">
+        <option value="">Preferisco non dirlo</option>
+        <option>Vivo da solo/a</option><option>Con i miei genitori</option><option>Con coinquilini</option><option>Con il mio partner</option><option>Con figli</option><option>Altro</option>
+      </select></label>
+    </div>
+    <div class="row">
+      <label class="field"><span>Politica</span><select id="profilePolitics">
+        <option value="">Preferisco non dirlo</option>
+        <option>Apolitico/a</option><option>Sinistra</option><option>Centro-sinistra</option><option>Centro</option><option>Centro-destra</option><option>Destra</option><option>Altro</option>
+      </select></label>
+      <label class="field"><span>Religione</span><select id="profileReligion">
+        <option value="">Preferisco non dirlo</option>
+        <option>Cattolicesimo</option><option>Cristianesimo</option><option>Islam</option><option>Ebraismo</option><option>Buddismo</option><option>Induismo</option><option>Ateo/a</option><option>Agnosticismo</option><option>Spirituale</option><option>Altro</option>
+      </select></label>
+    </div>
     <button class="btn primary wide" id="profileSave" type="button" data-i="prof.save">Salva</button>
     <button class="btn ghost wide" id="favFromProfile" type="button"><span data-i="prof.fav">Preferiti</span></button>
     <button class="btn ghost wide" id="verifyBtn" type="button" hidden><span>Verifica il tuo viso</span></button>
@@ -1134,6 +1191,24 @@
     <div class="hb-chosen" id="hobbyChosen"></div>
     <label class="hb-search"><span aria-hidden="true">🔍</span><input id="hobbySearch" type="search" autocomplete="off" placeholder="Cerca hobby"></label>
     <div id="hobbyGroups"></div>
+  </div>
+</div>
+
+<div class="sheet hobby-sheet" id="music" hidden>
+  <div class="sheet-in">
+    <button class="x" data-close type="button" aria-label="Chiudi">×</button>
+    <div class="hb-head"><h2>Generi musicali</h2><span id="musicCount">0</span></div>
+    <div class="hb-chosen" id="musicChosen"></div>
+    <div id="musicGroups" class="hb-items hb-music-items"></div>
+  </div>
+</div>
+
+<div class="sheet hobby-sheet" id="lingue" hidden>
+  <div class="sheet-in">
+    <button class="x" data-close type="button" aria-label="Chiudi">×</button>
+    <div class="hb-head"><h2>Lingue</h2><span id="lingueCount">0</span></div>
+    <div class="hb-chosen" id="lingueChosen"></div>
+    <div id="lingueGroups" class="hb-items hb-music-items"></div>
   </div>
 </div>
 
@@ -1682,6 +1757,6 @@
 </div>
 
 <div class="toast" id="toast" hidden></div>
-<script src="/app.min.js?v=708" defer></script>
+<script src="/app.min.js?v=709" defer></script>
 </body>
 </html>

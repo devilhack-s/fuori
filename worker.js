@@ -35,11 +35,11 @@ const VAPID_PUBLIC =
 
 let ready = false;
 
-const SCHEMA_V = 14;
+const SCHEMA_V = 15;
 
 // la versione dell'app: la aggiorna build.sh da sola leggendo src/app.js.
 // I telefoni la chiedono ogni minuto e, se è cambiata, si aggiornano da soli.
-const CLIENT_V = "708";
+const CLIENT_V = "709";
 
 async function initDb(env) {
   if (ready) return;
@@ -404,6 +404,21 @@ async function initDb(env) {
     ["looking_for", "TEXT"],
     ["done", "TEXT"],
     ["zodiac", "TEXT"],
+    // v709: quello che si racconta di sé, come in una scheda vera
+    ["job", "TEXT"],
+    ["education", "TEXT"],
+    ["hometown", "TEXT"],
+    ["height", "INTEGER"],
+    ["sport_freq", "TEXT"],
+    ["school", "TEXT"],
+    ["alcohol", "TEXT"],
+    ["smoking", "TEXT"],
+    ["children", "TEXT"],
+    ["family", "TEXT"],
+    ["politics", "TEXT"],
+    ["religion", "TEXT"],
+    ["languages", "TEXT"],
+    ["music", "TEXT"],
     ["photo", "TEXT"],
     ["email_verified", "INTEGER NOT NULL DEFAULT 0"],
     ["phone_verified", "INTEGER NOT NULL DEFAULT 0"],
@@ -1649,6 +1664,20 @@ function personOf(row) {
     lookingFor: row.looking_for || "",
     done: row.done || "",
     zodiac: row.zodiac || "",
+    job: row.job || "",
+    education: row.education || "",
+    hometown: row.hometown || "",
+    height: row.height || null,
+    sport: row.sport_freq || "",
+    school: row.school || "",
+    alcohol: row.alcohol || "",
+    smoking: row.smoking || "",
+    children: row.children || "",
+    family: row.family || "",
+    politics: row.politics || "",
+    religion: row.religion || "",
+    languages: safeList(row.languages),
+    music: safeList(row.music),
     photo: row.photo ? `/api/photo/${row.photo}` : "",
     interests: safeList(row.interests),
     locale: row.locale || "it",
@@ -1729,8 +1758,25 @@ async function saveProfile(env, request) {
     if (Number.isFinite(age) && age >= 18 && age <= 99) set("age", Math.round(age));
   }
   if (body.sex !== undefined && ["f", "m", "n"].includes(body.sex)) set("sex", body.sex);
+  // v709: scheda più ricca, come piace alle persone
+  if (body.job !== undefined) set("job", text(body.job ?? "", 0, 60) ?? "");
+  if (body.education !== undefined) set("education", text(body.education ?? "", 0, 60) ?? "");
+  if (body.hometown !== undefined) set("hometown", text(body.hometown ?? "", 0, 40) ?? "");
+  if (body.height !== undefined) {
+    const h = Number(body.height);
+    set("height", Number.isFinite(h) && h >= 120 && h <= 230 ? Math.round(h) : null);
+  }
+  for (const [k, col] of Object.entries({ sport: "sport_freq", school: "school", alcohol: "alcohol", smoking: "smoking", children: "children", family: "family", politics: "politics", religion: "religion" })) {
+    if (body[k] !== undefined) set(col, text(body[k] ?? "", 0, 40) ?? "");
+  }
   if (Array.isArray(body.interests)) {
     set("interests", JSON.stringify(body.interests.filter((i) => typeof i === "string").slice(0, 200).map((i) => i.slice(0, 40))));
+  }
+  if (Array.isArray(body.music)) {
+    set("music", JSON.stringify(body.music.filter((i) => typeof i === "string").slice(0, 40).map((i) => i.slice(0, 40))));
+  }
+  if (Array.isArray(body.languages)) {
+    set("languages", JSON.stringify(body.languages.filter((i) => typeof i === "string").slice(0, 40).map((i) => i.slice(0, 40))));
   }
   if (!sets.length) return json({ ok: true });
   vals.push(email);
@@ -8569,6 +8615,20 @@ function meetPerson(row, km, miei) {
     lookingFor: String(row.looking_for || "").slice(0, 200),
     done: String(row.done || "").slice(0, 200),
     zodiac: String(row.zodiac || "").slice(0, 16),
+    job: String(row.job || "").slice(0, 60),
+    education: String(row.education || "").slice(0, 60),
+    hometown: String(row.hometown || "").slice(0, 40),
+    height: Number(row.height) || null,
+    sport: String(row.sport_freq || "").slice(0, 40),
+    school: String(row.school || "").slice(0, 40),
+    alcohol: String(row.alcohol || "").slice(0, 40),
+    smoking: String(row.smoking || "").slice(0, 40),
+    children: String(row.children || "").slice(0, 40),
+    family: String(row.family || "").slice(0, 40),
+    politics: String(row.politics || "").slice(0, 40),
+    religion: String(row.religion || "").slice(0, 40),
+    languages: listaSicura(row.languages).slice(0, 16),
+    music: listaSicura(row.music).slice(0, 20),
     interests: suoi.slice(0, 12),
     shared: comuni.slice(0, 5),
     photos: [],
