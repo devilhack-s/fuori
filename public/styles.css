@@ -3269,3 +3269,9 @@ body.has-sheet{overflow:hidden!important;overscroll-behavior:none}
 .pf-photo-add span{font-size:24px;font-weight:500;line-height:1}
 .pf-photo-add b{font-weight:700}
 .pf-photo-add:active{background:rgba(215,255,62,.16)}
+
+/* ================= v719: nella chat il tasto Vedi profilo non finisce sotto la X ================= */
+.meet-chat-sheet .mchat-head{padding-right:46px;margin-top:4px}
+.mchat-head>div{flex:1;min-width:0;overflow:hidden}
+.mchat-head b,.mchat-head span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mchat-prof{white-space:nowrap}
