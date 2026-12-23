@@ -3181,3 +3181,73 @@ body.has-sheet{overflow:hidden!important;overscroll-behavior:none}
 .troph.got .t-name{font-weight:850;color:#fbffe9;text-shadow:0 1px 6px rgba(0,0,0,.6)}
 .troph.off{opacity:.55;filter:grayscale(.35);border-color:rgba(255,255,255,.14);background:linear-gradient(160deg,#181a14,#0d0e0b)}
 .troph.off .t-emoji{filter:saturate(.8)}
+
+/* ================= v716: bottoni più accesi e matrice più visibile ================= */
+/* Crea e Partecipa: pillole piene, lucide, con colore e alone che si vedono subito */
+.hand-row.pills-hero .hero-pill.red,
+.hand-row.pills-hero .hero-pill.blue{
+  border:1.5px solid rgba(255,255,255,.72)!important;
+  border-radius:999px!important;
+  box-shadow:inset 0 3px 6px rgba(255,255,255,.55),inset 0 -8px 14px rgba(0,0,0,.22),0 8px 26px rgba(0,0,0,.4)!important;
+  filter:saturate(1.22) brightness(1.09)!important;
+}
+.hand-row.pills-hero .hero-pill.red{
+  background-color:#ff2340!important;
+  background-image:linear-gradient(180deg,#ffb4a4 0%,#ff5a5f 30%,#ff1f3d 62%,#d40022 100%)!important;
+  box-shadow:inset 0 3px 6px rgba(255,255,255,.6),inset 0 -8px 14px rgba(120,0,15,.28),0 8px 26px rgba(0,0,0,.4),0 0 34px 6px rgba(255,45,75,.72)!important;
+}
+.hand-row.pills-hero .hero-pill.blue{
+  background-color:#1677ff!important;
+  background-image:linear-gradient(180deg,#c2f3ff 0%,#52c6ff 30%,#0f84ff 62%,#0640d8 100%)!important;
+  box-shadow:inset 0 3px 6px rgba(255,255,255,.6),inset 0 -8px 14px rgba(0,20,110,.28),0 8px 26px rgba(0,0,0,.4),0 0 34px 6px rgba(40,150,255,.72)!important;
+}
+.hand-row.pills-hero .hero-pill.red::after,
+.hand-row.pills-hero .hero-pill.blue::after{
+  display:block!important;content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.5) 0%,rgba(255,255,255,.13) 28%,rgba(255,255,255,0) 54%);
+}
+.hand-row.pills-hero .hero-pill.red .hp-main,
+.hand-row.pills-hero .hero-pill.blue .hp-main,
+.hand-row.pills-hero .hero-pill.red .hp-sub,
+.hand-row.pills-hero .hero-pill.blue .hp-sub{
+  color:#fff!important;
+  text-shadow:0 1px 1px rgba(0,0,0,.32),0 0 12px rgba(255,255,255,.4)!important;
+  opacity:1!important;
+}
+/* Condividi / Lascia un parere: due pillole piene color lime, non più scure */
+.hero-social .hero-share{
+  background:linear-gradient(180deg,#f4ffa8 0%,#d6ff45 48%,#a9e600 100%)!important;
+  color:#0b1200!important;
+  border:1.5px solid rgba(255,255,255,.6)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 0 22px rgba(200,255,46,.52),0 6px 16px rgba(0,0,0,.35)!important;
+  font-weight:800!important;
+  text-shadow:none!important;
+  filter:none!important;
+}
+.hero-social .hero-share svg{color:#0b1200!important}
+.hero-social .hero-share:active{filter:brightness(.94)!important;box-shadow:0 0 14px rgba(200,255,46,.45)!important}
+
+/* Esplora per categoria: fondo delle tessere e alone della matrice più evidenti */
+.matrix-wrap{position:relative}
+.matrix-wrap::before{
+  content:"";position:absolute;left:-5px;right:-5px;top:2px;bottom:4px;border-radius:24px;pointer-events:none;z-index:0;
+  background:radial-gradient(120% 130% at 0% 0%,rgba(198,255,46,.15) 0%,rgba(198,255,46,.05) 38%,transparent 70%);
+}
+.matrix-wrap>*{position:relative;z-index:1}
+.matrix.cat-rail .mcat{
+  background:linear-gradient(160deg,rgba(198,255,46,.28) 0%,rgba(198,255,46,.10) 32%,#151b09 66%,#0f1307 100%)!important;
+  border:1px solid rgba(198,255,46,.5)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px rgba(198,255,46,.08),0 8px 20px rgba(0,0,0,.42),0 0 18px rgba(198,255,46,.15)!important;
+}
+.matrix.cat-rail .mcat.on{
+  background:linear-gradient(160deg,rgba(198,255,46,.44) 0%,rgba(198,255,46,.15) 36%,#1a240a 70%,#121807 100%)!important;
+  border-color:#d7ff3e!important;
+  box-shadow:inset 0 0 0 1px #d7ff3e,0 8px 22px rgba(0,0,0,.4),0 0 28px rgba(198,255,46,.35)!important;
+}
+.matrix.cat-rail .mcat .mc-emoji{filter:saturate(1.2) drop-shadow(0 0 8px rgba(198,255,46,.28))!important}
+.matrix.cat-rail .mcat .mc-name{color:#f7ffe9!important}
+.matrix.cat-rail .mc-n{background:rgba(198,255,46,.16)!important;border:1px solid rgba(198,255,46,.42)!important;color:#eaff9a!important}
+.matrix.cat-rail .matrix-plus{
+  background:linear-gradient(160deg,rgba(198,255,46,.25) 0%,rgba(198,255,46,.07) 40%,#0f1307 100%)!important;
+  border-color:rgba(198,255,46,.72)!important;
+}
