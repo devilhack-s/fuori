@@ -5,7 +5,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "722";
+const VERSION = "723";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -2900,6 +2900,11 @@ async function caricaEventiPassati(p) {
 // Una sola richiesta riempie tutto: la scheda si apre subito e si completa da sola.
 let personaAperta = "";
 
+// prima i trofei già sbloccati, poi quelli ancora da prendere
+function ordinaTrofei(lista) {
+  return (Array.isArray(lista) ? lista : []).slice().sort((a, b) => Number(Boolean(b && b.got)) - Number(Boolean(a && a.got)));
+}
+
 async function caricaExtraPersona(p) {
   personaAperta = (p && p.device) || "";
   if (!p || !p.device) return;
@@ -2949,7 +2954,7 @@ async function caricaExtraPersona(p) {
 
   // trofei: quelli presi si accendono, gli altri dicono cosa manca
   if (trofei) {
-    const lista = d.trophies || [];
+    const lista = ordinaTrofei(d.trophies);
     const presi = lista.filter((x) => x.got).length;
     trofei.innerHTML = lista.length
       ? `<p class="sec">Trofei · ${presi}/${lista.length}</p><div class="troph-row">${lista
@@ -3071,7 +3076,7 @@ async function caricaMioProfilo() {
   if (!box.isConnected) return;
   if (!d) { box.innerHTML = ""; return; }
   const c = d.counts || {};
-  const lista = d.trophies || [];
+  const lista = ordinaTrofei(d.trophies);
   const presi = lista.filter((x) => x.got).length;
   const posts = d.posts || [];
   box.innerHTML = `
