@@ -61,7 +61,7 @@ function disegnaMeetPerson(p) {
     fatto("🏡", "Famiglia", p.family),
     fatto("⚖️", "Politica", p.politics),
     fatto("🙏", "Religione", p.religion),
-    p.since ? `<div class="mp-fact"><span aria-hidden="true">📅</span><b>Su FUORI dal</b><span>${new Date(Number(p.since)).toLocaleDateString("it-IT", { month: "long", year: "numeric" })}</span></div>` : "",
+    p.since ? `<div class="mp-fact"><span aria-hidden="true">📅</span><b>Su FUORI dal</b><span>${new Date(Number(p.since)).toLocaleDateString(LOCALES[lang], { month: "long", year: "numeric" })}</span></div>` : "",
   ].join("");
 
   box.innerHTML = `<button class="x" data-close type="button" aria-label="Chiudi">×</button>

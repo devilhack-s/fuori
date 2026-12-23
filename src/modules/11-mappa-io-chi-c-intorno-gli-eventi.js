@@ -23,9 +23,11 @@ const CAT_ICON = {
   viaggi: { g: ["#5eead4", "#0d9488"], p: `<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5 13 13l-4.5 2.5L11 11Z"/>` },
 };
 
+let catIconSeq = 0;
 function catIcon(id) {
   const d = CAT_ICON[id] || CAT_ICON.natura;
-  const gid = "cg-" + String(id || "x").replace(/[^a-z0-9]/gi, "");
+  // id sempre diverso: due icone uguali nella pagina non si rubano il colore
+  const gid = "cg-" + String(id || "x").replace(/[^a-z0-9]/gi, "") + "-" + (++catIconSeq);
   return `<svg class="cat-ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="url(#${gid})" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${d.g[0]}"/><stop offset="1" stop-color="${d.g[1]}"/></linearGradient></defs>${d.p}</svg>`;
 }
 

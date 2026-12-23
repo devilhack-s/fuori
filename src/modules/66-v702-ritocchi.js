@@ -138,36 +138,202 @@ const T702 = {
   "Musica": ["Music", "Música", "Música"],
 };
 
+let _trLang = "";
+let _trMap = null;
+let _trKeys = [];
+// ricordiamo il testo originale in italiano: così cambiando lingua si ritraduce
+// tutto da capo, anche quello che era già stato tradotto in un'altra lingua
+const _trRecText = new WeakMap();
+const _trRecAttr = new WeakMap();
+const _trRecords = new Set();
+function traduciRipristina() {
+  for (const r of [..._trRecords]) {
+    if (r.type === "text") {
+      if (r.node.nodeValue === r.tr) r.node.nodeValue = r.orig;
+      _trRecText.delete(r.node);
+    } else {
+      if (r.el.getAttribute(r.name) === r.tr) r.el.setAttribute(r.name, r.orig);
+      const m = _trRecAttr.get(r.el);
+      if (m) delete m[r.name];
+    }
+    _trRecords.delete(r);
+  }
+}
+// regole per i pezzi che cambiano numero (es. "3 su 10", "30 anni")
+function _trRegola(tr, i, map) {
+  const L = map || {};
+  const liv = (x) => L[x] || x;
+  let m = tr.match(/^(\d+)\s+su\s+(\d+)$/);
+  if (m) return i === 0 ? `${m[1]} of ${m[2]}` : `${m[1]} de ${m[2]}`;
+  m = tr.match(/^(\d+)\s+anni$/);
+  if (m) return i === 0 ? `${m[1]} years old` : i === 1 ? `${m[1]} años` : `${m[1]} anos`;
+  m = tr.match(/^(\d+)\s+anno$/);
+  if (m) return i === 0 ? `${m[1]} year old` : i === 1 ? `${m[1]} año` : `${m[1]} ano`;
+  m = tr.match(/^(\d+)\s*[–-]\s*(\d+)\s+anni$/);
+  if (m) return i === 0 ? `${m[1]}–${m[2]} years old` : `${m[1]}–${m[2]} años`;
+  m = tr.match(/^🔥\s*(\d+)\s+giorni?\s+di\s+fila$/);
+  if (m) return i === 0 ? `🔥 ${m[1]} days in a row` : i === 1 ? `🔥 ${m[1]} días seguidos` : `🔥 ${m[1]} dias seguidos`;
+  m = tr.match(/^(\d+)\s+giorni?\s+di\s+fila$/);
+  if (m) return i === 0 ? `${m[1]} days in a row` : i === 1 ? `${m[1]} días seguidos` : `${m[1]} dias seguidos`;
+  m = tr.match(/^(\d+)\s+foto$/);
+  if (m) return i === 0 ? `${m[1]} photos` : `${m[1]} fotos`;
+  m = tr.match(/^(\d+)\s+like$/);
+  if (m) return `${m[1]} likes`;
+  m = tr.match(/^(\d+)\s+eventi?\s+creati?$/);
+  if (m) return i === 0 ? `${m[1]} ${m[1] === "1" ? "event" : "events"} created` : i === 1 ? `${m[1]} ${m[1] === "1" ? "evento" : "eventos"} creados` : `${m[1]} ${m[1] === "1" ? "evento" : "eventos"} criados`;
+  m = tr.match(/^(\d+)\s+partecipazion[ei]$/);
+  if (m) return i === 0 ? `${m[1]} ${m[1] === "1" ? "participation" : "participations"}` : i === 1 ? `${m[1]} ${m[1] === "1" ? "participación" : "participaciones"}` : `${m[1]} ${m[1] === "1" ? "participação" : "participações"}`;
+  m = tr.match(/^(\d+)\s+persone$/);
+  if (m) return i === 0 ? `${m[1]} ${m[1] === "1" ? "person" : "people"}` : i === 1 ? `${m[1]} ${m[1] === "1" ? "persona" : "personas"}` : `${m[1]} ${m[1] === "1" ? "pessoa" : "pessoas"}`;
+  m = tr.match(/^entro\s+(\d+)\s+km$/);
+  if (m) return i === 0 ? `within ${m[1]} km` : i === 1 ? `hasta ${m[1]} km` : `até ${m[1]} km`;
+  m = tr.match(/^(\d+)\s+pti?\s+e\s+diventi\s+(.+?):\s*(.*)$/);
+  if (m) return i === 0 ? `${m[1]} pts and you become ${liv(m[2])}: ${liv(m[3])}` : i === 1 ? `${m[1]} pts y te conviertes en ${liv(m[2])}: ${liv(m[3])}` : `${m[1]} pts e torna-se ${liv(m[2])}: ${liv(m[3])}`;
+  m = tr.match(/^ti mancano\s+(\d+)\s+pt\s+per\s+(.+)$/);
+  if (m) return i === 0 ? `you need ${m[1]} pts for ${liv(m[2])}` : i === 1 ? `te faltan ${m[1]} pts para ${liv(m[2])}` : `faltam-lhe ${m[1]} pts para ${liv(m[2])}`;
+  m = tr.match(/^I posti sono\s+(\d+)\s+in tutto e ne restano\s+(\d+)\. Chi organizza può decidere chi entra\.$/);
+  if (m) return i === 0 ? `${m[1]} spots in total and ${m[2]} left. The organiser can decide who joins.` : i === 1 ? `${m[1]} plazas en total y quedan ${m[2]}. Quien organiza puede decidir quién entra.` : `${m[1]} lugares no total e restam ${m[2]}. Quem organiza pode decidir quem entra.`;
+  return "";
+}
+
 function traduci702(root) {
-  if (typeof lang === "undefined" || lang === "it") return;
+  if (typeof lang === "undefined") return;
+  if (lang === "it") { traduciRipristina(); return; }
   const i = lang === "en" ? 0 : lang === "es" ? 1 : 2;
-  const map = {};
-  for (const k in T702) map[k] = T702[k][i];
-  const base = root && root.nodeType === 1 ? root : document.body;
+  if (_trLang !== lang || !_trMap) {
+    _trLang = lang;
+    _trMap = {};
+    for (const k in T702) _trMap[k] = T702[k][i];
+    // frasi lunghe da cercare anche dentro un testo più grande (es. "· link visibile ai partecipanti")
+    _trKeys = Object.keys(_trMap).filter((k) => k.length >= 12 && k.includes(" ")).sort((a, b) => b.length - a.length);
+  }
+  const map = _trMap;
+  const base = root && root.nodeType === 1 ? root : root && root.parentElement ? root.parentElement : document.body;
   if (!base) return;
+  const traduciTesto = (s) => {
+    const tr = String(s || "").trim();
+    if (!tr) return "";
+    if (map[tr]) return map[tr];
+    const r = _trRegola(tr, i, map);
+    return r || "";
+  };
+  const sostituisci = (s) => {
+    const tr = String(s || "").trim();
+    if (!tr) return s;
+    let nuovo = traduciTesto(tr);
+    // a volte davanti c'è un segno (es. "· link visibile ai partecipanti")
+    if (!nuovo) {
+      const lead = tr.match(/^[·•:,\-–—]\s*/);
+      if (lead) {
+        const y = traduciTesto(tr.slice(lead[0].length));
+        if (y) nuovo = lead[0] + y;
+      }
+    }
+    // pezzi separati da " · " (es. "Trofei · 1/2" o "Donne · 25–30 anni · tutta la zona"):
+    // si traducono uno alla volta, così cambia tutto
+    if (!nuovo && tr.includes(" · ")) {
+      let cambiato = false;
+      const parti = tr.split(" · ").map((p) => {
+        const x = p.trim();
+        const y = traduciTesto(x);
+        if (y) { cambiato = true; return y; }
+        return p;
+      });
+      if (cambiato) nuovo = parti.join(" · ");
+    }
+    // frasi intere dentro un testo più lungo (es. con numeri o punteggiatura attorno)
+    if (!nuovo) {
+      let out = tr;
+      let cambiato = false;
+      for (const k of _trKeys) {
+        if (out.includes(k)) {
+          out = out.split(k).join(map[k]);
+          cambiato = true;
+        }
+      }
+      if (cambiato) nuovo = out;
+    }
+    if (!nuovo) return s;
+    const a = s.indexOf(tr);
+    return s.slice(0, a) + nuovo + s.slice(a + tr.length);
+  };
+  // testo visibile
   const w = document.createTreeWalker(base, NodeFilter.SHOW_TEXT);
   const nodi = [];
   while (w.nextNode()) nodi.push(w.currentNode);
   for (const n of nodi) {
+    if (/^(SCRIPT|STYLE|TEXTAREA|NOSCRIPT)$/.test(n.parentElement?.tagName || "")) continue;
     const s = n.nodeValue || "";
-    const tr = s.trim();
-    if (!tr || !map[tr] || /^(SCRIPT|STYLE|TEXTAREA)$/.test(n.parentElement?.tagName || "")) continue;
-    const a = s.indexOf(tr);
-    n.nodeValue = s.slice(0, a) + map[tr] + s.slice(a + tr.length);
+    const rec = _trRecText.get(n);
+    const originale = rec && rec.tr === s ? rec.orig : s;
+    const nuovo = sostituisci(originale);
+    if (nuovo !== originale) {
+      if (nuovo !== s) n.nodeValue = nuovo;
+      if (rec) { rec.orig = originale; rec.tr = nuovo; }
+      else {
+        const r = { type: "text", node: n, orig: originale, tr: nuovo };
+        _trRecText.set(n, r);
+        _trRecords.add(r);
+      }
+    } else if (rec && rec.tr === s) {
+      if (s !== originale) n.nodeValue = originale;
+      _trRecText.delete(n);
+      _trRecords.delete(rec);
+    }
+  }
+  // placeholder, titoli e etichette per chi legge con il lettore di schermo
+  const conAttr = [];
+  if (base.nodeType === 1) conAttr.push(base);
+  base.querySelectorAll?.("[placeholder],[aria-label],[title],[data-ph],[alt]").forEach((el) => conAttr.push(el));
+  for (const el of conAttr) {
+    let mappa = _trRecAttr.get(el);
+    for (const nome of ["placeholder", "aria-label", "title", "data-ph", "alt"]) {
+      if (!el.hasAttribute(nome)) continue;
+      const old = el.getAttribute(nome);
+      const rec = mappa && mappa[nome];
+      const originale = rec && rec.tr === old ? rec.orig : old;
+      const nuovo = sostituisci(originale);
+      if (nuovo !== originale) {
+        if (nuovo !== old) el.setAttribute(nome, nuovo);
+        if (!mappa) { mappa = {}; _trRecAttr.set(el, mappa); }
+        if (rec) { rec.orig = originale; rec.tr = nuovo; }
+        else {
+          const r = { type: "attr", el, name: nome, orig: originale, tr: nuovo };
+          mappa[nome] = r;
+          _trRecords.add(r);
+        }
+      } else if (rec && rec.tr === old) {
+        if (old !== originale) el.setAttribute(nome, originale);
+        delete mappa[nome];
+        _trRecords.delete(rec);
+      }
+    }
   }
 }
 
 (function avviaTraduci702() {
-  if (typeof lang !== "undefined" && lang !== "it") {
-    setTimeout(() => traduci702(), 400);
-    try {
-      new MutationObserver((ms) => {
-        if (lang === "it") return;
-        for (const m of ms) for (const n of m.addedNodes) {
-          if (n.nodeType === 1) traduci702(n);
-          else if (n.nodeType === 3 && n.parentElement) traduci702(n.parentElement);
+  setTimeout(() => traduci702(), 400);
+  try {
+    new MutationObserver((ms) => {
+      if (typeof lang === "undefined" || lang === "it") return;
+      for (const m of ms) {
+        if (m.type === "childList") {
+          for (const n of m.addedNodes) {
+            if (n.nodeType === 1) traduci702(n);
+            else if (n.nodeType === 3 && n.parentElement) traduci702(n.parentElement);
+          }
+        } else if (m.type === "characterData") {
+          if (m.target.parentElement) traduci702(m.target.parentElement);
+        } else if (m.type === "attributes") {
+          if (m.target.nodeType === 1) traduci702(m.target);
         }
-      }).observe(document.body, { childList: true, subtree: true });
-    } catch {}
-  }
+      }
+    }).observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ["placeholder", "aria-label", "title", "data-ph"],
+    });
+  } catch {}
 })();

@@ -32,6 +32,7 @@ function applyStatic() {
   }
   for (const el of $$("[data-ph]")) el.placeholder = t(el.dataset.ph);
   $("#langLabel").textContent = lang.toUpperCase();
+  document.title = lang === "it" ? "FUORI — Cosa ti va di fare oggi?" : "FUORI — " + t("onb.catTitle");
   if (typeof traduci702 === "function") traduci702();
 }
 
@@ -59,5 +60,7 @@ async function setLang(l) {
   aiHistory = [];
   // renderAi non è mai esistita: qui si rompeva tutto e l'app segnalava un errore
   if (aiOpen) { renderAiMode(); renderVoice(); }
+  // ultima passata: anche quello che è stato ridisegnato adesso cambia lingua
+  if (typeof traduci702 === "function") traduci702();
 }
 

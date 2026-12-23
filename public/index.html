@@ -22,14 +22,14 @@
 <meta name="twitter:image:alt" content="FUORI — eventi in Sicilia">
 <meta name="theme-color" content="#060606">
 <meta name="color-scheme" content="dark">
-<link rel="manifest" href="/manifest.webmanifest?v=709">
+<link rel="manifest" href="/manifest.webmanifest?v=714">
 <link rel="icon" href="/icons/fuori-favicon-32.png" sizes="32x32">
 <link rel="icon" href="/icons/fuori-favicon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="/icons/fuori-app-180.png">
 <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
-<script src="/boot.js?v=709"></script>
-<link rel="stylesheet" href="/styles.css?v=709">
-<link rel="preload" as="script" href="/app.min.js?v=709">
+<script src="/boot.js?v=714"></script>
+<link rel="stylesheet" href="/styles.css?v=714">
+<link rel="preload" as="script" href="/app.min.js?v=714">
 </head>
 <body>
 
@@ -705,7 +705,7 @@
       </div>
       <label class="field"><span data-i="reg.city"></span>
         <div class="pos">
-          <input name="city" id="regCity" maxlength="40" value="Catania" autocomplete="address-level2" required>
+          <input name="city" id="regCity" maxlength="40" placeholder="La tua città" autocomplete="address-level2" required>
           <div class="sugg" id="regCitySugg" hidden></div>
         </div>
       </label>
@@ -1023,6 +1023,7 @@
     <button class="back-btn" type="button" data-close aria-label="Indietro">←</button>
     <p class="kicker">Il tuo percorso</p>
     <h2>I tuoi progressi</h2>
+    <div id="myProfileExtra"></div>
       <section class="club-card" id="clubCard" hidden>
         <div class="club-top">
           <span class="club-lv" id="clubLv">1</span>
@@ -1033,7 +1034,6 @@
         <p class="club-next" id="clubNext"></p>
         <div class="club-missions" id="clubMissions"></div>
       </section>
-    <div id="myProfileExtra"></div>
   </div>
 </div>
 
@@ -1757,6 +1757,6 @@
 </div>
 
 <div class="toast" id="toast" hidden></div>
-<script src="/app.min.js?v=709" defer></script>
+<script src="/app.min.js?v=714" defer></script>
 </body>
 </html>

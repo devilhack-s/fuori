@@ -7,8 +7,8 @@ function openPerson(p) {
       <span class="avatar">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : esc((p.name || "?")[0].toUpperCase())}</span>
       <div class="prof-id"><p class="prof-name">${esc(p.name)}${p.verified ? '<span class="vcheck" title="Utente verificato">✓</span>' : ""}</p><p class="hint">${esc(meta)}</p></div>
     </div>
-    <div id="profStorie"></div>
     <div id="profTrofei"></div>
+    <div id="profStorie"></div>
     <div id="profGriglia"></div>
     ${p.bio ? `<p class="sec">${esc(t("prof.bio"))}</p><p class="about">${esc(p.bio)}</p>` : ""}
     ${p.lookingFor ? `<p class="sec">${esc(t("prof.looking"))}</p><p class="about">${esc(p.lookingFor)}</p>` : ""}
@@ -30,7 +30,7 @@ function openPerson(p) {
   const num = [
     p.organizza ? p.organizza + (p.organizza === 1 ? " evento creato" : " eventi creati") : "nessun evento creato",
     p.dentro ? p.dentro + (p.dentro === 1 ? " partecipazione" : " partecipazioni") : "nessuna partecipazione",
-    p.since && p.since > 946684800000 ? "su FUORI dal " + new Date(p.since).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }) : "",
+    p.since && p.since > 946684800000 ? "su FUORI dal " + new Date(p.since).toLocaleDateString(LOCALES[lang], { day: "numeric", month: "long", year: "numeric" }) : "",
   ].filter(Boolean);
   più.push(`<p class="hint">${esc(num.join(" · "))}</p>`);
   const suoiTitoli = (p.titoli || []).filter(Boolean);

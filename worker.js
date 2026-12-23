@@ -39,7 +39,7 @@ const SCHEMA_V = 15;
 
 // la versione dell'app: la aggiorna build.sh da sola leggendo src/app.js.
 // I telefoni la chiedono ogni minuto e, se è cambiata, si aggiornano da soli.
-const CLIENT_V = "709";
+const CLIENT_V = "714";
 
 async function initDb(env) {
   if (ready) return;
@@ -2436,7 +2436,9 @@ async function register(env, request, origin, ctx) {
   const lastName = text(body.lastName, 0, 40) ?? "";
   const email = isEmail(body.email);
   const tel = phone(body.phone);
-  const city = text(body.city ?? CITY, 2, 40) || CITY;
+  // la città vera di chi si registra: quella scritta, poi quella della rete, solo alla fine Catania
+  const cfCity = await ipTown(request).catch(() => "");
+  const city = text(body.city ?? "", 2, 40) || text(cfCity, 2, 40) || CITY;
   const device = text(body.device ?? "", 0, 64) || "";
   const interests = Array.isArray(body.interests)
     ? body.interests.filter((i) => typeof i === "string").slice(0, 200).map((i) => i.slice(0, 40))
@@ -4137,10 +4139,33 @@ async function reverseTown(lat, lng) {
 // il paese esatto dove sono: lo chiede la home quando arriva una posizione nuova.
 // La risposta resta in cache mezz'ora, così non si tempesta il servizio.
 let DB = null;
-async function whereAt(url) {
-  const lat = Number(url.searchParams.get("lat"));
-  const lng = Number(url.searchParams.get("lng"));
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return json({ town: "", label: "" });
+// la città di chi chiede, senza posizione: prima Cloudflare, poi (se manca) dalla rete
+async function ipTown(request) {
+  const cf = (request && request.cf) || {};
+  let town = String(cf.city || "").replace(/\s+/g, " ").trim();
+  if (town) return town;
+  const ip = (request && request.headers && request.headers.get("CF-Connecting-IP")) || "";
+  if (!ip) return "";
+  try {
+    const r = await fetch("https://ipwho.is/" + encodeURIComponent(ip), { signal: AbortSignal.timeout(2500) });
+    if (r.ok) {
+      const j = await r.json();
+      if (j && j.success !== false) town = String(j.city || j.region || j.country || "").replace(/\s+/g, " ").trim().slice(0, 40);
+    }
+  } catch {}
+  return town;
+}
+
+async function whereAt(url, request) {
+  const latQ = url.searchParams.get("lat");
+  const lngQ = url.searchParams.get("lng");
+  const lat = Number(latQ);
+  const lng = Number(lngQ);
+  if (latQ === null || lngQ === null || latQ === "" || lngQ === "" || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+    // senza posizione: la città la dice la rete
+    const town = await ipTown(request);
+    return json({ town, label: town, short: town, city: town, ip: true });
+  }
   // il punto della persona: qui serve il nome di quartiere vero, non la
   // sotto-zona intitolata a una via (vedi vicinoQuartiere)
   const det = await reversePlace(lat, lng, true).catch(() => null);
@@ -9072,7 +9097,7 @@ async function api(request, env, url, ctx) {
   if (parts[1] === "stt" && method === "POST") return speechToText(env, request);
   if (parts[1] === "geo" && method === "GET") return geocode(env, url);
   DB = env.DB;
-  if (parts[1] === "where" && method === "GET") return whereAt(url);
+  if (parts[1] === "where" && method === "GET") return whereAt(url, request);
   if (parts[1] === "weather" && method === "GET") return weather(url);
   if (parts[1] === "extras" && method === "GET") return listExtras(env);
   if (parts[1] === "extras" && method === "DELETE") {

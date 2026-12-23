@@ -3162,3 +3162,16 @@ body.has-sheet{overflow:hidden!important;overscroll-behavior:none}
 .pf-sec-t{margin:18px 0 10px;font-size:12px;font-weight:850;letter-spacing:.09em;text-transform:uppercase;color:var(--lime)}
 #musicGroups,#lingueGroups{flex:1;overflow-y:auto;align-content:flex-start;padding-bottom:12px;-webkit-overflow-scrolling:touch}
 .hb-music-items{gap:8px}
+
+/* ================= v710: trofei in primo piano, più accesi ================= */
+#progressi #myProfileExtra{padding-top:2px}
+.troph-top{margin:0 0 12px}
+.troph-sec{margin:4px 0 8px;color:#eaff7a;text-shadow:0 0 14px rgba(215,255,62,.55);letter-spacing:.06em}
+.troph-row{gap:9px;padding:4px 2px 10px}
+.troph{width:80px;padding:11px 5px;border-radius:17px;border:1px solid rgba(255,255,255,.12);background:linear-gradient(160deg,#1a1d14,#0e100b);transition:transform .15s,box-shadow .15s}
+.troph:active{transform:scale(.96)}
+.troph.got{border-color:#e6ff5a;background:linear-gradient(160deg,#4a5f12 0%,#2b360b 55%,#161c06 100%);box-shadow:0 0 0 1px rgba(230,255,90,.4),0 0 24px rgba(215,255,62,.42),inset 0 0 18px rgba(215,255,62,.22)}
+.troph.got .t-emoji{font-size:27px;line-height:1.1;filter:drop-shadow(0 0 9px rgba(215,255,62,.9)) saturate(1.4) brightness(1.12);transform:scale(1.08)}
+.troph.got .t-name{font-weight:850;color:#fbffe9;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.troph.off{opacity:.55;filter:grayscale(.35);border-color:rgba(255,255,255,.14);background:linear-gradient(160deg,#181a14,#0d0e0b)}
+.troph.off .t-emoji{filter:saturate(.8)}

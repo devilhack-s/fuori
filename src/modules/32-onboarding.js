@@ -117,7 +117,9 @@ function renderTaxonomy() {
   const openGroups = onbOpen;
   const parts = [];
   for (const c of taxonomy.categories) {
-    if (!onbCats.has(c.id)) continue;
+    // se non ha scelto nessuna categoria gli mostriamo tutte le attività:
+    // "vedi le attività nel dettaglio" deve aprire qualcosa, sempre
+    if (onbCats.size && !onbCats.has(c.id)) continue;
     let list = taxonomy.activities.filter((a) => a.cat === c.id && (!term || (a.it + " " + (a.en || "") + " " + (a.es || "") + " " + (a.pt || "")).toLowerCase().includes(term)));
     if (!list.length) continue;
     list = rankActivities(list);

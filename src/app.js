@@ -5,7 +5,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "709";
+const VERSION = "714";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -88,6 +88,7 @@ function applyStatic() {
   }
   for (const el of $$("[data-ph]")) el.placeholder = t(el.dataset.ph);
   $("#langLabel").textContent = lang.toUpperCase();
+  document.title = lang === "it" ? "FUORI — Cosa ti va di fare oggi?" : "FUORI — " + t("onb.catTitle");
   if (typeof traduci702 === "function") traduci702();
 }
 
@@ -115,6 +116,8 @@ async function setLang(l) {
   aiHistory = [];
   // renderAi non è mai esistita: qui si rompeva tutto e l'app segnalava un errore
   if (aiOpen) { renderAiMode(); renderVoice(); }
+  // ultima passata: anche quello che è stato ridisegnato adesso cambia lingua
+  if (typeof traduci702 === "function") traduci702();
 }
 
 /* ---------- api ---------- */
@@ -1452,9 +1455,11 @@ const CAT_ICON = {
   viaggi: { g: ["#5eead4", "#0d9488"], p: `<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5 13 13l-4.5 2.5L11 11Z"/>` },
 };
 
+let catIconSeq = 0;
 function catIcon(id) {
   const d = CAT_ICON[id] || CAT_ICON.natura;
-  const gid = "cg-" + String(id || "x").replace(/[^a-z0-9]/gi, "");
+  // id sempre diverso: due icone uguali nella pagina non si rubano il colore
+  const gid = "cg-" + String(id || "x").replace(/[^a-z0-9]/gi, "") + "-" + (++catIconSeq);
   return `<svg class="cat-ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="url(#${gid})" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${d.g[0]}"/><stop offset="1" stop-color="${d.g[1]}"/></linearGradient></defs>${d.p}</svg>`;
 }
 
@@ -2815,8 +2820,8 @@ function openPerson(p) {
       <span class="avatar">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : esc((p.name || "?")[0].toUpperCase())}</span>
       <div class="prof-id"><p class="prof-name">${esc(p.name)}${p.verified ? '<span class="vcheck" title="Utente verificato">✓</span>' : ""}</p><p class="hint">${esc(meta)}</p></div>
     </div>
-    <div id="profStorie"></div>
     <div id="profTrofei"></div>
+    <div id="profStorie"></div>
     <div id="profGriglia"></div>
     ${p.bio ? `<p class="sec">${esc(t("prof.bio"))}</p><p class="about">${esc(p.bio)}</p>` : ""}
     ${p.lookingFor ? `<p class="sec">${esc(t("prof.looking"))}</p><p class="about">${esc(p.lookingFor)}</p>` : ""}
@@ -2838,7 +2843,7 @@ function openPerson(p) {
   const num = [
     p.organizza ? p.organizza + (p.organizza === 1 ? " evento creato" : " eventi creati") : "nessun evento creato",
     p.dentro ? p.dentro + (p.dentro === 1 ? " partecipazione" : " partecipazioni") : "nessuna partecipazione",
-    p.since && p.since > 946684800000 ? "su FUORI dal " + new Date(p.since).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }) : "",
+    p.since && p.since > 946684800000 ? "su FUORI dal " + new Date(p.since).toLocaleDateString(LOCALES[lang], { day: "numeric", month: "long", year: "numeric" }) : "",
   ].filter(Boolean);
   più.push(`<p class="hint">${esc(num.join(" · "))}</p>`);
   const suoiTitoli = (p.titoli || []).filter(Boolean);
@@ -2924,7 +2929,7 @@ async function caricaExtraPersona(p) {
         photo: s.photo || "",
         name: p.name || "",
         title: s.title || "",
-        sub: [s.role === "host" ? "l'ha creato" : "c'era", s.place || "", s.startsAt ? new Date(s.startsAt).toLocaleDateString("it-IT", { month: "short", year: "numeric" }) : ""]
+        sub: [s.role === "host" ? "l'ha creato" : "c'era", s.place || "", s.startsAt ? new Date(s.startsAt).toLocaleDateString(LOCALES[lang], { month: "short", year: "numeric" }) : ""]
           .filter(Boolean)
           .join(" · "),
         emoji: catIcon(s.category),
@@ -3069,13 +3074,13 @@ async function caricaMioProfilo() {
   const presi = lista.filter((x) => x.got).length;
   const posts = d.posts || [];
   box.innerHTML = `
+    ${lista.length ? `<div class="troph-top"><p class="sec troph-sec">Trofei · ${presi}/${lista.length}</p><div class="troph-row">${lista.map((x) => `<button class="troph ${x.got ? "got" : "off"}" type="button" title="${esc(x.che || "")}"><span class="t-emoji">${x.emoji}</span><span class="t-name">${esc(x.nome)}</span></button>`).join("")}</div></div>` : ""}
     <div class="my-num">
       <span><b>${c.creati || 0}</b>creati</span>
       <span><b>${c.dentro || 0}</b>partecipati</span>
       <span><b>${c.post || 0}</b>foto</span>
       <span><b>${c.like || 0}</b>❤</span>
     </div>
-    ${lista.length ? `<p class="sec">Trofei · ${presi}/${lista.length}</p><div class="troph-row">${lista.map((x) => `<button class="troph ${x.got ? "got" : "off"}" type="button" title="${esc(x.che || "")}"><span class="t-emoji">${x.emoji}</span><span class="t-name">${esc(x.nome)}</span></button>`).join("")}</div>` : ""}
     ${posts.length ? `<p class="sec">Le tue foto · ${posts.length}</p><div class="pgrid">${posts.map((x) => `<button class="pg" type="button"><img src="${esc(x.photo)}" alt="${esc(x.caption || "Foto")}" loading="lazy" decoding="async"><span class="pg-l">${heartIcon(true)} ${x.likes || 0}</span></button>`).join("")}</div>` : `<p class="hint">Non hai ancora pubblicato foto: dalla Community puoi aggiungerne una.</p>`}`;
   box.querySelectorAll(".troph").forEach((b, i) => {
     const x = lista[i];
@@ -4014,15 +4019,76 @@ async function submitCreate(e) {
   aggiornaShort();
 })();
 /* ---------- registrazione ---------- */
+let regCityAuto = "";
+let regCityBusy = null;
+
+function bindRegCity() {
+  const inp = $("#regCity");
+  if (!inp || inp.dataset.bound === "1") return;
+  inp.dataset.bound = "1";
+  inp.addEventListener("input", () => {
+    inp.dataset.touched = "1";
+  });
+}
+
+// la città la prende da dove sei: posizione precisa (se c'è) oppure dalla rete
+async function trovaCittaRegistrazione() {
+  let pos = typeof myPos !== "undefined" && myPos ? myPos : null;
+  if (!pos && navigator.geolocation) {
+    pos = await new Promise((resolve) => {
+      let done = false;
+      const fin = (v) => { if (!done) { done = true; resolve(v); } };
+      try {
+        navigator.geolocation.getCurrentPosition(
+          (p) => fin({ lat: p.coords.latitude, lng: p.coords.longitude }),
+          () => fin(null),
+          { enableHighAccuracy: false, timeout: 4500, maximumAge: 600000 }
+        );
+      } catch { fin(null); }
+      setTimeout(() => fin(null), 5000);
+    });
+  }
+  let nome = "";
+  try {
+    const r = await api(pos ? `/where?lat=${pos.lat.toFixed(5)}&lng=${pos.lng.toFixed(5)}` : "/where");
+    nome = String((r && (r.town || r.city || r.prov)) || "").trim();
+  } catch {}
+  if (!nome && typeof myTown !== "undefined" && myTown) {
+    nome = String(myTown).split(",").pop().trim();
+  }
+  return nome;
+}
+
+async function cittaRegistrazione(forza) {
+  const inp = $("#regCity");
+  if (!inp) return "";
+  if (!forza && inp.dataset.touched === "1") return inp.value.trim();
+  if (!inp.value.trim() || inp.value.trim() === regCityAuto) {
+    if (!regCityBusy) {
+      regCityBusy = trovaCittaRegistrazione().finally(() => { regCityBusy = null; });
+    }
+    const nome = await regCityBusy;
+    if (nome && inp.dataset.touched !== "1") {
+      inp.value = nome;
+      regCityAuto = nome;
+    }
+  }
+  return inp.value.trim();
+}
+
 function openRegister() {
   const f = $("#regForm");
+  bindRegCity();
   if (person) {
     f.firstName.value = person.firstName || "";
     f.lastName.value = person.lastName || "";
     f.email.value = person.email || "";
     f.phone.value = person.phone || "";
     f.age.value = person.age || "";
+    if (person.city && !f.city.value.trim()) f.city.value = person.city;
   }
+  // niente Catania fissa: se il campo è vuoto riempie la città vera appena la trova
+  if (!f.city.value.trim()) cittaRegistrazione().catch(() => {});
   $("#regError").hidden = true;
   show("register");
 }
@@ -4035,6 +4101,8 @@ async function submitRegister(e) {
   const f = $("#regForm");
   const err = $("#regError");
   const btn = $("#regBtn");
+  if (!f.city.value.trim()) await cittaRegistrazione();
+  const citta = f.city.value.trim();
   const data = {
     firstName: f.firstName.value.trim(),
     lastName: f.lastName.value.trim(),
@@ -4043,7 +4111,7 @@ async function submitRegister(e) {
     age: Number(f.age.value),
     sex: f.sex.value,
     password: f.password.value,
-    city: f.city.value.trim() || "Catania",
+    city: citta,
     consent: f.consent.checked,
     interests: onb.interests || [],
     categories: onb.categories || [],
@@ -4058,7 +4126,8 @@ async function submitRegister(e) {
   else if (!validEmail(data.email)) bad = t("reg.errEmail");
   else if (!validPhone(data.phone)) bad = t("reg.errPhone");
   else if (!(data.age >= 18 && data.age <= 99)) bad = t("reg.errAge");
-  else if (data.password.length < 8) bad = t("reg.errPassword");
+  else if (!data.password || data.password.length < 8) bad = t("reg.errPassword");
+  else if (!citta) { bad = "Scrivi la città dove vivi."; data.city = "Catania"; }
   if (bad) {
     err.textContent = bad;
     err.hidden = false;
@@ -4087,7 +4156,6 @@ async function submitRegister(e) {
     btn.textContent = t("reg.submit");
   }
 }
-
 /* ---------- accesso ---------- */
 function openLogin(mail) {
   const f = $("#loginForm");
@@ -5074,7 +5142,9 @@ function renderTaxonomy() {
   const openGroups = onbOpen;
   const parts = [];
   for (const c of taxonomy.categories) {
-    if (!onbCats.has(c.id)) continue;
+    // se non ha scelto nessuna categoria gli mostriamo tutte le attività:
+    // "vedi le attività nel dettaglio" deve aprire qualcosa, sempre
+    if (onbCats.size && !onbCats.has(c.id)) continue;
     let list = taxonomy.activities.filter((a) => a.cat === c.id && (!term || (a.it + " " + (a.en || "") + " " + (a.es || "") + " " + (a.pt || "")).toLowerCase().includes(term)));
     if (!list.length) continue;
     list = rankActivities(list);
@@ -14358,38 +14428,204 @@ const T702 = {
   "Musica": ["Music", "Música", "Música"],
 };
 
+let _trLang = "";
+let _trMap = null;
+let _trKeys = [];
+// ricordiamo il testo originale in italiano: così cambiando lingua si ritraduce
+// tutto da capo, anche quello che era già stato tradotto in un'altra lingua
+const _trRecText = new WeakMap();
+const _trRecAttr = new WeakMap();
+const _trRecords = new Set();
+function traduciRipristina() {
+  for (const r of [..._trRecords]) {
+    if (r.type === "text") {
+      if (r.node.nodeValue === r.tr) r.node.nodeValue = r.orig;
+      _trRecText.delete(r.node);
+    } else {
+      if (r.el.getAttribute(r.name) === r.tr) r.el.setAttribute(r.name, r.orig);
+      const m = _trRecAttr.get(r.el);
+      if (m) delete m[r.name];
+    }
+    _trRecords.delete(r);
+  }
+}
+// regole per i pezzi che cambiano numero (es. "3 su 10", "30 anni")
+function _trRegola(tr, i, map) {
+  const L = map || {};
+  const liv = (x) => L[x] || x;
+  let m = tr.match(/^(\d+)\s+su\s+(\d+)$/);
+  if (m) return i === 0 ? `${m[1]} of ${m[2]}` : `${m[1]} de ${m[2]}`;
+  m = tr.match(/^(\d+)\s+anni$/);
+  if (m) return i === 0 ? `${m[1]} years old` : i === 1 ? `${m[1]} años` : `${m[1]} anos`;
+  m = tr.match(/^(\d+)\s+anno$/);
+  if (m) return i === 0 ? `${m[1]} year old` : i === 1 ? `${m[1]} año` : `${m[1]} ano`;
+  m = tr.match(/^(\d+)\s*[–-]\s*(\d+)\s+anni$/);
+  if (m) return i === 0 ? `${m[1]}–${m[2]} years old` : `${m[1]}–${m[2]} años`;
+  m = tr.match(/^🔥\s*(\d+)\s+giorni?\s+di\s+fila$/);
+  if (m) return i === 0 ? `🔥 ${m[1]} days in a row` : i === 1 ? `🔥 ${m[1]} días seguidos` : `🔥 ${m[1]} dias seguidos`;
+  m = tr.match(/^(\d+)\s+giorni?\s+di\s+fila$/);
+  if (m) return i === 0 ? `${m[1]} days in a row` : i === 1 ? `${m[1]} días seguidos` : `${m[1]} dias seguidos`;
+  m = tr.match(/^(\d+)\s+foto$/);
+  if (m) return i === 0 ? `${m[1]} photos` : `${m[1]} fotos`;
+  m = tr.match(/^(\d+)\s+like$/);
+  if (m) return `${m[1]} likes`;
+  m = tr.match(/^(\d+)\s+eventi?\s+creati?$/);
+  if (m) return i === 0 ? `${m[1]} ${m[1] === "1" ? "event" : "events"} created` : i === 1 ? `${m[1]} ${m[1] === "1" ? "evento" : "eventos"} creados` : `${m[1]} ${m[1] === "1" ? "evento" : "eventos"} criados`;
+  m = tr.match(/^(\d+)\s+partecipazion[ei]$/);
+  if (m) return i === 0 ? `${m[1]} ${m[1] === "1" ? "participation" : "participations"}` : i === 1 ? `${m[1]} ${m[1] === "1" ? "participación" : "participaciones"}` : `${m[1]} ${m[1] === "1" ? "participação" : "participações"}`;
+  m = tr.match(/^(\d+)\s+persone$/);
+  if (m) return i === 0 ? `${m[1]} ${m[1] === "1" ? "person" : "people"}` : i === 1 ? `${m[1]} ${m[1] === "1" ? "persona" : "personas"}` : `${m[1]} ${m[1] === "1" ? "pessoa" : "pessoas"}`;
+  m = tr.match(/^entro\s+(\d+)\s+km$/);
+  if (m) return i === 0 ? `within ${m[1]} km` : i === 1 ? `hasta ${m[1]} km` : `até ${m[1]} km`;
+  m = tr.match(/^(\d+)\s+pti?\s+e\s+diventi\s+(.+?):\s*(.*)$/);
+  if (m) return i === 0 ? `${m[1]} pts and you become ${liv(m[2])}: ${liv(m[3])}` : i === 1 ? `${m[1]} pts y te conviertes en ${liv(m[2])}: ${liv(m[3])}` : `${m[1]} pts e torna-se ${liv(m[2])}: ${liv(m[3])}`;
+  m = tr.match(/^ti mancano\s+(\d+)\s+pt\s+per\s+(.+)$/);
+  if (m) return i === 0 ? `you need ${m[1]} pts for ${liv(m[2])}` : i === 1 ? `te faltan ${m[1]} pts para ${liv(m[2])}` : `faltam-lhe ${m[1]} pts para ${liv(m[2])}`;
+  m = tr.match(/^I posti sono\s+(\d+)\s+in tutto e ne restano\s+(\d+)\. Chi organizza può decidere chi entra\.$/);
+  if (m) return i === 0 ? `${m[1]} spots in total and ${m[2]} left. The organiser can decide who joins.` : i === 1 ? `${m[1]} plazas en total y quedan ${m[2]}. Quien organiza puede decidir quién entra.` : `${m[1]} lugares no total e restam ${m[2]}. Quem organiza pode decidir quem entra.`;
+  return "";
+}
+
 function traduci702(root) {
-  if (typeof lang === "undefined" || lang === "it") return;
+  if (typeof lang === "undefined") return;
+  if (lang === "it") { traduciRipristina(); return; }
   const i = lang === "en" ? 0 : lang === "es" ? 1 : 2;
-  const map = {};
-  for (const k in T702) map[k] = T702[k][i];
-  const base = root && root.nodeType === 1 ? root : document.body;
+  if (_trLang !== lang || !_trMap) {
+    _trLang = lang;
+    _trMap = {};
+    for (const k in T702) _trMap[k] = T702[k][i];
+    // frasi lunghe da cercare anche dentro un testo più grande (es. "· link visibile ai partecipanti")
+    _trKeys = Object.keys(_trMap).filter((k) => k.length >= 12 && k.includes(" ")).sort((a, b) => b.length - a.length);
+  }
+  const map = _trMap;
+  const base = root && root.nodeType === 1 ? root : root && root.parentElement ? root.parentElement : document.body;
   if (!base) return;
+  const traduciTesto = (s) => {
+    const tr = String(s || "").trim();
+    if (!tr) return "";
+    if (map[tr]) return map[tr];
+    const r = _trRegola(tr, i, map);
+    return r || "";
+  };
+  const sostituisci = (s) => {
+    const tr = String(s || "").trim();
+    if (!tr) return s;
+    let nuovo = traduciTesto(tr);
+    // a volte davanti c'è un segno (es. "· link visibile ai partecipanti")
+    if (!nuovo) {
+      const lead = tr.match(/^[·•:,\-–—]\s*/);
+      if (lead) {
+        const y = traduciTesto(tr.slice(lead[0].length));
+        if (y) nuovo = lead[0] + y;
+      }
+    }
+    // pezzi separati da " · " (es. "Trofei · 1/2" o "Donne · 25–30 anni · tutta la zona"):
+    // si traducono uno alla volta, così cambia tutto
+    if (!nuovo && tr.includes(" · ")) {
+      let cambiato = false;
+      const parti = tr.split(" · ").map((p) => {
+        const x = p.trim();
+        const y = traduciTesto(x);
+        if (y) { cambiato = true; return y; }
+        return p;
+      });
+      if (cambiato) nuovo = parti.join(" · ");
+    }
+    // frasi intere dentro un testo più lungo (es. con numeri o punteggiatura attorno)
+    if (!nuovo) {
+      let out = tr;
+      let cambiato = false;
+      for (const k of _trKeys) {
+        if (out.includes(k)) {
+          out = out.split(k).join(map[k]);
+          cambiato = true;
+        }
+      }
+      if (cambiato) nuovo = out;
+    }
+    if (!nuovo) return s;
+    const a = s.indexOf(tr);
+    return s.slice(0, a) + nuovo + s.slice(a + tr.length);
+  };
+  // testo visibile
   const w = document.createTreeWalker(base, NodeFilter.SHOW_TEXT);
   const nodi = [];
   while (w.nextNode()) nodi.push(w.currentNode);
   for (const n of nodi) {
+    if (/^(SCRIPT|STYLE|TEXTAREA|NOSCRIPT)$/.test(n.parentElement?.tagName || "")) continue;
     const s = n.nodeValue || "";
-    const tr = s.trim();
-    if (!tr || !map[tr] || /^(SCRIPT|STYLE|TEXTAREA)$/.test(n.parentElement?.tagName || "")) continue;
-    const a = s.indexOf(tr);
-    n.nodeValue = s.slice(0, a) + map[tr] + s.slice(a + tr.length);
+    const rec = _trRecText.get(n);
+    const originale = rec && rec.tr === s ? rec.orig : s;
+    const nuovo = sostituisci(originale);
+    if (nuovo !== originale) {
+      if (nuovo !== s) n.nodeValue = nuovo;
+      if (rec) { rec.orig = originale; rec.tr = nuovo; }
+      else {
+        const r = { type: "text", node: n, orig: originale, tr: nuovo };
+        _trRecText.set(n, r);
+        _trRecords.add(r);
+      }
+    } else if (rec && rec.tr === s) {
+      if (s !== originale) n.nodeValue = originale;
+      _trRecText.delete(n);
+      _trRecords.delete(rec);
+    }
+  }
+  // placeholder, titoli e etichette per chi legge con il lettore di schermo
+  const conAttr = [];
+  if (base.nodeType === 1) conAttr.push(base);
+  base.querySelectorAll?.("[placeholder],[aria-label],[title],[data-ph],[alt]").forEach((el) => conAttr.push(el));
+  for (const el of conAttr) {
+    let mappa = _trRecAttr.get(el);
+    for (const nome of ["placeholder", "aria-label", "title", "data-ph", "alt"]) {
+      if (!el.hasAttribute(nome)) continue;
+      const old = el.getAttribute(nome);
+      const rec = mappa && mappa[nome];
+      const originale = rec && rec.tr === old ? rec.orig : old;
+      const nuovo = sostituisci(originale);
+      if (nuovo !== originale) {
+        if (nuovo !== old) el.setAttribute(nome, nuovo);
+        if (!mappa) { mappa = {}; _trRecAttr.set(el, mappa); }
+        if (rec) { rec.orig = originale; rec.tr = nuovo; }
+        else {
+          const r = { type: "attr", el, name: nome, orig: originale, tr: nuovo };
+          mappa[nome] = r;
+          _trRecords.add(r);
+        }
+      } else if (rec && rec.tr === old) {
+        if (old !== originale) el.setAttribute(nome, originale);
+        delete mappa[nome];
+        _trRecords.delete(rec);
+      }
+    }
   }
 }
 
 (function avviaTraduci702() {
-  if (typeof lang !== "undefined" && lang !== "it") {
-    setTimeout(() => traduci702(), 400);
-    try {
-      new MutationObserver((ms) => {
-        if (lang === "it") return;
-        for (const m of ms) for (const n of m.addedNodes) {
-          if (n.nodeType === 1) traduci702(n);
-          else if (n.nodeType === 3 && n.parentElement) traduci702(n.parentElement);
+  setTimeout(() => traduci702(), 400);
+  try {
+    new MutationObserver((ms) => {
+      if (typeof lang === "undefined" || lang === "it") return;
+      for (const m of ms) {
+        if (m.type === "childList") {
+          for (const n of m.addedNodes) {
+            if (n.nodeType === 1) traduci702(n);
+            else if (n.nodeType === 3 && n.parentElement) traduci702(n.parentElement);
+          }
+        } else if (m.type === "characterData") {
+          if (m.target.parentElement) traduci702(m.target.parentElement);
+        } else if (m.type === "attributes") {
+          if (m.target.nodeType === 1) traduci702(m.target);
         }
-      }).observe(document.body, { childList: true, subtree: true });
-    } catch {}
-  }
+      }
+    }).observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ["placeholder", "aria-label", "title", "data-ph"],
+    });
+  } catch {}
 })();
 /* ---------- v705: ritocchi alle persone, ai progressi e ai match ---------- */
 // Il profilo di una persona si apre a schermo pieno, come una scheda vera:
@@ -14454,7 +14690,7 @@ function disegnaMeetPerson(p) {
     fatto("🏡", "Famiglia", p.family),
     fatto("⚖️", "Politica", p.politics),
     fatto("🙏", "Religione", p.religion),
-    p.since ? `<div class="mp-fact"><span aria-hidden="true">📅</span><b>Su FUORI dal</b><span>${new Date(Number(p.since)).toLocaleDateString("it-IT", { month: "long", year: "numeric" })}</span></div>` : "",
+    p.since ? `<div class="mp-fact"><span aria-hidden="true">📅</span><b>Su FUORI dal</b><span>${new Date(Number(p.since)).toLocaleDateString(LOCALES[lang], { month: "long", year: "numeric" })}</span></div>` : "",
   ].join("");
 
   box.innerHTML = `<button class="x" data-close type="button" aria-label="Chiudi">×</button>
@@ -14942,3 +15178,1166 @@ async function toggleScelta(tipo, nome) {
   if (lb) lb.onclick = () => apriScelta("lingue");
   if (person) paintProfileScelte();
 })();
+/* ---------- v710: traduzioni complete (ogni area dell'app) ---------- */
+// Qui ci sono le scritte fisse rimaste in italiano: guide, profilo, filtri,
+// creazione, dettaglio, benvenuto, autorizzazioni, hobby, musica, lingue,
+// opzioni e messaggi di errore. Il traduttore in 66 le applica a tutto il
+// testo visibile (e a placeholder e titoli), anche quando la lingua cambia.
+const T710 = {
+  "FUORI — Cosa ti va di fare oggi?": ["OUTSIDE — What do you feel like doing today?","AFUERA — ¿Qué te apetece hacer hoy?","FORA — O que você tem vontade de fazer hoje?"],
+  "Come funziona FUORI?": ["How does OUTSIDE work?","¿Cómo funciona FUERA?","Como funciona o FORA?"],
+  "Trovi eventi vicino a te, o crei il tuo e aspetti che si unisca qualcuno. Ogni evento ha data, luogo e chi partecipa.": ["You find events near you, or create your own and wait for someone to join. Each event has a date, place and who participates.","Encuentra eventos cerca de usted o crea los suyos propios y espera a que alguien se una. Cada evento tiene una fecha, lugar y quiénes participan.","Você encontra eventos perto de você ou cria o seu próprio e espera alguém participar. Cada evento tem data, local e quem participa."],
+  "Contenuti, testi e marchio protetti: vietata la copia.": ["Contents, texts and trademark protected: copying prohibited.","Contenidos, textos y marcas protegidas: prohibida su copia.","Conteúdos, textos e marcas protegidas: cópia proibida."],
+  "Foto vere, di persone vere. Metti il like, commenta, o pubblica tu.": ["Real photos, of real people. Like, comment, or post.","Fotos reales, de personas reales. Me gusta, comenta o publica.","Fotos reais, de pessoas reais. Curta, comente ou poste."],
+  "Sì": ["Yes","Sí","Sim"],
+  "No": ["No","No","Não"],
+  "Tutti i ricordi della community: puoi ordinarli e filtrare.": ["All memories from the community: you can sort and filter them.","Todos los recuerdos de la comunidad: puedes ordenarlos y filtrarlos.","Todas as memórias da comunidade: você pode classificá-las e filtrá-las."],
+  "Modifica il ricordo": ["Edit the memory","Editar la memoria","Edite a memória"],
+  "Titolo": ["Title","Título","Título"],
+  "Descrizione": ["Description","Descripción","Descrição"],
+  "Posto": ["Place","Lugar","Lugar"],
+  "Attività": ["Activity","Actividad","Atividade"],
+  "Categoria": ["Category","Categoría","Categoria"],
+  "Organizza": ["Organize","Organizar","Organizar"],
+  "In breve (max 140)": ["In short (max 140)","En resumen (máximo 140)","Resumindo (máx. 140)"],
+  "Prezzo": ["Price","Precio","Preço"],
+  "Gratis": ["Free","Gratis","Livre"],
+  "A pagamento": ["For a fee","Por una tarifa","Por uma taxa"],
+  "Offerta libera": ["Free offer","Oferta gratuita","Oferta gratuita"],
+  "Consumo obbligatorio": ["Mandatory consumption","Consumo obligatorio","Consumo obrigatório"],
+  "Tessera ARCI": ["ARCI card","Tarjeta ARCI","Cartão ARCI"],
+  "Dove si svolge": ["Where it takes place","Donde se lleva a cabo","Onde acontece"],
+  "Di persona": ["In person","En persona","Pessoalmente"],
+  "Online": ["Online","En línea","On-line"],
+  "Calmo": ["Calm","Calma","Calma"],
+  "Sociale": ["Social","Social","Social"],
+  "Vivace": ["Lively","Dinámico","Vivaz"],
+  "Avventuroso": ["Adventurous","Aventurero","Aventureiro"],
+  "Quanto è impegnativo": ["How challenging it is","Que desafiante es","Quão desafiador é"],
+  "Facile": ["Easy","Fácil","Fácil"],
+  "Medio": ["Medium","Medio","Médio"],
+  "Impegnativo": ["Demanding","Demandante","Exigente"],
+  "Facile: senza sforzo. Medio: serve un po' di impegno. Impegnativo: ti mette alla prova. Lo vedono anche gli altri prima di partecipare.": ["Easy: effortless. Medium: Takes a little effort. Challenging: puts you to the test. Others see it too before participating.","Fácil: sin esfuerzo. Medio: Requiere un poco de esfuerzo. Desafiante: te pone a prueba. Otros también lo ven antes de participar.","Fácil: sem esforço. Médio: Requer um pouco de esforço. Desafiador: coloca você à prova. Outros também veem antes de participar."],
+  "La guida": ["The guide","La guia","O guia"],
+  "Esci dalla routine, scopri nuove esperienze e incontra persone nuove.": ["Get out of the routine, discover new experiences and meet new people.","Sal de la rutina, descubre nuevas experiencias y conoce gente nueva.","Saia da rotina, descubra novas experiências e conheça novas pessoas."],
+  "FUORI ti permette di trovare eventi, crearne di tuoi e condividere esperienze con persone che hanno i tuoi stessi interessi.": ["FUORI allows you to find events, create your own and share experiences with people who have the same interests as you.","FUORI te permite buscar eventos, crear los tuyos propios y compartir experiencias con personas que tienen los mismos intereses que tú.","O FUORI permite que você encontre eventos, crie os seus próprios e compartilhe experiências com pessoas que têm os mesmos interesses que você."],
+  "Crea un evento": ["Create an event","Crear un evento","Crie um evento"],
+  "Incontri e Match": ["Meetings and Matches","Reuniones y Partidos","Encontros e Partidas"],
+  "Ricordi": ["Memories","Recuerdos","Memórias"],
+  "Profilo e progressi": ["Profile and progress","Perfil y progreso","Perfil e progresso"],
+  "Assistente AI": ["AI assistant","Asistente de IA","Assistente de IA"],
+  "Privacy": ["Privacy","Privacidad","Privacidade"],
+  "🏠 HOME – Cosa scegli oggi?": ["🏠 HOME – What do you choose today?","🏠 HOGAR – ¿Qué eliges hoy?","🏠 CASA – O que você escolhe hoje?"],
+  "È il punto di partenza. Da qui scegli se creare un evento o partecipare.": ["It's the starting point. From here choose whether to create an event or participate.","Es el punto de partida. Desde aquí elige si deseas crear un evento o participar.","É o ponto de partida. A partir daqui, escolha se deseja criar um evento ou participar."],
+  "(pulsante rosso): organizza qualcosa di nuovo e invita altre persone.": ["(red button): Organize something new and invite more people.","(botón rojo): Organiza algo nuevo e invita a más personas.","(botão vermelho): Organize algo novo e convide mais pessoas."],
+  "(pulsante blu): scegli una categoria o un'attività e vedi gli eventi in programma vicino a te.": ["(blue button): choose a category or activity and see upcoming events near you.","(botón azul): elija una categoría o actividad y vea los próximos eventos cerca de usted.","(botão azul): escolha uma categoria ou atividade e veja os próximos eventos perto de você."],
+  "Come ti senti oggi": ["How do you feel today","¿Cómo te sientes hoy?","Como você se sente hoje"],
+  ": una volta al giorno puoi dire il tuo umore e ricevere eventi scelti per te. Se lo chiudi non te lo chiedo più.": [": Once a day you can tell your mood and receive events chosen for you. If you close it I won't ask you again.",": Una vez al día puedes decir tu estado de ánimo y recibir eventos elegidos para ti. Si lo cierras no te lo volveré a preguntar.",": Uma vez por dia você pode informar seu humor e receber eventos escolhidos para você. Se você fechar, não vou perguntar de novo."],
+  ": conosci persone con i tuoi interessi. Trovi tutto anche nel pulsante": [": meet people with your interests. You can also find everything in the button",": conoce gente con tus intereses. También puedes encontrar todo en el botón.",": conheça pessoas com seus interesses. Você também pode encontrar tudo no botão"],
+  "in basso.": ["below.","abajo.","abaixo."],
+  ": scegli il raggio in chilometri dalla tua posizione.": [": Choose the radius in kilometers from your location.",": Elija el radio en kilómetros desde su ubicación.",": Escolha o raio em quilômetros da sua localização."],
+  "Categorie": ["Categories","Categorías","Categorias"],
+  ": tocchi una categoria e vedi le attività e gli eventi. Toccando un'attività la cerchi; il tasto + crea un evento di quell'attività.": [": Tap a category and see activities and events. By tapping an activity you search for it; the + key creates an event of that activity.",": toque una categoría y vea actividades y eventos. Al tocar una actividad, la busca; la tecla + crea un evento de esa actividad.",": toque em uma categoria e veja atividades e eventos. Ao tocar em uma atividade você a procura; a tecla + cria um evento dessa atividade."],
+  ": guarda dove sono gli eventi intorno a te.": [": See where the events are around you.",": Vea dónde están los eventos a su alrededor.",": Veja onde os eventos estão ao seu redor."],
+  "Cerca": ["Near","Cerca","Aproximar"],
+  ": scrivi il nome di un evento, un posto o un'attività e vedi i risultati.": [": write the name of an event, a place or an activity and see the results.",": escribe el nombre de un evento, un lugar o una actividad y mira los resultados.",": escreva o nome de um evento, local ou atividade e veja os resultados."],
+  "➕ CREA UN EVENTO": ["➕ CREATE AN EVENT","➕ CREAR UN EVENTO","➕ CRIE UM EVENTO"],
+  "Premi il pulsante rosso": ["Press the red button","Presione el botón rojo","Pressione o botão vermelho"],
+  "in home oppure il": ["in home or the","en casa o en","em casa ou no"],
+  "al centro in basso.": ["bottom center.","centro inferior.","centro inferior."],
+  "Scegli titolo, fotografie, categoria, data, ora, luogo e descrizione. Puoi decidere quanti partecipanti al massimo, chi può entrare (tutti o solo chi approvi tu), l'età minima e massima, il prezzo, se è online e la scadenza delle iscrizioni. Puoi anche ripetere l'evento in più giorni o ogni settimana.": ["Choose title, photographs, category, date, time, location and description. You can decide how many participants maximum, who can enter (everyone or just those you approve), the minimum and maximum age, the price, whether it is online and the registration deadline. You can also repeat the event over multiple days or every week.","Elige título, fotografías, categoría, fecha, hora, ubicación y descripción. Podrás decidir cuántos participantes como máximo, quiénes pueden entrar (todos o sólo los que tú apruebes), la edad mínima y máxima, el precio, si es online y el plazo de inscripción. También puedes repetir el evento durante varios días o cada semana.","Escolha título, fotografias, categoria, data, hora, local e descrição. Você pode decidir quantos participantes máximos, quem pode participar (todos ou apenas aqueles que você aprovar), a idade mínima e máxima, o preço, se é online e o prazo de inscrição. Você também pode repetir o evento em vários dias ou todas as semanas."],
+  "Quando lo pubblichi, chi ha gli avvisi attivi riceve una notifica. Se annulli un evento, chi si era iscritto lo viene a sapere.": ["When you publish it, those who have active alerts receive a notification. If you cancel an event, those who signed up will find out.","Cuando lo publicas, quienes tienen alertas activas reciben una notificación. Si cancelas un evento, los que se inscribieron se enterarán.","Ao publicá-lo, quem tem alertas ativos recebe uma notificação. Se você cancelar um evento, quem se inscreveu vai descobrir."],
+  "📅 PARTECIPA A UN EVENTO": ["📅 PARTICIPATE IN AN EVENT","📅 PARTICIPAR EN UN EVENTO","📅 PARTICIPE DE UM EVENTO"],
+  "Apri un evento per leggere tutti i dettagli: dove, quando, chi c'è, quanto costa e cosa bisogna sapere.": ["Open an event to read all the details: where, when, who is there, how much it costs and what you need to know.","Abre un evento para leer todos los detalles: dónde, cuándo, quién está, cuánto cuesta y qué necesitas saber.","Abra um evento para ler todos os detalhes: onde, quando, quem está, quanto custa e o que você precisa saber."],
+  "Tocca": ["Touch","Tocar","Tocar"],
+  "(o": ["(or","(o","(ou"],
+  "se l'organizzatore approva le richieste). Dopo l'iscrizione si apre la": ["if the organizer approves the requests). After registration, the","si el organizador aprueba las solicitudes). Después del registro, el","se o organizador aprovar as solicitações). Após o registro, o"],
+  "chat del gruppo": ["group chat","chat grupal","bate-papo em grupo"],
+  ", dove puoi scrivere, mandare figurine e reagire ai messaggi.": [", where you can write, send stickers and react to messages.",", donde puedes escribir, enviar stickers y reaccionar a mensajes.",", onde você pode escrever, enviar adesivos e reagir às mensagens."],
+  "Con": ["With","Con","Com"],
+  "apri il navigatore per arrivare sul posto. Puoi salvare l'evento nei preferiti con il cuore.": ["open the navigator to get there. You can save the event in your favorites with heart.","abre el navegador para llegar allí. Puedes guardar el evento en tus favoritos con corazón.","abra o navegador para chegar lá. Você pode salvar o evento em seus favoritos com coração."],
+  "🗺 MAPPA": ["🗺 MAP","🗺 MAPA","🗺 MAPA"],
+  "La mappa mostra gli eventi intorno a te e le persone presenti in zona. Tocca un segnaposto per vedere l'evento o chi partecipa. Puoi filtrare gli eventi da vedere: tutti, solo i preferiti o quelli che scegli tu.": ["The map shows events around you and people in the area. Tap a pin to see the event or who's attending. You can filter the events to see: all, just your favorites or those you choose.","El mapa muestra eventos a su alrededor y a las personas en el área. Toca un pin para ver el evento o quién asistirá. Puedes filtrar los eventos para ver: todos, solo tus favoritos o los que elijas.","O mapa mostra eventos ao seu redor e pessoas na área. Toque em um alfinete para ver o evento ou quem está participando. Você pode filtrar os eventos para ver: todos, apenas os seus favoritos ou aqueles que você escolher."],
+  "👥 COMMUNITY": ["👥 COMMUNITY","👥 COMUNIDAD","👥 COMUNIDADE"],
+  "Pubblica foto dei tuoi eventi, guarda quelle degli altri, metti like, commenta e rivivi i momenti. Puoi anche segnalare una foto che non va bene.": ["Post photos of your events, look at those of others, like, comment and relive the moments. You can also report a bad photo.","Publica fotos de tus eventos, mira las de otros, dale me gusta, comenta y revive los momentos. También puedes denunciar una mala foto.","Publique fotos dos seus eventos, veja as dos outros, curta, comente e reviva os momentos. Você também pode denunciar uma foto ruim."],
+  "In alto trovi": ["At the top you will find","En la parte superior encontrarás","No topo você encontrará"],
+  ": gli eventi conclusi negli ultimi 30 giorni. Dopo 30 giorni spariscono da soli, e i più recenti restano in cima.": [": events completed in the last 30 days. After 30 days they disappear on their own, and the most recent ones remain at the top.",": eventos completados en los últimos 30 días. Al cabo de 30 días desaparecen por sí solos, y los más recientes quedan en lo más alto.",": eventos concluídos nos últimos 30 dias. Após 30 dias eles desaparecem por conta própria e os mais recentes permanecem no topo."],
+  "💛 INCONTRI E MATCH": ["💛 MEETINGS AND MATCHES","💛 ENCUENTROS Y PARTIDOS","💛 REUNIÕES E JOGOS"],
+  "Nella zona": ["In the area","En la zona","Na área"],
+  "(in basso) vedi le persone vicino a te e scegli quelle che ti interessano:": ["(bottom) see the people near you and choose the ones you are interested in:","(abajo) vea las personas cercanas a usted y elija las que le interesen:","(parte inferior) veja as pessoas perto de você e escolha aquelas que lhe interessam:"],
+  "per passare, il": ["to pass, the","para pasar, el","para passar, o"],
+  "cuore": ["Heart","Corazón","Coração"],
+  "per dire ciao. Puoi filtrare per chi cerchi, età, distanza e interessi.": ["to say hello. You can filter by who you are looking for, age, distance and interests.","para saludar. Puedes filtrar por quién buscas, edad, distancia e intereses.","para dizer olá. Você pode filtrar por quem procura, idade, distância e interesses."],
+  "Quando il ciao è reciproco nasce un": ["When the hello is mutual, a relationship is born","Cuando el saludo es mutuo, nace una relación.","Quando o olá é mútuo, nasce um relacionamento"],
+  ". Nella scheda del match scegliete cosa fare insieme (aperitivo, passeggiata, cinema…) e potete aprire la": [". In the match card, choose what to do together (aperitif, walk, cinema...) and you can open the",". En la ficha del partido, elige qué hacer juntos (aperitivo, paseo, cine...) y podrás abrir la",". Na cartela do jogo, escolha o que fazer juntos (aperitivo, passeio, cinema...) e você poderá abrir o"],
+  "chat del match": ["match chat","chat de partido","bate-papo de partida"],
+  "per parlarvi. Nella scheda": ["to talk to you. In the tab","para hablar contigo. en la pestaña","para falar com você. Na aba"],
+  "trovi tutte le conversazioni con i tuoi match.": ["you will find all the conversations with your matches.","Encontrarás todas las conversaciones con tus coincidencias.","você encontrará todas as conversas com seus pares."],
+  "Ricevi un avviso quando qualcuno ti sceglie o quando nasce un match.": ["Get an alert when someone chooses you or when a match arises.","Recibe una alerta cuando alguien te elija o cuando surja una coincidencia.","Receba um alerta quando alguém escolher você ou quando surgir uma correspondência."],
+  "🕒 RICORDI": ["🕒 MEMORIES","🕒 RECUERDOS","🕒 MEMÓRIAS"],
+  "Gli eventi conclusi restano nei ricordi per 30 giorni: puoi vedere chi ha partecipato, le foto e lasciare la tua valutazione. I giudizi aiutano gli altri a scegliere.": ["The completed events remain in your memories for 30 days: you can see who participated, the photos and leave your rating. Judgments help others choose.","Los eventos completados permanecen en tu memoria durante 30 días: puedes ver quién participó, las fotos y dejar tu calificación. Los juicios ayudan a otros a elegir.","Os eventos concluídos ficam na sua memória por 30 dias: você pode ver quem participou, as fotos e deixar sua avaliação. Os julgamentos ajudam os outros a escolher."],
+  "PREFERITI": ["FAVORITES","FAVORITOS","FAVORITOS"],
+  "Gli eventi che salvi con il cuore li ritrovi qui. Puoi aprirli dal profilo (pulsante": ["The events that you save with your heart can be found here. You can open them from your profile (button","Los eventos que guardas con el corazón los puedes encontrar aquí. Puedes abrirlos desde tu perfil (botón","Os eventos que você salva com o coração podem ser encontrados aqui. Você pode abri-los no seu perfil (botão"],
+  ") oppure dalla tessera con il cuore tra le categorie in home.": [") or from the card with the heart among the categories on the home page.",") o desde la tarjeta con el corazón entre las categorías de la página de inicio.",") ou do cartão com o coração entre as categorias da página inicial."],
+  "👤 PROFILO, PUNTI E TROFEI": ["👤 PROFILE, POINTS AND TROPHIES","👤 PERFIL, PUNTOS Y TROFEOS","👤 PERFIL, PONTOS E TROFÉUS"],
+  "Completa il profilo con foto, età, genere, bio e interessi. La": ["Complete your profile with photo, age, gender, bio and interests. There","Completa tu perfil con foto, edad, sexo, biografía e intereses. Allá","Complete seu perfil com foto, idade, sexo, biografia e interesses. Lá"],
+  "verifica del viso": ["face check","chequeo facial","verificação facial"],
+  "conferma che la foto è davvero tua: serve per partecipare e organizzare eventi.": ["confirm that the photo is really yours: it is used to participate and organize events.","Confirma que la foto es realmente tuya: se utiliza para participar y organizar eventos.","confirme se a foto é realmente sua: ela serve para participar e organizar eventos."],
+  "Dentro": ["In","En","Em"],
+  "trovi il tuo livello (da Curioso a Leggenda FUORI), i punti, i giorni di fila, le missioni del giorno, i trofei e le statistiche delle tue foto.": ["you find your level (from Curious to Legend OUT), points, days in a row, missions of the day, trophies and statistics of your photos.","encuentras tu nivel (de Curioso a Leyenda FUERA), puntos, días seguidos, misiones del día, trofeos y estadísticas de tus fotos.","você encontra seu nível (de Curious a Legend OUT), pontos, dias seguidos, missões do dia, troféus e estatísticas de suas fotos."],
+  "Guadagni punti dicendo ciao, facendo match, scrivendo ai match, scegliendo un'idea insieme, creando o frequentando eventi e pubblicando foto.": ["You earn points by saying hello, making matches, writing to matches, choosing an idea together, creating or attending events and posting photos.","Obtienes puntos saludando, haciendo coincidencias, escribiendo a coincidencias, eligiendo una idea juntos, creando o asistiendo a eventos y publicando fotos.","Você ganha pontos cumprimentando, fazendo combinações, escrevendo para partidas, escolhendo uma ideia juntos, criando ou participando de eventos e postando fotos."],
+  "✨ ASSISTENTE AI": ["✨ AI ASSISTANT","✨ ASISTENTE DE IA","✨ ASSISTENTE DE IA"],
+  "Tocca la mascotte in basso a destra (o la faccina) per parlare con l'assistente. Puoi scrivere o usare la voce.": ["Tap the mascot in the bottom right (or the smiley face) to talk to the assistant. You can write or use your voice.","Toca la mascota en la parte inferior derecha (o la carita sonriente) para hablar con el asistente. Puedes escribir o usar tu voz.","Toque no mascote no canto inferior direito (ou no rosto sorridente) para falar com o assistente. Você pode escrever ou usar sua voz."],
+  "L'assistente risponde sugli eventi veri della tua zona, sul meteo del posto dove sei, su come si usa FUORI. Se non ci sono eventi vicino a te, te lo dice: non inventa.": ["The assistant responds on real events in your area, on the weather where you are, on how to use OUTSIDE. If there are no events near you, it tells you: it doesn't invent.","El asistente responde sobre eventos reales en tu área, sobre el clima donde te encuentras, sobre cómo usar FUERA. Si no hay eventos cerca de ti te dice: no inventa.","O assistente responde sobre acontecimentos reais na sua região, sobre o clima onde você está, sobre como usar o OUTSIDE. Se não há eventos perto de você, ele te diz: não inventa."],
+  "🔔 NOTIFICHE": ["🔔 NOTIFICATIONS","🔔 NOTIFICACIONES","🔔 NOTIFICAÇÕES"],
+  "Tocca il campanello in alto per vedere gli avvisi nell'app: eventi che stanno per iniziare, nuove iscrizioni, messaggi, match e persone interessate a te.": ["Tap the bell at the top to see alerts in the app: upcoming events, new registrations, messages, matches and people interested in you.","Toca la campana en la parte superior para ver alertas en la aplicación: próximos eventos, nuevos registros, mensajes, coincidencias y personas interesadas en ti.","Toque no sino na parte superior para ver alertas no app: próximos eventos, novas inscrições, mensagens, matches e pessoas interessadas em você."],
+  "attivi gli avvisi anche fuori dall'app (quando è chiusa). Puoi gestirli o spegnerli dalle autorizzazioni del telefono.": ["enable alerts even outside the app (when it is closed). You can manage or turn them off from your phone's permissions.","habilite alertas incluso fuera de la aplicación (cuando esté cerrada). Puedes administrarlos o desactivarlos desde los permisos de tu teléfono.","habilite alertas mesmo fora do aplicativo (quando ele estiver fechado). Você pode gerenciá-los ou desativá-los nas permissões do seu telefone."],
+  "🔒 PRIVACY E AUTORIZZAZIONI": ["🔒 PRIVACY AND AUTHORIZATIONS","🔒 PRIVACIDAD Y AUTORIZACIONES","🔒 PRIVACIDADE E AUTORIZAÇÕES"],
+  "Puoi consultare le condizioni di utilizzo, l'informativa sulla privacy e gestire le autorizzazioni dalle impostazioni.": ["You can consult the terms of use, the privacy policy and manage permissions from the settings.","Puedes consultar los términos de uso, la política de privacidad y gestionar los permisos desde la configuración.","Você pode consultar os termos de uso, a política de privacidade e gerenciar as permissões nas configurações."],
+  ": per trovare eventi e persone vicino a te e dirti il meteo giusto.": [": to find events and people near you and tell you the right weather.",": para encontrar eventos y personas cerca de usted y decirle el clima adecuado.",": para encontrar eventos e pessoas perto de você e informar o clima certo."],
+  ": per scattare foto e verificare il profilo.": [": To take photos and check your profile.",": Para tomar fotos y consultar tu perfil.",": Para tirar fotos e verificar seu perfil."],
+  "Galleria": ["Gallery","Galería","Galeria"],
+  ": per caricare le tue fotografie.": [": to upload your photographs.",": para subir tus fotografías.",": para enviar suas fotografias."],
+  ": per usare l'assistente a voce.": [": to use the voice assistant.",": para utilizar el asistente de voz.",": para usar o assistente de voz."],
+  ": per ricevere aggiornamenti su eventi, messaggi, match e partecipazioni.": [": to receive updates on events, messages, matches and participations.",": para recibir actualizaciones sobre eventos, mensajes, partidos y participaciones.",": para receber atualizações sobre eventos, mensagens, partidas e participações."],
+  "Ogni autorizzazione viene chiesta quando serve. Puoi gestirla anche dalle impostazioni del telefono.": ["Each authorization is requested when needed. You can also manage it from your phone settings.","Cada autorización se solicita cuando es necesario. También puedes gestionarlo desde la configuración de tu teléfono.","Cada autorização é solicitada quando necessário. Você também pode gerenciá-lo nas configurações do telefone."],
+  "I tuoi dati vengono trattati secondo l'informativa sulla privacy e i consensi prestati.": ["Your data is processed according to the privacy policy and the consents given.","Tus datos son tratados según la política de privacidad y los consentimientos prestados.","Os seus dados são tratados de acordo com a política de privacidade e os consentimentos dados."],
+  "FUORI è il tuo spazio per uscire, conoscere persone e vivere esperienze nuove.": ["OUTSIDE is your space to go out, meet people and have new experiences.","OUTSIDE es tu espacio para salir, conocer gente y vivir nuevas experiencias.","FORA é o seu espaço para sair, conhecer pessoas e ter novas experiências."],
+  "Non serve sapere già con chi andare. Basta sapere cosa ti va di fare!": ["You don't need to already know who to go with. You just need to know what you want to do!","No es necesario que ya sepas con quién ir. ¡Solo necesitas saber lo que quieres hacer!","Você não precisa já saber com quem ir. Você só precisa saber o que quer fazer!"],
+  "Questa foto non va bene: qui serve una foto vera del tuo viso, scattata a te. Caricala e verifica il viso per creare o partecipare agli eventi.": ["This photo is not good: what you need here is a real photo of your face, taken of you. Upload it and verify your face to create or participate in events.","Esta foto no es buena: lo que necesitas aquí es una foto real de tu cara, tomada de ti. Súbelo y verifica tu rostro para crear o participar en eventos.","Essa foto não é boa: o que você precisa aqui é de uma foto real do seu rosto, tirada de você. Faça upload e verifique seu rosto para criar ou participar de eventos."],
+  "Ariete": ["Aries","Aries","Áries"],
+  "Toro": ["Taurus","Tauro","Touro"],
+  "Gemelli": ["Gemini","Géminis","Gêmeos"],
+  "Cancro": ["Cancer","Cáncer","Câncer"],
+  "Leone": ["Leo","Leo","Leão"],
+  "Vergine": ["Virgo","Virgo","Virgem"],
+  "Bilancia": ["Libra","Libra","Libra"],
+  "Scorpione": ["Scorpio","Escorpio","Escorpião"],
+  "Sagittario": ["Sagittarius","Sagitario","Sagitário"],
+  "Capricorno": ["Capricorn","Capricornio","Capricórnio"],
+  "Acquario": ["Aquarium","Acuario","Aquário"],
+  "Pesci": ["Pisces","Piscis","Peixes"],
+  "0 su 10": ["0 out of 10","0 de 10","0 de 10"],
+  "Mai": ["Never","Nunca","Nunca"],
+  "Ogni tanto": ["Every now and again","De vez en cuando","De vez em quando"],
+  "Regolarmente": ["Regularly","Regularmente","Regularmente"],
+  "Ogni giorno": ["Everyday","Cada día","Diariamente"],
+  "Scuola media": ["Middle school","Escuela secundaria","Escola secundária"],
+  "Scuola superiore": ["High school","Escuela secundaria","Ensino médio"],
+  "Laurea triennale": ["Three-year degree","Licenciatura de tres años","Graduação de três anos"],
+  "Laurea magistrale": ["Master's degree","Maestría","Mestrado"],
+  "Master": ["Master","Maestro","Mestre"],
+  "Dottorato": ["Doctorate","Doctorado","Doutorado"],
+  "Altro": ["Other","Otro","Outro"],
+  "Non bevo": ["I don't drink","Yo no bebo","Eu não bebo"],
+  "A volte": ["Sometimes","A veces","Às vezes"],
+  "Spesso": ["Often","A menudo","Muitas vezes"],
+  "Non fumo": ["I don't smoke","Yo no fumo","Eu não fumo"],
+  "Fumatore occasionale": ["Occasional smoker","Fumador ocasional","Fumante ocasional"],
+  "Fumatore": ["Smoker","Fumador","Fumante"],
+  "Sto smettendo": ["I'm quitting","Estoy renunciando","Estou desistindo"],
+  "Svapo": ["I vape","Yo vapeo","Eu vaporizo"],
+  "Non ho figli": ["I don't have children","No tengo hijos","Eu não tenho filhos"],
+  "Ho figli": ["I have children","Tengo hijos","Eu tenho filhos"],
+  "Voglio figli": ["I want children","Quiero hijos","Eu quero filhos"],
+  "Non voglio figli": ["I don't want children","No quiero hijos","Eu não quero filhos"],
+  "Forse un giorno": ["Maybe one day","Tal vez algún día","Talvez um dia"],
+  "Vivo da solo/a": ["I live alone","Vivo solo","Eu moro sozinho"],
+  "Con i miei genitori": ["With my parents","Con mis padres","Com meus pais"],
+  "Con coinquilini": ["With roommates","Con compañeros de cuarto","Com colegas de quarto"],
+  "Con il mio partner": ["With my partner","Con mi pareja","Com meu parceiro"],
+  "Con figli": ["With children","Con niños","Com crianças"],
+  "Apolitico/a": ["Apolitical","Apolítico","Apolítico"],
+  "Sinistra": ["Left","Izquierda","Esquerda"],
+  "Centro-sinistra": ["Centre-left","Centro izquierda","Centro-esquerda"],
+  "Centro": ["Center","Centro","Centro"],
+  "Centro-destra": ["Centre-right","Centro derecha","Centro-direita"],
+  "Destra": ["Right","Bien","Certo"],
+  "Cattolicesimo": ["Catholicism","Catolicismo","Catolicismo"],
+  "Cristianesimo": ["Christianity","Cristianismo","Cristandade"],
+  "Islam": ["Islam","Islam","Islão"],
+  "Ebraismo": ["Judaism","Judaísmo","Judaísmo"],
+  "Buddismo": ["Buddhism","Budismo","Budismo"],
+  "Induismo": ["Hinduism","Hinduismo","Hinduísmo"],
+  "Ateo/a": ["Atheist","Ateo","Ateu"],
+  "Agnosticismo": ["Agnosticism","Agnosticismo","Agnosticismo"],
+  "Spirituale": ["Spiritual","Espiritual","Espiritual"],
+  "Statistiche": ["Statistics","Estadística","Estatísticas"],
+  "Curioso": ["Curious","Curioso","Curioso"],
+  "🔥 0 giorni di fila": ["🔥 0 days in a row","🔥 0 días seguidos","🔥 0 dias seguidos"],
+  "0 pt": ["0 pts","0 puntos","0 pontos"],
+  "Cambia la foto": ["Change the photo","Cambiar la foto","Mude a foto"],
+  "Scegli come prendere la nuova foto del viso.": ["Choose how to take the new face photo.","Elija cómo tomar la nueva foto de la cara.","Escolha como tirar a nova foto do rosto."],
+  "📸 Scatta una foto": ["📸 Take a photo","📸 Toma una foto","📸 Tire uma foto"],
+  "🖼 Scegli dalla galleria": ["🖼 Choose from the gallery","🖼 Elige de la galería","🖼 Escolha na galeria"],
+  "Foto da verificare": ["Photos to check","Fotos para comprobar","Fotos para conferir"],
+  "Solo le foto che aspettano ancora la verifica del viso. Quelle già verificate non compaiono.": ["Only photos still waiting for face verification. Those already verified do not appear.","Sólo las fotos aún esperan verificación facial. Los ya verificados no aparecen.","Apenas fotos ainda aguardando verificação facial. Os já verificados não aparecem."],
+  "Tutti · 18–99 anni · Tutta la zona": ["Everyone · 18–99 years old · Entire area","Todos · 18–99 años · Toda el área","Todos · De 18 a 99 anos · Área inteira"],
+  "18–99 anni": ["18–99 years","18–99 años","18–99 anos"],
+  "5 km": ["5km","5km","5 km"],
+  "10 km": ["10km","10 kilómetros","10km"],
+  "25 km": ["25km","25 kilómetros","25 km"],
+  "50 km": ["50km","50km","50km"],
+  "Numeri delle altre persone. Tu e l'assistente restate fuori; una persona conta una volta sola anche se cambia telefono.": ["Other people's numbers. You and the assistant stay outside; a person only counts once even if they change their phone.","Los números de otras personas. Usted y el asistente se quedan afuera; una persona solo cuenta una vez incluso si cambia de teléfono.","Números de outras pessoas. Você e o assistente ficam do lado de fora; uma pessoa só conta uma vez, mesmo que troque de telefone."],
+  "7 giorni": ["7 days","7 dias","7 dias"],
+  "30 giorni": ["30 days","30 dias","30 dias"],
+  "Tutte le persone in un posto solo: dentro puoi ordinarle e filtrare per foto e verifica.": ["All the people in one place: inside you can sort and filter by photo and verification.","Todas las personas en un solo lugar: dentro podrás ordenar y filtrar por foto y verificación.","Todas as pessoas em um só lugar: dentro você pode classificar e filtrar por foto e verificação."],
+  "Aggiorna adesso": ["Update now","Actualizar ahora","Atualizar agora"],
+  "Come si riattiva": ["How to reactivate","Cómo reactivar","Como reativar"],
+  "Leggi nella guida": ["Read in the guide","Leer en la guía","Leia no guia"],
+  "Avvisi": ["Notices","Avisos","Avisos"],
+  "Quello che succede mentre non guardi l'app: messaggi, richieste, eventi che cominciano.": ["What happens while you're not looking at the app: messages, requests, events that start.","Qué sucede mientras no estás mirando la aplicación: mensajes, solicitudes, eventos que comienzan.","O que acontece enquanto você não está olhando o app: mensagens, solicitações, eventos que iniciam."],
+  "■ Ferma la voce": ["■ Stop the voice","■ Detener la voz","■ Pare a voz"],
+  "Scrivi": ["You write","Tu escribes","Você escreve"],
+  "Conversa": ["Converse","Conversar","Conversar"],
+  "Tocca per iniziare: ti ascolto, rispondo e resto in ascolto.": ["Tap to start: I listen to you, I answer and I stay listening.","Toca para empezar: te escucho, respondo y me quedo escuchando.","Toque para começar: eu escuto você, atendo e fico ouvindo."],
+  "Pizzica e allontana con due dita per arrivare fino al mondo intero: la mappa si adatta da sola a dove sei.": ["Pinch and pull away with two fingers to reach across the entire world: the map adapts itself to where you are.","Pellizca y retira con dos dedos para recorrer todo el mundo: el mapa se adapta a tu ubicación.","Aperte e afaste com dois dedos para alcançar o mundo inteiro: o mapa se adapta ao local onde você está."],
+  "Trova quello giusto": ["Find the right one","Encuentra el correcto","Encontre o caminho certo"],
+  "Momento della giornata": ["Time of day","Hora del día","Hora do dia"],
+  "Qualsiasi momento": ["Any time","En cualquier momento","A qualquer momento"],
+  "☀️ Mattina": ["☀️ Morning","☀️ mañana","☀️ Manhã"],
+  "🌤 Pomeriggio": ["🌤 Afternoon","🌤 Tarde","🌤 Tarde"],
+  "🍸 Sera": ["🍸 Evening","🍸 Noche","🍸 Noite"],
+  "🌙 Notte": ["🌙 Night","🌙 Noche","🌙 Noite"],
+  "Luogo": ["Place","Lugar","Lugar"],
+  "💻 Online": ["💻 Online","💻 En línea","💻 On-line"],
+  "📍 Di persona": ["📍 In person","📍En persona","📍 Pessoalmente"],
+  "Data": ["Date","Fecha","Data"],
+  "In arrivo": ["Coming soon","Muy pronto","Em breve"],
+  "Inizio imminente": ["Start imminent","Inicio inminente","Início iminente"],
+  "Oggi": ["Today","Hoy","Hoje"],
+  "Fine settimana": ["Weekend","Fin de semana","Fim de semana"],
+  "Prossima settimana": ["Next week","La próxima semana","Próxima semana"],
+  "Prossimo fine settimana": ["Next weekend","El próximo fin de semana","Próximo fim de semana"],
+  "Scegli data": ["Choose date","Elige fecha","Escolha a data"],
+  "Qualsiasi dimensione": ["Any size","Cualquier tamaño","Qualquer tamanho"],
+  "Qualsiasi prezzo": ["Any price","Cualquier precio","Qualquer preço"],
+  "Cancella tutto": ["Delete everything","Borrar todo","Exclua tudo"],
+  "Applica filtri": ["Apply filters","Aplicar filtros","Aplicar filtros"],
+  "Perché annulli l'evento?": ["Why are you canceling the event?","¿Por qué cancelas el evento?","Por que você está cancelando o evento?"],
+  "Il motivo arriva a tutti gli iscritti, anche a chi l'aveva salvato. Senza motivo non si annulla.": ["The reason reaches all the members, even those who had saved it. It cannot be canceled without a reason.","El motivo llega a todos los integrantes, incluso a aquellos que lo habían salvado. No se puede cancelar sin motivo.","O motivo atinge todos os integrantes, mesmo aqueles que o salvaram. Não pode ser cancelado sem motivo."],
+  "Annulla l'evento e avvisa tutti": ["Cancel the event and notify everyone","Cancelar el evento y notificar a todos","Cancele o evento e avise a todos"],
+  "Installa dalla schermata home": ["Install from the home screen","Instalar desde la pantalla de inicio","Instalar a partir da tela inicial"],
+  "Segnalazioni": ["Reports","Informes","Relatórios"],
+  "Età minima": ["Minimum age","Edad mínima","Idade mínima"],
+  "Età massima": ["Maximum age","Edad máxima","Idade máxima"],
+  "Per esempio: piove e lo spostiamo a domenica": ["For example: it rains and we move it to Sunday","Por ejemplo: llueve y lo trasladamos al domingo","Por exemplo: chove e mudamos para domingo"],
+  "Self love": ["Self love","Amor propio","Amor próprio"],
+  "Make up": ["Make-up","Maquillaje","Maquilhagem"],
+  "Crescita personale": ["Personal growth","Crecimiento personal","Crescimento pessoal"],
+  "Provare cose nuove": ["Try new things","Probar cosas nuevas","Experimentar coisas novas"],
+  "Vita attiva": ["Active life","Vida activa","Vida ativa"],
+  "Tour gastronomici": ["Food tours","Tours gastronómicos","Passeios gastronômicos"],
+  "Caffè": ["Coffee","Café","Café"],
+  "Birre artigianali": ["Craft beers","Cervezas artesanales","Cervejas artesanais"],
+  "Tè": ["Tea","Té","Chá"],
+  "Bubble tea": ["Bubble tea","Té de burbujas","Chá de bolhas"],
+  "Street Food": ["Street Food","Comida callejera","Comida de rua"],
+  "Açaí": ["Acai","Acaí","Açaí"],
+  "Dieta vegana": ["Vegan diet","Dieta vegana","Dieta vegana"],
+  "Cibo coreano": ["Korean food","Comida coreana","Comida coreana"],
+  "Moda vintage": ["Vintage fashion","Moda vintage","Moda vintage"],
+  "A cappella": ["A cappella","A capella","A capela"],
+  "Content Creation": ["Content Creation","Creación de contenido","Criação de Conteúdo"],
+  "Scambi culturali": ["Cultural exchanges","Intercambios culturales","Intercâmbios culturais"],
+  "Suonare uno strumento": ["Play an instrument","Tocar un instrumento","Toque um instrumento"],
+  "Scrivere musica": ["Writing music","Escribir música","Escrevendo música"],
+  "Mercato immobiliare": ["Real estate market","Mercado inmobiliario","Mercado imobiliário"],
+  "Fai da te": ["Do it yourself","Hazlo tu mismo","Faça você mesmo"],
+  "Tandem linguistico": ["Language tandem","Tándem lingüístico","Tandem linguístico"],
+  "Dungeons & Dragons": ["Dungeons & Dragons","Dragones y Mazmorras","Masmorras e Dragões"],
+  "Harry Potter": ["Harry Potter","Harry Potter","Harry Potter"],
+  "Among Us": ["Among Us","Among Us","Among Us"],
+  "League of Legends": ["League of Legends","League of Legends","League of Legends"],
+  "Band musicali": ["Musical bands","Bandas musicales","Bandas musicais"],
+  "Hip hop": ["Hip hop","Hip-hop","Hip-hop"],
+  "Britpop anni '90": ["90s Britpop","Pop británico de los 90","Britpop dos anos 90"],
+  "Heavy metal": ["Heavy metal","Heavy metal","Heavy metal"],
+  "R&B": ["R&B","R&B","R&B"],
+  "Punk rock": ["Punk rock","Punk-rock","Punk rock"],
+  "Beach bar": ["Beach bar","Chiringuito","Barra de praia"],
+  "Moto d'acqua": ["Jet ski","Moto acuática","Esqui a jato"],
+  "Portare a spasso il cane": ["Take the dog for a walk","Sacar al perro a pasear","Leve o cachorro para passear"],
+  "Viaggi in auto": ["Travel by car","Viajar en coche","Viajar de carro"],
+  "Immersioni in apnea": ["Free diving","Buceo libre","Mergulho livre"],
+  "Paddle Boarding": ["Paddle Boarding","Paddle Surf","Paddle Boarding"],
+  "Arrampicata su roccia": ["Rock climbing","Escalada de roca","Escalada"],
+  "Sauna e terme": ["Sauna and spa","Sauna y spa","Sauna e spa"],
+  "Maratona di serie TV": ["TV series marathon","Maratón de series de televisión","Maratona de séries de TV"],
+  "Allenamento a casa": ["Home training","Entrenamiento en casa","Treinamento em casa"],
+  "Videogiochi online": ["Online video games","Videojuegos en línea","Videogames on-line"],
+  "Shopping online": ["Online shopping","Compras en línea","Compras on-line"],
+  "Social media": ["Social media","Redes sociales","Redes sociais"],
+  "Realtà virtuale": ["Virtual reality","Realidad virtual","Realidade virtual"],
+  "Scrivere un blog": ["Write a blog","Escribir un blog","Escreva um blog"],
+  "Tiro sportivo": ["Sports shooting","Tiro deportivo","Tiro esportivo"],
+  "Hockey su ghiaccio": ["Ice hockey","Hockey sobre hielo","Hóquei no gelo"],
+  "Tiro con l'arco": ["Archery","Tiro al arco","Tiro com arco"],
+  "Corse automobilistiche": ["Car racing","Carreras de autos","Corridas de carros"],
+  "Arti marziali": ["Martial arts","Artes marciales","Artes marciais"],
+  "Pole dance": ["Pole dance","Pole dance","Pole dance"],
+  "Ping Pong": ["Table tennis","Tenis de mesa","Tênis de mesa"],
+  "Sollevamento pesi": ["Weightlifting","Levantamiento de pesas","Halterofilismo"],
+  "Attività fisica": ["Physical activity","Actividad fisica","Atividade física"],
+  "Sport da spiaggia": ["Beach sports","Deportes de playa","Esportes de praia"],
+  "Lezioni di fitness": ["Fitness lessons","Lecciones de fitness","Aulas de fitness"],
+  "Film Horror": ["Horror Movies","Películas de terror","Filmes de terror"],
+  "Film d'azione": ["Action movie","Película de acción","Filme de ação"],
+  "Film d'animazione": ["Animated films","Peliculas animadas","Filmes de animação"],
+  "Serie drammatiche": ["Drama series","Serie dramática","Série dramática"],
+  "Film fantasy": ["Fantasy films","Películas de fantasía","Filmes de fantasia"],
+  "Film indipendenti": ["Independent films","Películas independientes","Filmes independentes"],
+  "Reality show": ["Reality shows","Reality shows","Reality shows"],
+  "Commedie romantiche": ["Romantic comedies","Comedias romanticas","Comédias românticas"],
+  "Programmi sportivi": ["Sports programs","Programas deportivos","Programas esportivos"],
+  "Serie K-drama": ["K-drama series","Serie de dramas coreanos","Série de drama K"],
+  "Escape room": ["Escape rooms","Salas de escape","Salas de fuga"],
+  "Acquisti di seconda mano": ["Second hand purchases","Compras de segunda mano","Compras de segunda mão"],
+  "Cinema drive-in": ["Drive-in cinema","Autocine","Cinema drive-in"],
+  "Feste in casa": ["Home parties","Fiestas en casa","Festas em casa"],
+  "Serate quiz al pub": ["Quiz evenings at the pub","Tardes de concursos en el pub","Noites de quiz no pub"],
+  "Gallerie d'arte": ["Art galleries","Galerías de arte","Galerias de arte"],
+  "Tour dei pub": ["Pub crawls","Rutas de bares","Rastreamento de pub"],
+  "Festival cinematografici": ["Film festivals","Festivales de cine","Festivais de cinema"],
+  "Musica dal vivo": ["Live music","Musica en vivo","Música ao vivo"],
+  "Pattinaggio a rotelle": ["Roller skating","Patinaje sobre ruedas","Patinação"],
+  "Sagre di paese": ["Town festivals","Fiestas de la ciudad","Festivais da cidade"],
+  "Bar hopping": ["Bar hopping","Ruta de bares","Tour de bares"],
+  "Vita notturna": ["Nightlife","Vida nocturna","Vida noturna"],
+  "Black Lives Matter": ["Black Lives Matter","Black Lives Matter","Black Lives Matter"],
+  "Diritti degli elettori": ["Voters' rights","Derechos de los votantes","Direitos dos eleitores"],
+  "Cambiamento climatico": ["Climate change","Cambio climático","Mudanças climáticas"],
+  "Sensibilizzazione sulla salute mentale": ["Mental health awareness","Concientización sobre la salud mental","Conscientização sobre saúde mental"],
+  "Diritti LGBTQIA+": ["LGBTQIA+ rights","Derechos LGBTQIA+","Direitos LGBTQIA+"],
+  "Diritti delle persone con disabilità": ["Rights of people with disabilities","Derechos de las personas con discapacidad","Direitos das pessoas com deficiência"],
+  "Parità dei diritti": ["Equal rights","Derechos iguales","Direitos iguais"],
+  "Diritti umani": ["Human rights","Derechos humanos","Direitos humanos"],
+  "Inclusione sociale": ["Social inclusion","Inclusión social","Inclusão social"],
+  "Attivismo sociale": ["Social activism","Activismo social","Ativismo social"],
+  "Pace nel mondo": ["Peace in the world","Paz en el mundo","Paz no mundo"],
+  "Attivismo giovanile": ["Youth activism","Activismo juvenil","Ativismo juvenil"],
+  "Colonne sonore": ["Soundtracks","Bandas sonoras","Trilhas sonoras"],
+  "95 pt e diventi Esploratore: Il primo ciao è sempre il più bello.": ["95 pts and you become an Explorer: The first hello is always the best.","95 pts y te conviertes en Explorador: El primer saludo siempre es el mejor.","95 pontos e você se torna um Explorador: O primeiro alô é sempre o melhor."],
+  "Accendi la posizione: così ti dico cosa c'è qui vicino.": ["Turn on the position: so I can tell you what's nearby.","Activa la posición: así puedo decirte qué hay cerca.","Ative a posição: para que eu possa te dizer o que há por perto."],
+  "Ancora nessun voto": ["No votes yet","Aún no hay votos","Ainda não há votos"],
+  "Apri la fotocamera": ["Open the camera","Abre la cámara","Abra a câmera"],
+  "Cambia foto": ["Change photo","Cambiar foto","Alterar foto"],
+  "Cerca tra gli eventi passati": ["Search past events","Buscar eventos pasados","Pesquisar eventos passados"],
+  "Cerca un evento": ["Search for an event","Buscar un evento","Procure um evento"],
+  "Che lavoro fai": ["What job do you do","¿Qué trabajo haces?","Que trabalho você faz"],
+  "Chi c'è": ["Who is there","Quien esta ahi","Quem está aí"],
+  "Com'è andata: le foto, chi c'era, le stelle.": ["How it went: the photos, who was there, the stars.","Cómo fue: las fotos, quién estaba ahí, las estrellas.","Como foi: as fotos, quem estava lá, as estrelas."],
+  "Come funziona": ["How it works","Como funciona","Como funciona"],
+  "Come funziona questa parte": ["How this part works","¿Cómo funciona esta parte?","Como funciona esta parte"],
+  "Cosa hai studiato": ["What did you study","Que estudiaste","O que você estudou"],
+  "Crea il tuo evento": ["Create your event","Crea tu evento","Crie seu evento"],
+  "Crea il tuo primo evento": ["Create your first event","Crea tu primer evento","Crie seu primeiro evento"],
+  "Dove sei nato": ["Where you were born","Donde naciste","Onde você nasceu"],
+  "Due righe per far capire subito di cosa si tratta": ["Two lines to immediately understand what it is about","Dos líneas para entender inmediatamente de qué se trata.","Duas linhas para entender imediatamente do que se trata"],
+  "Esplora la mappa": ["Explore the map","Explora el mapa","Explorar o mapa"],
+  "Fai un match": ["Make a match","Hacer una combinación","Faça uma combinação"],
+  "Foto dopo": ["Photo later","Foto más tarde","Foto mais tarde"],
+  "Foto prima": ["Photo before","Foto antes","Foto antes"],
+  "Gli piace": ["He likes it","A él le gusta","Ele gosta disso"],
+  "Invia per la verifica": ["Submit for verification","Enviar para verificación","Enviar para verificação"],
+  "La tua foto": ["Your photo","Tu foto","Sua foto"],
+  "Nessun evento con questi filtri": ["No events with these filters","No hay eventos con estos filtros","Nenhum evento com esses filtros"],
+  "Non ha ancora pubblicato foto nella community.": ["He hasn't posted any photos in the community yet.","Aún no ha publicado ninguna foto en la comunidad.","Ele ainda não postou nenhuma foto na comunidade."],
+  "Non hai ancora pubblicato foto: dalla Community puoi aggiungerne una.": ["You haven't published any photos yet: you can add one from the Community.","Aún no has publicado ninguna foto: puedes añadir una desde la Comunidad.","Você ainda não publicou nenhuma foto: você pode adicionar uma da Comunidade."],
+  "Nuovo evento": ["New event","Nuevo evento","Novo evento"],
+  "Partecipa a un evento": ["Attend an event","Asistir a un evento","Participe de um evento"],
+  "Primo evento": ["First event","Primer evento","Primeiro evento"],
+  "Prova a togliere qualcosa o ad allargare la zona: quasi sempre c'è un evento che aspetta.": ["Try removing something or enlarging the area: there is almost always an event waiting.","Prueba a quitar algo o a ampliar el área: casi siempre hay un evento esperando.","Experimente retirar algo ou ampliar a área: quase sempre há um evento esperando."],
+  "Pubblica una foto nella Community": ["Post a photo in the Community","Publicar una foto en la Comunidad","Poste uma foto na comunidade"],
+  "Scegli un'idea insieme al match": ["Choose an idea along with the match","Elige una idea junto con la combinación.","Escolha uma ideia junto com a partida"],
+  "Scrivi al tuo match": ["Write to your match","Escribe a tu pareja","Escreva para o seu par"],
+  "Verifica il tuo viso": ["Check your face","Revisa tu cara","Verifique seu rosto"],
+  "tutta la zona": ["the whole area","toda el área","toda a área"],
+  "nessun evento creato": ["no events created","no se crearon eventos","nenhum evento criado"],
+  "nessuna partecipazione": ["no participation","sin participación","sem participação"],
+  "Non ha ancora scritto niente di sé. Se vuoi sapere qualcosa, chiedilo nella chat dell'evento.": ["He hasn't written anything about himself yet. If you want to know something, ask in the event chat.","Todavía no ha escrito nada sobre sí mismo. Si quieres saber algo, pregunta en el chat del evento.","Ele ainda não escreveu nada sobre si mesmo. Se quiser saber alguma coisa, pergunte no chat do evento."],
+  "I suoi eventi": ["His events","Sus eventos","Seus eventos"],
+  "Vedi tutti i suoi eventi": ["See all his events","Ver todos sus eventos","Veja todos os seus eventos"],
+  "Su FUORI": ["On OUT","En FUERA","Em FORA"],
+  "Scegli un'idea con il tuo match": ["Choose an idea with your match","Elige una idea con tu pareja","Escolha uma ideia com seu par"],
+  "Fai il tuo primo match": ["Have your first match","Ten tu primer partido","Faça sua primeira partida"],
+  "Fai 3 match": ["Make 3 matches","Haz 3 coincidencias","Faça 3 partidas"],
+  "Metti 10 like alle foto degli altri": ["Like other people's photos 10 times","Me gusta las fotos de otras personas 10 veces.","Curtir as fotos de outras pessoas 10 vezes"],
+  "20 cuori alle tue foto": ["20 hearts to your photos","20 corazones para tus fotos.","20 corações para suas fotos"],
+  "100 cuori alle tue foto": ["100 hearts to your photos","100 corazones a tus fotos.","100 corações para suas fotos"],
+  "10 commenti alle tue foto": ["10 comments on your photos","10 comentarios sobre tus fotos","10 comentários em suas fotos"],
+  "Verifica il viso e prendi la spunta accanto al nome": ["Check the face and check the box next to the name","Marque la cara y marque la casilla junto al nombre.","Verifique o rosto e marque a caixa ao lado do nome"],
+  "Pubblica 5 foto": ["Post 5 photos","Publicar 5 fotos","Poste 5 fotos"],
+  "Pubblica una foto": ["Post a photo","Publica una foto","Poste uma foto"],
+  "Partecipa a 5 eventi": ["Participate in 5 events","Participa en 5 eventos","Participe de 5 eventos"],
+  "Crea 3 eventi": ["Create 3 events","Crear 3 eventos","Crie 3 eventos"],
+  "Il primo passo": ["The first step","El primer paso","O primeiro passo"],
+  "Chi crea": ["Who creates","Quien crea","Quem cria"],
+  "Fuori casa": ["Outside the house","Fuera de la casa","Fora de casa"],
+  "Giro largo": ["Wide ride","Paseo ancho","Passeio amplo"],
+  "Occhio buono": ["Good eye","Buen ojo","Bom olho"],
+  "Voce del gruppo": ["Voice of the group","Voz del grupo","Voz do grupo"],
+  "Spunta vera": ["True tick","Verdadero tic","Carrapato verdadeiro"],
+  "Primo incontro": ["First meeting","Primera reunión","Primeira reunião"],
+  "Che idea": ["What an idea","Que idea","Que ideia"],
+  "In sintonia": ["In tune","Afinado","Em sintonia"],
+  "Sei su FUORI": ["You are on OUT","Estás fuera","Você está fora"],
+  "Di' ciao a 3 persone": ["Say hello to 3 people","Saluda a 3 personas","Diga olá para 3 pessoas"],
+  "Quel giorno c'è già: toglilo dalle pastiglie se vuoi cambiarlo.": ["That day is already there: take it off the pills if you want to change it.","Ese día ya está ahí: quítate las pastillas si quieres cambiarlo.","Esse dia já está aí: tire os comprimidos se quiser mudar."],
+  "Scegli prima la data e l'ora dell'evento, poi aggiungi gli altri giorni.": ["Choose the date and time of the event first, then add the other days.","Elija primero la fecha y hora del evento, luego agregue los demás días.","Escolha primeiro a data e a hora do evento e depois adicione os outros dias."],
+  "fact del": ["fact of the","hecho de la","fato do"],
+  "&email=": ["&email=","&correo electrónico=","&e-mail="],
+  "altro:": ["other:","otro:","outro:"],
+  "🙂 Facile": ["🙂 Easy","🙂 Fácil","🙂 Fácil"],
+  "Facile: si partecipa senza sforzo, va bene anche la prima volta.": ["Easy: you can participate effortlessly, even the first time is fine.","Fácil: puedes participar sin esfuerzo, incluso la primera vez está bien.","Fácil: você pode participar sem esforço, mesmo na primeira vez está bom."],
+  "Medio: serve un po' di impegno, ma si fa.": ["Medium: it takes a little effort, but it gets done.","Medio: requiere un poco de esfuerzo, pero se logra.","Médio: exige um pouco de esforço, mas dá certo."],
+  "Impegnativo: ti mette alla prova e chiede un po' di coraggio.": ["Challenging: It tests you and asks for a bit of courage.","Desafiante: Te pone a prueba y pide un poco de coraje.","Desafiador: Testa você e pede um pouco de coragem."],
+  "copia locale eventi": ["local copy events","eventos de copia local","eventos de cópia local"],
+  "profilo essenziale": ["essential profile","perfil esencial","perfil essencial"],
+  "evento è privato: non ci sono indicazioni da aprire. Il posto lo ricevi da chi organizza, insieme all": ["event is private: there are no indications to open. You receive the place from the organizer, together with the","El evento es privado: no hay indicaciones para abrir. Recibes la plaza del organizador, junto con el","o evento é privado: não há indicações para abertura. Você recebe a vaga do organizador, junto com o"],
+  "evento creato": ["created event","evento creado","evento criado"],
+  "eventi creati": ["created events","eventos creados","eventos criados"],
+  "su FUORI dal": ["on OUTSIDE","en AFUERA","no FORA"],
+  "Nome della stanza o link della diretta": ["Room name or live link","Nombre de la sala o enlace en vivo","Nome da sala ou link ao vivo"],
+  "Cerca o scegli un posto…": ["Search or choose a place…","Busca o elige un lugar…","Pesquise ou escolha um lugar…"],
+  "nuovo evento": ["new event","nuevo evento","novo evento"],
+  "Scegli l'ultimo giorno: deve venire dopo il primo.": ["Choose the last day: it must come after the first.","Elige el último día: debe ser posterior al primero.","Escolha o último dia: deve vir depois do primeiro."],
+  "Metti la data di fine, poi gli orari di ogni giorno.": ["Put the end date, then the times for each day.","Ponga la fecha de finalización, luego las horas de cada día.","Coloque a data de término e depois os horários de cada dia."],
+  "Aggiungi almeno un altro giorno, oppure scegli un giorno solo.": ["Add at least one more day, or choose just one day.","Añade al menos un día más o elige solo un día.","Adicione pelo menos mais um dia ou escolha apenas um dia."],
+  "L'ultima data deve venire dopo la prima.": ["The last date must come after the first.","La última fecha debe ser posterior a la primera.","A última data deve vir depois da primeira."],
+  "Link scaduto o già usato. Chiedine un altro.": ["Link expired or already used. Ask for another.","Enlace caducado o ya utilizado. Pide otro.","O link expirou ou já está em uso. Peça outro."],
+  "Sto caricando la foto…": ["I'm uploading the photo...","Estoy subiendo la foto...","Estou enviando a foto..."],
+  "Foto caricata. Ora verifica il viso: due minuti e sei a posto.": ["Photo uploaded. Now check your face: two minutes and you're good to go.","Foto subida. Ahora revisa tu cara: dos minutos y listo.","Foto enviada. Agora verifique seu rosto: dois minutos e você está pronto para ir."],
+  "Foto caricata, manca la verifica": ["Photo uploaded, verification missing","Foto cargada, falta verificación.","Foto enviada, verificação faltando"],
+  "Adesso fai la verifica del viso: è un selfie veloce. Senza la verifica non puoi creare eventi né partecipare.": ["Now do the face check: it's a quick selfie. Without verification you cannot create events or participate.","Ahora haz la revisión de la cara: es una selfie rápida. Sin verificación no puedes crear eventos ni participar.","Agora faça a verificação facial: é uma selfie rápida. Sem verificação você não pode criar eventos ou participar."],
+  "Fai la verifica": ["Do the check","Hacer el cheque","Faça a verificação"],
+  "Non sono riuscito a caricarla: riprova.": ["I couldn't load it: try again.","No pude cargarlo: inténtalo de nuevo.","Não consegui carregar: tente novamente."],
+  "La foto non va bene": ["The photo is not good","La foto no es buena","A foto não está boa"],
+  "Quella che hai messo non è una foto vera: disegni, anime e avatar non valgono. Serve una foto del tuo viso, scattata a te, con la verifica. Poi puoi creare e partecipare agli eventi.": ["What you posted is not a real photo: drawings, anime and avatars are not valid. You need a photo of your face, taken of you, with verification. Then you can create and participate in events.","Lo que publicaste no es una foto real: dibujos, animes y avatares no son válidos. Necesitas una foto de tu cara, tomada de ti, con verificación. Luego podrás crear y participar en eventos.","O que você postou não é uma foto real: desenhos, animes e avatares não são válidos. Você precisa de uma foto do seu rosto, tirada de você, com verificação. Depois você pode criar e participar de eventos."],
+  "Metti una foto vera": ["Post a real photo","Publica una foto real","Poste uma foto real"],
+  "Prima la foto profilo": ["First the profile photo","Primero la foto de perfil","Primeiro a foto do perfil"],
+  "Per creare un evento o partecipare servono due cose: la foto e la verifica del viso. Partiamo dalla foto: si carica dal profilo in dieci secondi.": ["To create an event or participate you need two things: a photo and face verification. Let's start with the photo: it loads from the profile in ten seconds.","Para crear un evento o participar necesitas dos cosas: una foto y verificación facial. Empecemos por la foto: se carga desde el perfil en diez segundos.","Para criar um evento ou participar você precisa de duas coisas: uma foto e uma verificação facial. Vamos começar pela foto: ela carrega do perfil em dez segundos."],
+  "Carica la foto": ["Upload the photo","Sube la foto","Carregue a foto"],
+  "Adesso verifica il viso": ["Now check the face","Ahora revisa la cara","Agora verifique o rosto"],
+  "La foto c'è. Manca la verifica del viso: è un selfie veloce dal profilo. Finché non la fai non puoi creare eventi né partecipare.": ["The photo is there. No face verification: it's a quick selfie from the profile. Until you do it you cannot create events or participate.","La foto está ahí. Sin verificación de rostro: es una selfie rápida del perfil. Hasta que no lo hagas no podrás crear eventos ni participar.","A foto está aí. Sem verificação facial: é uma selfie rápida do perfil. Até fazer isso, você não poderá criar eventos ou participar."],
+  "Manca solo la verifica del viso": ["All that's missing is face verification","Lo único que falta es la verificación facial","Tudo o que falta é a verificação facial"],
+  "La foto c'è, la verifica no. Con la verifica puoi creare eventi e partecipare: è un selfie veloce, due minuti.": ["The photo is there, the verification is not. With verification you can create events and participate: it's a quick selfie, two minutes.","La foto está ahí, la verificación no. Con la verificación puedes crear eventos y participar: es un selfie rápido, de dos minutos.","A foto está aí, a verificação não. Com a verificação você pode criar eventos e participar: é uma selfie rápida, de dois minutos."],
+  "Cosa ti piace fare nel tempo libero?": ["What do you like to do in your spare time?","¿Qué te gusta hacer en tu tiempo libre?","O que você gosta de fazer no seu tempo livre?"],
+  "Scegli quello che ti va, quante ne vuoi: serve a capire che eventi farti vedere.": ["Choose what you like, how many you want: it helps you understand what events to show you.","Elige lo que te gusta, cuántos quieres: te ayuda a entender qué eventos mostrarte.","Escolha o que você gosta, quantos você quer: isso ajuda você a entender quais eventos mostrar."],
+  "Sport e movimento": ["Sports and movement","Deportes y movimiento","Esportes e movimento"],
+  "Mangiare e bere bene": ["Eat and drink well","Come y bebe bien","Coma e beba bem"],
+  "Giochi e sfide": ["Games and challenges","Juegos y desafíos","Jogos e desafios"],
+  "Mostre e spettacoli": ["Exhibitions and shows","Exposiciones y espectáculos","Exposições e shows"],
+  "Serate fuori": ["Evenings out","Salidas nocturnas","Noites fora"],
+  "Creare con le mani": ["Create with your hands","Crea con tus manos","Crie com suas mãos"],
+  "Com'è la tua serata ideale?": ["What's your ideal evening like?","¿Cómo es tu velada ideal?","Como é a sua noite ideal?"],
+  "Puoi sceglierne più di una: così ti propongo serate che ti somigliano davvero.": ["You can choose more than one: this way I will propose evenings that really resemble you.","Puedes elegir más de uno: así te propondré veladas que realmente se parezcan a ti.","Você pode escolher mais de uma: assim proporei noites que realmente se pareçam com você."],
+  "Sportiva, per sfogarmi": ["Sporty, to let off steam","Deportivo, para desahogarse","Desportivo, para desabafar"],
+  "Scoprire posti e storie nuove": ["Discover new places and stories","Descubre nuevos lugares e historias.","Descubra novos lugares e histórias"],
+  "Mangiare bene, con calma": ["Eat well, calmly","Come bien, con calma","Coma bem, com calma"],
+  "C'è qualcosa che proprio non ti va?": ["Is there something you really don't like?","¿Hay algo que realmente no te gusta?","Existe algo que você realmente não gosta?"],
+  "Lo tengo fuori dai suggerimenti. Se ti va bene tutto, salta pure.": ["I keep it out of suggestions. If you're fine with everything, go ahead and skip it.","Lo mantengo fuera de sugerencias. Si estás bien con todo, adelante y sáltatelo.","Eu mantenho isso fora das sugestões. Se você estiver bem com tudo, vá em frente e pule."],
+  "Va bene tutto": ["Everything is fine","Todo esta bien","Está tudo bem"],
+  "Ecco cosa ti metto da parte": ["Here's what I'll put aside for you","Esto es lo que dejaré a un lado para ti","Aqui está o que vou reservar para você"],
+  "Non ho capito bene": ["I'm confused","Estoy confundido","Estou confuso"],
+  "Parto da queste. Se qualcosa non ti va, toccala per toglierla.": ["I'll start with these. If something doesn't feel right, tap it to remove it.","Empezaré con estos. Si algo no te parece bien, tócalo para eliminarlo.","Vou começar com isso. Se algo não parecer certo, toque para removê-lo."],
+  "Rifacciamo le domande, oppure scegli a mano quello che ti interessa.": ["Let's ask the questions again, or choose by hand what interests you.","Volvamos a hacer las preguntas, o elijamos a mano lo que te interese.","Vamos fazer as perguntas novamente ou escolher manualmente o que lhe interessa."],
+  "Tocca il microfono e parla. Tocca ancora per fermarti.": ["Tap the microphone and speak. Tap again to stop.","Toca el micrófono y habla. Toque nuevamente para detener.","Toque no microfone e fale. Toque novamente para parar."],
+  "Ho scritto quello che ho capito: controlla e premi invio.": ["I wrote what I understood: check and hit send.","Escribí lo que entendí: marcar y presionar enviar.","Escrevi o que entendi: verifique e clique em enviar."],
+  "un albero": ["a tree","un arbol","uma árvore"],
+  "mettiti a posto": ["get yourself settled","acomódate","acomode-se"],
+  "Sul server non c'è ancora nessun avviso attivo per questo telefono: tocca Accendi.": ["There is no active alert for this phone on the server yet: tap Turn on.","Aún no hay ninguna alerta activa para este teléfono en el servidor: toque Activar.","Ainda não há alerta ativo para este telefone no servidor: toque em Ativar."],
+  "La fotocamera è bloccata dal telefono. Per la verifica serve un selfie scattato adesso: riaprila qui sotto e riprova.": ["The camera is blocked by the phone. To verify you need a selfie taken now: reopen it below and try again.","La cámara está bloqueada por el teléfono. Para verificar que necesitas tomarte una selfie ahora: vuelve a abrirla a continuación y vuelve a intentarlo.","A câmera está bloqueada pelo telefone. Para verificar se você precisa tirar uma selfie agora: reabra-a abaixo e tente novamente."],
+  "Questo telefono non mi dà la fotocamera, e senza selfie dal vivo non posso verificarti.": ["This phone doesn't give me the camera, and without live selfies I can't verify you.","Este teléfono no me da la cámara y sin selfies en vivo no puedo verificarte.","Este telefone não me dá a câmera e, sem selfies ao vivo, não posso verificar você."],
+  "apre l'evento": ["opens the event","abre el evento","abre o evento"],
+  "crea l'evento": ["create the event","crear el evento","criar o evento"],
+  "modifica l'evento": ["edit the event","editar el evento","editar o evento"],
+  "si ritira da": ["withdraws from","se retira de","retira-se de"],
+  "copia l'invito di": ["copy the invitation from","copiar la invitación de","copie o convite de"],
+  "entra nella chat": ["enter the chat","entra al chat","entre no bate-papo"],
+  "sistema il ricordo": ["fix the memory","arreglar la memoria","consertar a memória"],
+  "guarda i numeri": ["look at the numbers","mira los numeros","olhe os números"],
+  "Prima entra col tuo account: l'avviso va legato a una mail.": ["First log in with your account: the notice must be linked to an email.","Primero inicia sesión con tu cuenta: el aviso debe estar vinculado a un correo electrónico.","Primeiro faça login com sua conta: o aviso deve estar vinculado a um e-mail."],
+  "Da provare": ["Must try","Debe intentarlo","Deve tentar"],
+  "Come si fa": ["How to do it","Como hacerlo","Como fazer"],
+  "La fotocamera è bloccata": ["The camera is blocked","La cámara está bloqueada","A câmera está bloqueada"],
+  "Si riapre dal telefono, una volta sola. Poi funziona per sempre.": ["It reopens from the phone, only once. Then it works forever.","Se vuelve a abrir desde el teléfono, sólo una vez. Entonces funciona para siempre.","Ele reabre pelo telefone, apenas uma vez. Então funciona para sempre."],
+  "Su Android apri Chrome e vai sul sito di FUORI.": ["On Android, open Chrome and go to the FUORI website.","En Android, abra Chrome y vaya al sitio web de FUORI.","No Android, abra o Chrome e acesse o site da FUORI."],
+  "Tocca il lucchetto o l'icona delle impostazioni accanto all'indirizzo.": ["Tap the lock or settings icon next to the address.","Toque el ícono de candado o configuración al lado de la dirección.","Toque no ícone de cadeado ou configurações próximo ao endereço."],
+  "Tocca Autorizzazioni (o Impostazioni sito), poi Fotocamera, poi Consenti.": ["Tap Permissions (or Site Settings), then Camera, then Allow.","Toque Permisos (o Configuración del sitio), luego Cámara y luego Permitir.","Toque em Permissões (ou Configurações do site), em Câmera e em Permitir."],
+  "Torna qui e tocca «Ho riattivato, riprova».": ["Return here and tap «I reactivated, try again».","Regresa aquí y toca «Reactivé, inténtalo de nuevo».","Volte aqui e toque em «Reativei, tente novamente»."],
+  "Se non trovi la voce: Impostazioni del telefono → App → Chrome → Autorizzazioni → Fotocamera → Consenti. Nelle versioni nuove: Chrome → ⋮ → Impostazioni → Impostazioni sito → Fotocamera.": ["If you can't find the entry: Phone Settings → Apps → Chrome → Permissions → Camera → Allow. In new versions: Chrome → ⋮ → Settings → Site Settings → Camera.","Si no puede encontrar la entrada: Configuración del teléfono → Aplicaciones → Chrome → Permisos → Cámara → Permitir. En nuevas versiones: Chrome → ⋮ → Configuración → Configuración del sitio → Cámara.","Se você não conseguir encontrar a entrada: Configurações do telefone → Aplicativos → Chrome → Permissões → Câmera → Permitir. Nas novas versões: Chrome → ⋮ → Configurações → Configurações do site → Câmera."],
+  "Il microfono è bloccato": ["The microphone is blocked","El micrófono está bloqueado.","O microfone está bloqueado"],
+  "Senza microfono non posso ascoltarti, ma puoi sempre scrivere.": ["Without a microphone I can't listen to you, but you can always write.","Sin micrófono no puedo escucharte, pero siempre puedes escribir.","Sem microfone não consigo ouvir você, mas você sempre pode escrever."],
+  "Oppure Impostazioni del telefono → App → Chrome → Autorizzazioni → Microfono.": ["Or Phone Settings → Apps → Chrome → Permissions → Microphone.","O Configuración del teléfono → Aplicaciones → Chrome → Permisos → Micrófono.","Ou Configurações do telefone → Aplicativos → Chrome → Permissões → Microfone."],
+  "La posizione è bloccata": ["The location is blocked","La ubicación está bloqueada.","O local está bloqueado"],
+  "Serve solo a mostrarti cosa c'è vicino a te.": ["It just shows you what's near you.","Simplemente te muestra lo que hay cerca de ti.","Apenas mostra o que está perto de você."],
+  "Controlla anche che il GPS del telefono sia acceso.": ["Also check that your phone's GPS is turned on.","También verifique que el GPS de su teléfono esté encendido.","Verifique também se o GPS do seu telefone está ligado."],
+  "Le notifiche sono bloccate": ["Notifications are blocked","Las notificaciones están bloqueadas","As notificações estão bloqueadas"],
+  "Si riattivano dalle impostazioni del telefono, non dall'app.": ["They are reactivated from the phone settings, not from the app.","Se reactivan desde los ajustes del teléfono, no desde la app.","Eles são reativados nas configurações do telefone, não no aplicativo."],
+  "Impostazioni del telefono → App → Chrome → Notifiche → attiva.": ["Phone Settings → Apps → Chrome → Notifications → turn on.","Configuración del teléfono → Aplicaciones → Chrome → Notificaciones → activar.","Configurações do telefone → Aplicativos → Chrome → Notificações → ativar."],
+  "Nella stessa schermata controlla che il canale dei siti non sia silenziato.": ["On the same screen, check that the sites channel is not muted.","En la misma pantalla, verifica que el canal del sitio no esté silenciado.","Na mesma tela, verifique se o canal dos sites não está silenciado."],
+  "Chrome → lucchetto accanto all'indirizzo → Autorizzazioni → Notifiche → Consenti.": ["Chrome → lock next to the address → Permissions → Notifications → Allow.","Chrome → bloquear junto a la dirección → Permisos → Notificaciones → Permitir.","Chrome → cadeado ao lado do endereço → Permissões → Notificações → Permitir."],
+  "Scegliere una foto": ["Choose a photo","Elige una foto","Escolha uma foto"],
+  "Puoi prendere una foto dalla galleria anche senza fotocamera.": ["You can take a photo from the gallery even without a camera.","Puedes tomar una foto de la galería incluso sin cámara.","Você pode tirar uma foto da galeria mesmo sem câmera."],
+  "Tocca «Scegli una foto» qui sotto e indica l'immagine.": ["Tap «Choose a photo» below and point to the image.","Toca «Elige una foto» a continuación y señala la imagen.","Toque em “Escolher uma foto” abaixo e aponte para a imagem."],
+  "Ho riattivato, riprova": ["I reactivated, try again","Reactivé, inténtalo de nuevo.","Eu reativei, tente novamente"],
+  "Prima accendi gli avvisi qui sopra: senza permesso il telefono non mostra niente, anche se il server manda.": ["First turn on the warnings above: without permission the phone doesn't show anything, even if the server sends.","Primero active las advertencias anteriores: sin permiso el teléfono no muestra nada, incluso si el servidor envía.","Primeiro ative os avisos acima: sem permissão o telefone não mostra nada, mesmo que o servidor envie."],
+  "Se l'app è aperta la vedi anche qui sopra.": ["If the app is open you can also see it above.","Si la aplicación está abierta, también podrás verla arriba.","Se o aplicativo estiver aberto, você também poderá vê-lo acima."],
+  "Compagni per un hobby": ["Companions for a hobby","Compañeros para un hobby","Companheiros para um hobby"],
+  "Muovermi di più": ["Move more","Moverse más","Mova-se mais"],
+  "Trovare la mia community": ["Finding my community","Encontrar mi comunidad","Encontrando minha comunidade"],
+  "Un appuntamento": ["An appointment","Una cita","Um compromisso"],
+  "Persone della mia età": ["People my age","Gente de mi edad","Pessoas da minha idade"],
+  "Nessuna preferenza": ["No preference","Sin preferencia","Sem preferência"],
+  "Persone affini": ["Like-minded people","Personas de ideas afines","Pessoas que pensam como você"],
+  "Appassionati di sport": ["Sports fans","Aficionados al deporte","Fãs de esportes"],
+  "Sport insieme": ["Sports together","Deportes juntos","Esportes juntos"],
+  "a meno di 1 km": ["less than 1 km","menos de 1 kilómetro","menos de 1 km"],
+  "Scegli fino a 3 interessi: così i match sono più veri.": ["Choose up to 3 interests: this way the matches are more real.","Elige hasta 3 intereses: así las coincidencias son más reales.","Escolha até 3 interesses: assim as partidas ficam mais reais."],
+  "Non riesco a caricare le persone. Riprova tra poco.": ["I can't load people. Please try again soon.","No puedo cargar gente. Inténtelo de nuevo pronto.","Não consigo carregar pessoas. Por favor, tente novamente em breve."],
+  "Non riesco a mandare il ciao.": ["I can't say hello.","No puedo saludar.","Não posso dizer olá."],
+  "Avete scelto la stessa cosa! Ora potete organizzarla insieme.": ["You chose the same thing! Now you can organize it together.","¡Tú elegiste lo mismo! Ahora podéis organizarlo juntos.","Você escolheu a mesma coisa! Agora vocês podem organizar tudo juntos."],
+  "Non riesco a salvare l'idea.": ["I can't save the idea.","No puedo guardar la idea.","Não consigo salvar a ideia."],
+  "il tuo match": ["your match","tu pareja","seu par"],
+  "Match FUORI": ["Match OUT","Partido fuera","Partida FORA"],
+  "Messaggio non inviato.": ["Message not sent.","Mensaje no enviado.","Mensagem não enviada."],
+  ": \"livello massimo\"}": [": \"maximum level\"}",": \"nivel máximo\"}",": \"nível máximo\"}"],
+  "Prima entra: poi puoi conoscere le persone.": ["Come in first: then you can get to know the people.","Entra primero: así podrás conocer a la gente.","Entre primeiro: depois você poderá conhecer as pessoas."],
+  "Giorno scelto": ["Selected day","Día seleccionado","Dia selecionado"],
+  "Mostra tutti gli eventi": ["Show all events","Mostrar todos los eventos","Mostrar todos os eventos"],
+  "Vedi solo questi": ["See only these","Ver solo estos","Veja apenas estes"],
+  "Dimmi cosa ti va di fare: ti trovo qualcosa vicino a te.": ["Tell me what you want to do: I'll find something near you.","Dime qué quieres hacer: encontraré algo cerca de ti.","Diga-me o que você quer fazer: encontrarei algo perto de você."],
+  "Hai voglia di uscire? Ti mostro gli eventi di oggi.": ["Do you feel like going out? I'll show you today's events.","¿Tienes ganas de salir? Te mostraré los eventos de hoy.","Você tem vontade de sair? Vou mostrar os eventos de hoje."],
+  "C'è qualcosa che fa per te, vicino a te: vuoi che te lo mostri?": ["There is something right for you, near you: do you want me to show it to you?","Hay algo adecuado para ti, cerca de ti: ¿quieres que te lo muestre?","Há algo certo para você, perto de você: quer que eu mostre para você?"],
+  "Cerchi compagnia per stasera? Posso cercarti qualcosa.": ["Are you looking for company for tonight? I can look for something for you.","¿Buscas compañía para esta noche? Puedo buscar algo para ti.","Você está procurando companhia para esta noite? Posso procurar algo para você."],
+  "Dimmi che tipo di giornata vuoi: ti propongo io qualcosa.": ["Tell me what kind of day you want: I'll suggest something to you.","Dime qué tipo de día quieres: te propondré algo.","Diga-me que tipo de dia você deseja: vou sugerir algo para você."],
+  "Vuoi provare qualcosa di nuovo o rimettere qualcosa che ti piaceva?": ["Want to try something new or put back something you liked?","¿Quieres probar algo nuevo o recuperar algo que te gustó?","Quer experimentar algo novo ou guardar algo que gostou?"],
+  "Buongiorno: oggi che tipo di giornata vuoi?": ["Good morning: what kind of day do you want today?","Buenos días: ¿qué tipo de día quieres hoy?","Bom dia: que tipo de dia você quer hoje?"],
+  "Buon pomeriggio: ti va di fare qualcosa oggi?": ["Good afternoon: do you want to do something today?","Buenas tardes: ¿quieres hacer algo hoy?","Boa tarde: quer fazer alguma coisa hoje?"],
+  "Stasera hai voglia di uscire o di stare tranquillo?": ["Do you want to go out tonight or stay calm?","¿Quieres salir esta noche o quedarte tranquilo?","Você quer sair hoje à noite ou ficar calmo?"],
+  "Ancora sveglio: domani ti va di fare qualcosa?": ["Still awake: do you want to do something tomorrow?","Aún despierto: ¿quieres hacer algo mañana?","Ainda acordado: você quer fazer alguma coisa amanhã?"],
+  "Ecco l'evento che ho trovato.": ["Here is the event I found.","Aquí está el evento que encontré.","Aqui está o evento que encontrei."],
+  "Guarda la lista: gli eventi della zona sono lì.": ["Look at the list: the events in the area are there.","Mira la lista: los eventos de la zona están ahí.","Veja a lista: os eventos da região estão lá."],
+  "nella zona che stai guardando": ["in the area you are looking at","en la zona que estás mirando","na área que você está olhando"],
+  "C'è un evento qui vicino. Vuoi vederlo?": ["There's an event nearby. Do you want to see it?","Hay un evento cerca. ¿Quieres verlo?","Há um evento nas proximidades. Você quer ver?"],
+  "Ho trovato un evento qui vicino. Lo apriamo?": ["I found an event nearby. Shall we open it?","Encontré un evento cerca. ¿Lo abrimos?","Encontrei um evento próximo. Vamos abri-lo?"],
+  "Un evento qui vicino: ti va di dare un'occhiata?": ["An event nearby: want to check it out?","Un evento cercano: ¿quieres verlo?","Um evento próximo: quer conferir?"],
+  "Ci sono {n} eventi qui vicino. Vuoi vederli?": ["There are {n} events near here. Do you want to see them?","Hay {n} eventos cerca de aquí. ¿Quieres verlos?","Há {n} eventos perto daqui. Você quer vê-los?"],
+  "Ho trovato {n} eventi qui vicino. Te li mostro?": ["I found {n} events near here. Shall I show them to you?","Encontré {n} eventos cerca de aquí. ¿Te los muestro?","Encontrei {n} eventos perto daqui. Devo mostrá-los para você?"],
+  "Con questo filtro non esce niente. Toglielo e guarda tutta la zona.": ["With this filter nothing comes out. Take it off and look at the whole area.","Con este filtro no sale nada. Quítatelo y mira toda la zona.","Com este filtro não sai nada. Tire-o e observe toda a área."],
+  "Il filtro che hai acceso nasconde tutto. Prova a toglierlo.": ["The filter you turned on hides everything. Try taking it off.","El filtro que activaste oculta todo. Intenta quitártelo.","O filtro que você ativou oculta tudo. Experimente tirá-lo."],
+  "Qui non ci sono eventi, per ora. Vuoi crearne uno tu?": ["There are no events here, for now. Do you want to create one yourself?","No hay eventos aquí, por ahora. ¿Quieres crear uno tú mismo?","Não há eventos aqui, por enquanto. Você quer criar um você mesmo?"],
+  "Nessun evento qui intorno adesso. Ti va di crearne uno?": ["No events around here now. Fancy creating one?","No hay eventos por aquí ahora. ¿Te apetece crear uno?","Nenhum evento por aqui agora. Quer criar um?"],
+  "Ancora niente in programma qui. Lo creiamo insieme?": ["Nothing planned here yet. Shall we create it together?","Aquí todavía no hay nada planeado. ¿Lo creamos juntos?","Nada planejado aqui ainda. Vamos criar isso juntos?"],
+  "Non so dove sei: attiva la posizione e ti dico cosa c'è intorno.": ["I don't know where you are: activate the location and I'll tell you what's around.","No sé dónde estás: activa la ubicación y te diré qué hay por ahí.","Não sei onde você está: ative a localização e eu lhe direi o que há por aí."],
+  "Accendi la posizione e ti dico cosa c'è qui vicino.": ["Turn on the location and I'll tell you what's nearby.","Activa la ubicación y te diré qué hay cerca.","Ative a localização e direi o que há por perto."],
+  "Mi serve la tua posizione per dirti cosa c'è qui intorno.": ["I need your location to tell you what's around here.","Necesito tu ubicación para decirte qué hay por aquí.","Preciso da sua localização para lhe dizer o que há por aqui."],
+  "Qui decidi tu: nome, giorno e posto. Ci vuole un minuto.": ["Here you decide: name, day and place. It takes a minute.","Aquí tú decides: nombre, día y lugar. Tarda un minuto.","Aqui você decide: nome, dia e local. Demora um minuto."],
+  "Scrivimi che serata ti va e ti cerco qualcosa io.": ["Write to me what evening you like and I'll look for something for you.","Escríbeme qué noche te gusta y te busco algo.","Escreva-me que noite você deseja e procurarei algo para você."],
+  "Sposta la mappa: gli eventi vicini si accendono da soli.": ["Move the map: nearby events turn on by themselves.","Mueve el mapa: los eventos cercanos se activan solos.","Mova o mapa: os eventos próximos são ativados sozinhos."],
+  "Qui resta quello che hai messo da parte, senza fretta.": ["Here remains what you have put aside, without haste.","Aquí queda lo que has dejado a un lado, sin prisas.","Aqui fica o que você deixou de lado, sem pressa."],
+  "Bastano due dati e sei dentro: poi crei anche i tuoi eventi.": ["All you need is two pieces of data and you're in: then you also create your events.","Todo lo que necesitas son dos datos y listo: luego también creas tus eventos.","Tudo que você precisa é de dois dados e pronto: então você também cria seus eventos."],
+  "C'è qualcosa nella zona. Te lo mostro?": ["There's something about the area. Shall I show it to you?","Hay algo en la zona. ¿Te lo muestro?","Há algo sobre a área. Devo mostrar para você?"],
+  "Ho guardato la zona: c'è qualcosa. Lo apriamo?": ["I looked at the area: there is something. Shall we open it?","Miré la zona: hay algo. ¿Lo abrimos?","Olhei para a área: há alguma coisa. Vamos abri-lo?"],
+  "Ci sono eventi in zona. Vuoi vederli?": ["There are events in the area. Do you want to see them?","Hay eventos en la zona. ¿Quieres verlos?","Existem eventos na área. Você quer vê-los?"],
+  "Qui non ci sono eventi, per ora. Ne vuoi creare uno tu?": ["There are no events here, for now. Do you want to create one yourself?","No hay eventos aquí, por ahora. ¿Quieres crear uno tú mismo?","Não há eventos aqui, por enquanto. Você quer criar um você mesmo?"],
+  "Nessun evento qui intorno adesso. Ti va di inventarne uno?": ["No events around here now. Do you want to invent one?","No hay eventos por aquí ahora. ¿Quieres inventar uno?","Nenhum evento por aqui agora. Você quer inventar um?"],
+  "Ancora niente in programma qui. Possiamo rimediare: crealo tu.": ["Nothing planned here yet. We can fix it: you create it.","Aquí todavía no hay nada planeado. Podemos arreglarlo: tú lo creas.","Nada planejado aqui ainda. Nós podemos consertar: você cria."],
+  "Non so dove sei. Attiva la posizione e ti dico cosa c'è.": ["I don't know where you are. Activate the location and I'll tell you what's there.","No sé dónde estás. Activa la ubicación y te diré qué hay allí.","Eu não sei onde você está. Ative a localização e eu lhe direi o que há lá."],
+  ": a.esito === \"mio\" ?": [": a.exit === \"my\" ?",": a.exit === \"mi\"?",": a.exit === \"meu\"?"],
+  "Sei qui": ["You are here","Usted está aquí","Você está aqui"],
+  "attiva la posizione per vedere cosa c'è intorno a te": ["turn on location to see what's around you","Activa la ubicación para ver lo que hay a tu alrededor.","ative a localização para ver o que está ao seu redor"],
+  "Zona Catania": ["Catania area","Zona de catania","Área de Catânia"],
+  "Fatto: puoi rivedere tutte le persone da capo.": ["Done: You can see all the people again.","Listo: podrás volver a ver a todas las personas.","Concluído: você pode ver todas as pessoas novamente."],
+  "Non riesco a ricominciare.": ["I can't start again.","No puedo empezar de nuevo.","Não posso começar de novo."],
+  "Ciao inviato. Se anche a questa persona piace, sarà un match.": ["Hello sent. If this person also likes it, it will be a match.","Hola enviado. Si a esta persona también le gusta, será compatible.","Olá enviado. Se essa pessoa também gostar, será compatível."],
+  "Balliamo un pezzo? Questo è per te.": ["Shall we dance a piece? This is for you.","¿Bailamos una pieza? Esto es para ti.","Vamos dançar uma peça? Isto é para você."],
+  "Musica! Ti va un giro di ballo?": ["Music! Fancy a dance?","¡Música! ¿Te apetece un baile?","Música! Quer dançar?"],
+  "Che coccola! Mi sciolgo.": ["What a cuddle! I melt.","¡Qué abrazo! Me derrito.","Que abraço! Eu derreto."],
+  "Ancora una carezza e mi addormento felice.": ["One more caress and I fall asleep happily.","Una caricia más y me quedo dormido feliz.","Mais uma carícia e adormeço feliz."],
+  "Mi hai fatto arrossire, lo sai?": ["You made me blush, you know that?","Me hiciste sonrojar, ¿lo sabías?","Você me fez corar, sabia disso?"],
+  "Bel posto: mi ci trovo bene.": ["Nice place: I feel good there.","Bonito lugar: me siento bien allí.","Lugar legal: me sinto bem lá."],
+  "Qui si sta comodi, grazie.": ["It's comfortable here, thanks.","Es cómodo aquí, gracias.","É confortável aqui, obrigado."],
+  "Mi hai messa in un angolo carino.": ["You put me in a nice corner.","Me pusiste en un bonito rincón.","Você me colocou em um belo canto."],
+  "Ciao! Sono io, la tua bussola.": ["HI! It's me, your compass.","¡HOLA! Soy yo, tu brújula.","OI! Sou eu, sua bússola."],
+  "Toccami: ti trovo qualcosa da fare.": ["Touch me: I'll find you something to do.","Tócame: te buscaré algo que hacer.","Toque-me: vou encontrar algo para você fazer."],
+  "Esploratore": ["Explorer","Explorador","Explorador"],
+  "Connettore": ["Connector","Conector","Conector"],
+  "Ispiratore": ["Inspirer","Inspirador","Inspirador"],
+  "Leggenda FUORI": ["FUORI Legend","Leyenda FUORI","Lenda FUORI"],
+  "Il primo ciao è sempre il più bello.": ["The first hello is always the best.","El primer saludo siempre es el más bonito.","O primeiro olá é sempre o mais bonito."],
+  "Vedi prima le persone con i tuoi interessi.": ["You see people with your interests first.","Ves primero a las personas con tus intereses.","Vê primeiro as pessoas com os seus interesses."],
+  "Un'idea in più per il vostro evento insieme.": ["One more idea for your event together.","Una idea más para vuestro evento juntos.","Uma ideia a mais para o vosso evento juntos."],
+  "La tua card sale in cima agli incontri.": ["Your card rises to the top of Meet.","Tu tarjeta sube a lo más alto de Encuentros.","O seu cartão sobe ao topo dos Encontros."],
+  "Cornice speciale sul profilo e sulla card.": ["A special frame on your profile and card.","Marco especial en tu perfil y en tu tarjeta.","Moldura especial no seu perfil e no seu cartão."],
+  "Sei una leggenda FUORI. Grazie.": ["You are a FUORI legend. Thank you.","Eres una leyenda FUORI. Gracias.","É uma lenda FUORI. Obrigado."],
+  "🔥 Comincia oggi": ["🔥 Start today","🔥 Empieza hoy","🔥 Comece hoje"],
+  "livello massimo": ["top level","nivel máximo","nível máximo"],
+  "Trofei": ["Trophies","Trofeos","Troféus"],
+  "Community": ["Community","Comunidad","Comunidade"],
+  "Match": ["Match","Match","Match"],
+  "Mappa": ["Map","Mapa","Mapa"],
+  "Profilo": ["Profile","Perfil","Perfil"],
+  "Preferiti": ["Favourites","Favoritos","Favoritos"],
+  "Notifiche": ["Notifications","Notificaciones","Notificações"],
+  "Chiudi": ["Close","Cerrar","Fechar"],
+  "Apri": ["Open","Abrir","Abrir"],
+  "Salva": ["Save","Guardar","Guardar"],
+  "Quando": ["When","Cuándo","Quando"],
+  "Ora": ["Now","Ahora","Agora"],
+  "Vedi tutti": ["See all","Ver todos","Ver todos"],
+  "senza foto": ["no photo","sin foto","sem foto"],
+  "foto ✓": ["photo ✓","foto ✓","foto ✓"],
+  "viso verificato": ["face verified","rostro verificado","rosto verificado"],
+  "viso non verificato": ["face not verified","rostro no verificado","rosto não verificado"],
+  "Creatività": ["Creativity","Creatividad","Criatividade"],
+  "Cura di sé": ["Self-care","Cuidado personal","Cuidar de si"],
+  "Anni 80": ["80s","Años 80","Anos 80"],
+  "Anni 90": ["90s","Años 90","Anos 90"],
+  "Anni 2000": ["2000s","Años 2000","Anos 2000"],
+  "Musica italiana": ["Italian music","Música italiana","Música italiana"],
+  "Musica napoletana": ["Neapolitan music","Música napolitana","Música napolitana"],
+  "Musica siciliana": ["Sicilian music","Música siciliana","Música siciliana"],
+  "Musica rock": ["Rock music","Música rock","Música rock"],
+  "Musica pop": ["Pop music","Música pop","Música pop"],
+  "Musica latina": ["Latin music","Música latina","Música latina"],
+  "Musica gospel": ["Gospel music","Música gospel","Música gospel"],
+  "Musica funk": ["Funk music","Música funk","Música funk"],
+  "Musica country": ["Country music","Música country","Música country"],
+  "Musica folk": ["Folk music","Música folk","Música folk"],
+  "Musica house": ["House music","Música house","Música house"],
+  "Musica trap": ["Trap music","Música trap","Música trap"],
+  "Musica indie": ["Indie music","Música indie","Música indie"],
+  "Musica alternativa": ["Alternative music","Música alternativa","Música alternativa"],
+  "Musica rap": ["Rap music","Música rap","Música rap"],
+  "Musica soul": ["Soul music","Música soul","Música soul"],
+  "Musica elettronica": ["Electronic music","Música electrónica","Música eletrónica"],
+  "Cresciute negli anni '90": ["90s kids","Niños de los 90","Crianças dos anos 90"],
+  "Giochi da tavolo": ["Board games","Juegos de mesa","Jogos de tabuleiro"],
+  "Benessere e lifestyle": ["Wellbeing and lifestyle","Bienestar y lifestyle","Bem-estar e lifestyle"],
+  "Cibo e bevande": ["Food and drinks","Comida y bebida","Comida e bebida"],
+  "Natura e avventure": ["Nature and adventures","Naturaleza y aventuras","Natureza e aventuras"],
+  "Passatempi da casa": ["At-home pastimes","Pasatiempos en casa","Passatempos em casa"],
+  "Social e contenuti": ["Social and content","Redes y contenido","Redes e conteúdo"],
+  "Tutte": ["All","Todas","Todas"],
+  "Scrivi la città dove vivi.": ["Write the city where you live.","Escribe la ciudad donde vives.","Escreva a cidade onde vive."],
+  "La tua città": ["Your city","Tu ciudad","Sua cidade"],
+  "L'attività c'è, manca l'evento. Puoi organizzarlo tu, anche stasera.": ["The activity is there, the event is missing. You can organize it yourself, even tonight.","La actividad está ahí, falta el acontecimiento. Puedes organizarlo tú mismo, incluso esta misma noche.","A atividade está aí, o evento está faltando. Você pode organizar você mesmo, mesmo esta noite."],
+  "Crea un evento di": ["Create an event of","Crear un evento de","Crie um evento de"],
+  "Nessun evento per «": ["No events for «","No hay eventos para «","Nenhum evento para «"],
+  "Puoi crearlo tu, oppure vedere tutti gli eventi della zona.": ["You can create it yourself, or see all the events in the area.","Puedes crearlo tú mismo o ver todos los eventos de la zona.","Você mesmo pode criá-lo ou ver todos os eventos na área."],
+  "Vedi tutti i ricordi": ["See all memories","Ver todos los recuerdos","Ver todas as memórias"],
+  "C'è un evento nuovo": ["There is a new event","Hay un nuevo evento","Há um novo evento"],
+  "Apri l'evento e partecipa ›": ["Open the event and participate ›","Abre el evento y participa ›","Abra o evento e participe ›"],
+  "Nessun evento in programma adesso.": ["No events scheduled now.","No hay eventos programados ahora.","Nenhum evento agendado agora."],
+  "Questo evento non c'è più: l'ho tolto dalla mappa.": ["This event is no longer there: I removed it from the map.","Este evento ya no está ahí: lo eliminé del mapa.","Este evento não existe mais: eu o removi do mapa."],
+  "Questo evento è per": ["This event is for","Este evento es para","Este evento é para"],
+  "Se l'età scritta nel tuo profilo non rientra, qui non puoi iscriverti: decide chi organizza.": ["If the age written in your profile does not fit, you cannot register here: the organizer decides.","Si la edad escrita en tu perfil no encaja, no puedes registrarte aquí: decide el organizador.","Se a idade escrita no seu perfil não couber, você não poderá se inscrever aqui: o organizador decide."],
+  "Partecipa all'evento La chat si apre dopo l'iscrizione ›": ["Join the event The chat opens after registration ›","Únase al evento El chat se abre después del registro ›","Participe do evento O chat abre após a inscrição ›"],
+  "💻 Evento online": ["💻 Online event","💻 Evento online","💻 Evento online"],
+  "I posti sono": ["The places are","Los lugares son","Os lugares são"],
+  "in tutto e ne restano": ["in all and remain","en todo y permanecer","em tudo e permanecer"],
+  "Chi organizza può decidere chi entra.": ["Whoever organizes can decide who enters.","Quien organiza puede decidir quién entra.","Quem organiza pode decidir quem entra."],
+  "Metti prima il primo e l'ultimo giorno.": ["Put the first and last day first.","Ponga primero el primer y el último día.","Coloque o primeiro e o último dia em primeiro lugar."],
+  "Organizza qualcosa di nuovo e invita altre persone. Premi il pulsante + al centro per scegliere titolo, fotografie, categoria, date, luogo e descrizione.": ["Organize something new and invite other people. Press the + button in the center to choose title, photographs, category, dates, location and description.","Organiza algo nuevo e invita a otras personas. Pulsa el botón + en el centro para elegir título, fotografías, categoría, fechas, ubicación y descripción.","Organize algo novo e convide outras pessoas. Pressione o botão + no centro para escolher título, fotografias, categoria, datas, localização e descrição."],
+  "Scopri le attività disponibili e unisciti a quelle che preferisci.": ["Discover the activities available and join the ones you like.","Descubre las actividades disponibles y apúntate a las que más te gusten.","Descubra as atividades disponíveis e participe nas que mais lhe agradam."],
+  "Scegli il tuo stato d'animo e ricevi suggerimenti di attività già pronti.": ["Choose your mood and get ready-made activity suggestions.","Elija su estado de ánimo y obtenga sugerencias de actividades ya preparadas.","Escolha seu humor e receba sugestões de atividades prontas."],
+  "Esplora eventi per argomento, dalle attività sportive alla musica, dai viaggi alla cultura.": ["Explore events by topic, from sports to music, from travel to culture.","Explore eventos por tema, desde deportes hasta música, desde viajes hasta cultura.","Explore eventos por tema, de esportes a música, de viagens a cultura."],
+  "Visualizza gli eventi in base alla loro posizione.": ["View events based on their location.","Ver eventos según su ubicación.","Veja eventos com base em sua localização."],
+  "Vuoi qualche idea?": ["Do you want some ideas?","¿Quieres algunas ideas?","Você quer algumas ideias?"],
+  "Consulta tante proposte per trovare ispirazione.": ["Consult many proposals to find inspiration.","Consulta muchas propuestas para encontrar inspiración.","Consulte muitas propostas para encontrar inspiração."],
+  "Puoi filtrare gli eventi per distanza, categoria e preferenze oppure esplorarli tutti.": ["You can filter events by distance, category and preferences or browse them all.","Puedes filtrar eventos por distancia, categoría y preferencias o explorarlos todos.","Você pode filtrar eventos por distância, categoria e preferências ou navegar por todos eles."],
+  "➕ Crea un evento": ["➕ Create an event","➕ Crear un evento","➕ Crie um evento"],
+  "Premi il pulsante + al centro per organizzare la tua attività. Scegli titolo, fotografie, categoria, date, luogo e descrizione. Puoi anche stabilire il numero di partecipanti, i requisiti di accesso, le modalità di approvazione e la scadenza delle iscrizioni.": ["Press the + button in the center to organize your activity. Choose title, photographs, category, dates, location and description. You can also determine the number of participants, entry requirements, approval methods and registration deadlines.","Pulsa el botón + en el centro para organizar tu actividad. Elige título, fotografías, categoría, fechas, ubicación y descripción. También puede determinar el número de participantes, los requisitos de ingreso, los métodos de aprobación y los plazos de inscripción.","Pressione o botão + no centro para organizar sua atividade. Escolha título, fotografias, categoria, datas, localização e descrição. Você também pode determinar o número de participantes, requisitos de entrada, métodos de aprovação e prazos de inscrição."],
+  "Scegli il titolo del tuo evento: è la prima cosa che gli altri leggono.": ["Choose the title of your event: it's the first thing others read.","Elige el título de tu evento: es lo primero que leen los demás.","Escolha o título do seu evento: é a primeira coisa que os outros leem."],
+  "Scegli le fotografie del tuo evento. Puoi anche stabilire titolo, categoria, date, luogo e descrizione.": ["Choose the photographs of your event. You can also establish title, category, dates, location and description.","Elige las fotografías de tu evento. También podrás establecer título, categoría, fechas, ubicación y descripción.","Escolha as fotografias do seu evento. Você também pode estabelecer título, categoria, datas, localização e descrição."],
+  "Scegli la categoria giusta: aiuta gli altri a trovare il tuo evento tra le attività sportive, la musica, i viaggi e la cultura.": ["Choose the right category: help others find your event across sports, music, travel and culture.","Elija la categoría correcta: ayude a otros a encontrar su evento en deportes, música, viajes y cultura.","Escolha a categoria certa: ajude outras pessoas a encontrar seu evento nas áreas de esportes, música, viagens e cultura."],
+  "Scegli le date dell'evento. Puoi anche stabilire titolo, fotografie, categoria, luogo e descrizione.": ["Choose the event dates. You can also establish title, photographs, category, location and description.","Elige las fechas del evento. También podrás establecer título, fotografías, categoría, ubicación y descripción.","Escolha as datas do evento. Você também pode estabelecer título, fotografias, categoria, localização e descrição."],
+  "Scegli il luogo dell'evento. Con Portami lì chi partecipa può aprire direttamente il navigatore e raggiungerlo.": ["Choose the location of the event. With Take me there those who participate can directly open the navigator and reach it.","Elija la ubicación del evento. Con Llévame allí quienes participen pueden abrir directamente el navegador y acceder a él.","Escolha o local do evento. Com Leve-me lá quem participar pode abrir diretamente o navegador e acessá-lo."],
+  "Scrivi una breve descrizione: cosa farete, cosa portare e quello che serve per stare bene insieme.": ["Write a short description: what you will do, what to bring and what you need to feel good together.","Escribe una breve descripción: qué haréis, qué traeréis y qué necesitáis para sentiros bien juntos.","Escreva uma breve descrição: o que vocês farão, o que levar e o que precisam para se sentirem bem juntos."],
+  "Puoi stabilire il numero di partecipanti. Una volta pubblicato, gli altri utenti potranno scoprirlo e partecipare secondo le condizioni che hai stabilito.": ["You can set the number of participants. Once published, other users will be able to discover it and participate according to the conditions you have established.","Puede establecer el número de participantes. Una vez publicado, otros usuarios podrán descubrirlo y participar según las condiciones que hayas establecido.","Você pode definir o número de participantes. Uma vez publicado, outros usuários poderão descobri-lo e participar de acordo com as condições que você estabeleceu."],
+  "Puoi stabilire i requisiti di accesso all'evento. Gli altri potranno partecipare secondo le condizioni che hai scelto.": ["You can set the entry requirements for the event. Others will be able to participate according to the conditions you have chosen.","Puede establecer los requisitos de entrada para el evento. Otros podrán participar según las condiciones que hayas elegido.","Você pode definir os requisitos de entrada para o evento. Outros poderão participar de acordo com as condições que você escolheu."],
+  "Modalità di approvazione": ["Approval method","Método de aprobación","Método de aprovação"],
+  "Puoi decidere le modalità di approvazione delle richieste di partecipazione.": ["You can decide how participation requests are approved.","Puedes decidir cómo se aprueban las solicitudes de participación.","Você pode decidir como as solicitações de participação serão aprovadas."],
+  "Scadenza delle iscrizioni": ["Registration deadline","Fecha límite de inscripción","Prazo de inscrição"],
+  "Puoi stabilire la scadenza delle iscrizioni: dopo quel momento non si entra più, secondo le condizioni che hai scelto.": ["You can set the registration deadline: after that moment you will no longer be able to enter, according to the conditions you have chosen.","Puedes establecer la fecha límite de inscripción: después de ese momento ya no podrás ingresar, según las condiciones que hayas elegido.","Você pode definir o prazo de inscrição: após esse momento você não poderá mais entrar, de acordo com as condições que escolheu."],
+  "Pubblica l'evento": ["Publish the event","Publicar el evento","Publique o evento"],
+  "Una volta pubblicato, gli altri utenti potranno scoprirlo e partecipare secondo le condizioni che hai stabilito.": ["Once published, other users will be able to discover it and participate according to the conditions you have established.","Una vez publicado, otros usuarios podrán descubrirlo y participar según las condiciones que hayas establecido.","Uma vez publicado, outros usuários poderão descobri-lo e participar de acordo com as condições que você estabeleceu."],
+  "📅 Partecipa a un evento": ["📅 Attend an event","📅 Asiste a un evento","📅 Participe de um evento"],
+  "Apri un evento per conoscere tutti i dettagli e richiedere la partecipazione, quando necessario. Una volta ammesso, potrai accedere alla chat di gruppo, conoscere gli altri partecipanti e organizzarti prima dell'incontro.": ["Open an event to find out all the details and request participation when necessary. Once admitted, you will be able to access the group chat, meet the other participants and organize yourself before the meeting.","Abre un evento para conocer todos los detalles y solicitar participación cuando sea necesario. Una vez admitido podrás acceder al chat grupal, conocer al resto de participantes y organizarte antes de la reunión.","Abra um evento para saber todos os detalhes e solicite participação quando necessário. Uma vez admitido, você poderá acessar o chat em grupo, conhecer os demais participantes e se organizar antes do encontro."],
+  "Una volta ammesso, potrai accedere alla chat di gruppo, conoscere gli altri partecipanti e organizzarti prima dell'incontro.": ["Once admitted, you will be able to access the group chat, meet the other participants and organize yourself before the meeting.","Una vez admitido podrás acceder al chat grupal, conocer al resto de participantes y organizarte antes de la reunión.","Uma vez admitido, você poderá acessar o chat em grupo, conhecer os demais participantes e se organizar antes do encontro."],
+  "Portami lì": ["Take me there","Llévame allí","Leve-me lá"],
+  "Con Portami lì puoi aprire direttamente il navigatore e raggiungere il luogo dell'evento.": ["With Take me there you can directly open the navigator and reach the event location.","Con Llévame allí puedes abrir directamente el navegador y llegar al lugar del evento.","Com Leve-me lá você pode abrir diretamente o navegador e chegar ao local do evento."],
+  "Apri un evento per conoscere tutti i dettagli e richiedere la partecipazione, quando necessario.": ["Open an event to find out all the details and request participation when necessary.","Abre un evento para conocer todos los detalles y solicitar participación cuando sea necesario.","Abra um evento para saber todos os detalhes e solicite participação quando necessário."],
+  "Condividi fotografie dei tuoi eventi, scopri quelle pubblicate dagli altri utenti, commenta e rivivi insieme i momenti più belli.": ["Share photographs of your events, discover those published by other users, comment and relive the best moments together.","Comparte fotografías de tus eventos, descubre las publicadas por otros usuarios, comenta y revive los mejores momentos juntos.","Compartilhe fotos dos seus eventos, descubra as publicadas por outros usuários, comente e reviva os melhores momentos juntos."],
+  "Condividi fotografie dei tuoi eventi e racconta quello che avete fatto. Quello che pubblichi lo vedono gli altri utenti.": ["Share photographs of your events and talk about what you did. What you post can be seen by other users.","Comparte fotografías de tus eventos y habla de lo que hiciste. Lo que publicas puede ser visto por otros usuarios.","Compartilhe fotos de seus eventos e fale sobre o que você fez. O que você publica pode ser visto por outros usuários."],
+  "Commenta le fotografie e scopri quelle pubblicate dagli altri utenti. Così rivivete insieme i momenti più belli.": ["Comment on the photographs and discover those published by other users. So you can relive the best moments together.","Comenta las fotografías y descubre las publicadas por otros usuarios. Para que podáis revivir los mejores momentos juntos.","Comente as fotografias e descubra aquelas publicadas por outros usuários. Para que vocês possam reviver os melhores momentos juntos."],
+  "Metti il cuore alle fotografie che ti piacciono e scopri quelle pubblicate dagli altri utenti.": ["Put your heart into the photographs you like and discover those published by other users.","Pon tu corazón en las fotografías que te gustan y descubre las publicadas por otros usuarios.","Coloque o seu coração nas fotografias que você gosta e descubra aquelas publicadas por outros usuários."],
+  "🕒 Ricordi": ["🕒 Memories","🕒 Recuerdos","🕒 Memórias"],
+  "Qui trovi gli eventi conclusi, puoi vedere chi ha partecipato e lasciare una valutazione. I tuoi giudizi aiutano gli altri a scegliere le esperienze e gli organizzatori.": ["Here you can find the completed events, you can see who participated and leave a rating. Your reviews help others choose experiences and organizers.","Aquí podrás encontrar los eventos completados, podrás ver quién participó y dejar una calificación. Tus reseñas ayudan a otros a elegir experiencias y organizadores.","Aqui você encontra os eventos concluídos, pode ver quem participou e deixar uma avaliação. Suas avaliações ajudam outras pessoas a escolher experiências e organizadores."],
+  "Lascia una valutazione sugli eventi conclusi: i tuoi giudizi aiutano gli altri a scegliere le esperienze e gli organizzatori.": ["Leave a rating on the completed events: your reviews help others choose experiences and organizers.","Deje una calificación sobre los eventos completados: sus reseñas ayudan a otros a elegir experiencias y organizadores.","Deixe uma avaliação dos eventos concluídos: suas avaliações ajudam outras pessoas a escolher experiências e organizadores."],
+  "Filtri dei Ricordi": ["Memory Filters","Filtros de memoria","Filtros de memória"],
+  "Sono disponibili filtri per trovare facilmente ciò che cerchi tra gli eventi conclusi.": ["Filters are available to easily find what you are looking for among the completed events.","Hay filtros disponibles para encontrar fácilmente lo que busca entre los eventos completados.","Filtros estão disponíveis para encontrar facilmente o que você procura entre os eventos concluídos."],
+  "Qui trovi gli eventi conclusi e puoi vedere chi ha partecipato.": ["Here you can find completed events and see who participated.","Aquí puede encontrar eventos completados y ver quién participó.","Aqui você pode encontrar eventos concluídos e ver quem participou."],
+  "♡ Preferiti": ["♡ Favorites","♡ Favoritos","♡ Favoritos"],
+  "Ritrova tutti gli eventi che hai salvato per consultarli o partecipare in un secondo momento.": ["Find all the events you saved to consult or participate later.","Encuentra todos los eventos que guardaste para consultarlos o participar más tarde.","Encontre todos os eventos que você salvou para consultar ou participar mais tarde."],
+  "👤 Profilo": ["👤 Profile","👤 Perfil","👤 Perfil"],
+  "Completa il tuo profilo con una fotografia personale, età, genere e una breve descrizione di te, delle tue passioni e dei tuoi interessi. La verifica tramite selfie conferma che la fotografia del profilo ti rappresenta.": ["Complete your profile with a personal photograph, age, gender and a brief description of yourself, your passions and interests. Selfie verification confirms that your profile photograph represents you.","Completa tu perfil con una fotografía personal, edad, sexo y una breve descripción tuya, tus pasiones e intereses. La verificación de selfies confirma que tu fotografía de perfil te representa.","Complete o seu perfil com uma fotografia pessoal, idade, sexo e uma breve descrição sua, das suas paixões e interesses. A verificação de selfie confirma que a fotografia do seu perfil representa você."],
+  "Completa il tuo profilo con una fotografia personale. La verifica tramite selfie conferma che la fotografia del profilo ti rappresenta.": ["Complete your profile with a personal photograph. Selfie verification confirms that your profile photograph represents you.","Completa tu perfil con una fotografía personal. La verificación de selfies confirma que tu fotografía de perfil te representa.","Complete seu perfil com uma fotografia pessoal. A verificação de selfie confirma que a fotografia do seu perfil representa você."],
+  "Completa il tuo profilo con la tua età, insieme a fotografia, genere e una breve descrizione di te.": ["Complete your profile with your age, along with photography, gender and a short description about yourself.","Completa tu perfil con tu edad, junto con fotografía, género y una breve descripción sobre ti.","Complete seu perfil com sua idade, fotografia, gênero e uma breve descrição sobre você."],
+  "Completa il tuo profilo con il tuo genere, insieme a fotografia, età e una breve descrizione di te.": ["Complete your profile with your gender, along with photography, age and a short description about yourself.","Completa tu perfil con tu género, junto con fotografía, edad y una breve descripción sobre ti.","Complete seu perfil com seu gênero, fotografia, idade e uma breve descrição sobre você."],
+  "Scrivi una breve descrizione di te, delle tue passioni e dei tuoi interessi.": ["Write a short description of yourself, your passions and your interests.","Escribe una breve descripción de ti mismo, tus pasiones y tus intereses.","Escreva uma breve descrição sobre você, suas paixões e seus interesses."],
+  "La verifica tramite selfie conferma che la fotografia del profilo ti rappresenta. È richiesta per partecipare e organizzare eventi e contribuisce a rendere gli incontri più trasparenti.": ["Selfie verification confirms that your profile photograph represents you. It is required to participate and organize events and helps make meetings more transparent.","La verificación de selfies confirma que tu fotografía de perfil te representa. Es necesario para participar y organizar eventos y ayuda a que las reuniones sean más transparentes.","A verificação de selfie confirma que a fotografia do seu perfil representa você. É necessário participar e organizar eventos e ajuda a tornar as reuniões mais transparentes."],
+  "Dalle impostazioni puoi aggiornare i tuoi interessi e gestire le preferenze dell'app.": ["From the settings you can update your interests and manage app preferences.","Desde la configuración puedes actualizar tus intereses y administrar las preferencias de la aplicación.","Nas configurações você pode atualizar seus interesses e gerenciar preferências de aplicativos."],
+  "Il tuo profilo": ["Your profile","Tu perfil","Seu perfil"],
+  "Per partecipare e organizzare eventi serve un profilo completo: fotografia personale, età, genere, una breve descrizione di te e la verifica tramite selfie.": ["To participate and organize events you need a complete profile: personal photograph, age, gender, a brief description of yourself and selfie verification.","Para participar y organizar eventos necesitas un perfil completo: fotografía personal, edad, sexo, una breve descripción tuya y verificación selfie.","Para participar e organizar eventos você precisa de um perfil completo: fotografia pessoal, idade, sexo, uma breve descrição sua e verificação de selfie."],
+  "Hai bisogno di un'idea? Chiedi all'assistente! Puoi ricevere suggerimenti su eventi, attività, luoghi, sport, esperienze, organizzazione e preparazione delle tue iniziative. Puoi chiedere consigli, esplorare nuove possibilità e trovare ispirazione.": ["Do you need an idea? Ask the assistant! You can receive suggestions on events, activities, places, sports, experiences, organization and preparation of your initiatives. You can ask for advice, explore new possibilities and find inspiration.","¿Necesitas una idea? ¡Pregúntale al asistente! Podrás recibir sugerencias sobre eventos, actividades, lugares, deportes, experiencias, organización y preparación de tus iniciativas. Puedes pedir consejo, explorar nuevas posibilidades y encontrar inspiración.","Você precisa de uma ideia? Pergunte ao assistente! Poderá receber sugestões de eventos, atividades, locais, desportos, experiências, organização e preparação das suas iniciativas. Você pode pedir conselhos, explorar novas possibilidades e encontrar inspiração."],
+  "Puoi chiedere consigli all'assistente anche con la voce. Il microfono serve per utilizzare le funzioni vocali dell'assistente.": ["You can also ask the assistant for advice with your voice. The microphone is used to use the assistant's voice functions.","También puedes pedirle consejo al asistente con tu voz. El micrófono se utiliza para utilizar las funciones de voz del asistente.","Você também pode pedir conselhos ao assistente com sua voz. O microfone é usado para usar as funções de voz do assistente."],
+  "Puoi ricevere suggerimenti su eventi, attività, luoghi, sport, esperienze, organizzazione e preparazione delle tue iniziative.": ["You can receive suggestions on events, activities, places, sports, experiences, organization and preparation of your initiatives.","Podrás recibir sugerencias sobre eventos, actividades, lugares, deportes, experiencias, organización y preparación de tus iniciativas.","Poderá receber sugestões de eventos, atividades, locais, desportos, experiências, organização e preparação das suas iniciativas."],
+  "Puoi consultare le condizioni di utilizzo, l'informativa sulla privacy e gestire le autorizzazioni dalle impostazioni. Ogni autorizzazione viene richiesta quando serve alla relativa funzionalità.": ["You can consult the terms of use, the privacy policy and manage permissions from the settings. Each authorization is requested when it is needed for the relevant functionality.","Puedes consultar los términos de uso, la política de privacidad y gestionar los permisos desde la configuración. Cada autorización se solicita cuando es necesaria para la funcionalidad correspondiente.","Você pode consultar os termos de uso, a política de privacidade e gerenciar as permissões nas configurações. Cada autorização é solicitada quando é necessária para a funcionalidade relevante."],
+  "La posizione serve per trovare eventi vicino a te.": ["The location is used to find events near you.","La ubicación se utiliza para encontrar eventos cerca de usted.","A localização é usada para encontrar eventos perto de você."],
+  "La fotocamera serve per scattare foto e verificare il profilo.": ["The camera is used to take photos and verify your profile.","La cámara se utiliza para tomar fotografías y verificar su perfil.","A câmera é usada para tirar fotos e verificar seu perfil."],
+  "La galleria serve per caricare le tue fotografie.": ["The gallery is used to upload your photographs.","La galería se utiliza para subir tus fotografías.","A galeria é usada para fazer upload de suas fotografias."],
+  "Il microfono serve per utilizzare le funzioni vocali dell'assistente.": ["The microphone is used to use the assistant's voice functions.","El micrófono se utiliza para utilizar las funciones de voz del asistente.","O microfone é usado para usar as funções de voz do assistente."],
+  "Le notifiche servono per ricevere aggiornamenti su eventi, messaggi e partecipazioni.": ["Notifications are used to receive updates on events, messages and participations.","Las notificaciones se utilizan para recibir actualizaciones sobre eventos, mensajes y participaciones.","As notificações são utilizadas para receber atualizações sobre eventos, mensagens e participações."],
+  "Ogni autorizzazione viene richiesta quando serve alla relativa funzionalità. Puoi gestirla anche dalle impostazioni del telefono.": ["Each authorization is requested when it is needed for the relevant functionality. You can also manage it from your phone settings.","Cada autorización se solicita cuando es necesaria para la funcionalidad correspondiente. También puedes gestionarlo desde la configuración de tu teléfono.","Cada autorização é solicitada quando é necessária para a funcionalidade relevante. Você também pode gerenciá-lo nas configurações do telefone."],
+  "Puoi consultare le condizioni di utilizzo dalle impostazioni.": ["You can consult the conditions of use from the settings.","Puedes consultar las condiciones de uso desde los ajustes.","Você pode consultar as condições de uso nas configurações."],
+  "Puoi consultare l'informativa sulla privacy dalle impostazioni. I tuoi dati vengono trattati secondo l'informativa e i consensi prestati.": ["You can consult the privacy policy from the settings. Your data is processed according to the information and consent given.","Puedes consultar la política de privacidad desde los ajustes. Sus datos son tratados de acuerdo con la información y el consentimiento prestado.","Você pode consultar a política de privacidade nas configurações. Os seus dados são tratados de acordo com a informação e consentimento prestados."],
+  "Età minima e massima": ["Minimum and maximum age","Edad mínima y máxima","Idade mínima e máxima"],
+  "Come si entra": ["How to enter","Como entrar","Como entrar"],
+  "(?:tipo|evento)": ["(?:type|event)","(?:tipo|evento)","(?:tipo|evento)"],
+  "avvisi attivi per te": ["active alerts for you","alertas activas para ti","alertas ativos para você"],
+  "Foto da verificare (": ["Photos to check (","Fotos para comprobar (","Fotos para conferir ("],
+  "Niente da verificare: sono tutte a posto.": ["Nothing to check: they are all fine.","Nada que comprobar: están todos bien.","Nada a verificar: estão todos bem."],
+  "persone nell'app": ["people in the app","personas en la aplicación","pessoas no aplicativo"],
+  "eventi in corso": ["ongoing events","eventos en curso","eventos em andamento"],
+  "prossime 24 ore": ["next 24 hours","las próximas 24 horas","próximas 24 horas"],
+  "eventi in programma": ["scheduled events","eventos programados","eventos programados"],
+  "persone iscritte": ["registered people","personas registradas","pessoas cadastradas"],
+  "messaggi nell'ora": ["messages in the hour","mensajes en la hora","mensagens na hora"],
+  "degli eventi è": ["of events is","de eventos es","de eventos é"],
+  "degli eventi è a": ["of events is a","de eventos es un","de eventos é um"],
+  "la zona più attiva": ["the most active area","la zona más activa","a área mais ativa"],
+  "è il giorno con più eventi": ["it is the day with the most events","es el día con más eventos","é o dia com mais eventos"],
+  "è la fascia preferita": ["it is the preferred band","es la banda preferida","é a banda preferida"],
+  "degli eventi": ["of events","de eventos","de eventos"],
+  "dei posti è occupato": ["some seats are occupied","algunos asientos están ocupados","alguns assentos estão ocupados"],
+  "sugli eventi in programma": ["on scheduled events","en eventos programados","em eventos programados"],
+  "torna a un secondo evento": ["return to a second event","volver a un segundo evento","retornar a um segundo evento"],
+  "persone che non si fermano alla prima volta": ["people who don't stop at the first time","gente que no para a la primera","pessoas que não param na primeira vez"],
+  "anni è l'età media": ["years is the average age","años es la edad promedio","anos é a idade média"],
+  "di chi ha un profilo": ["of those who have a profile","de los que tienen un perfil","de quem tem perfil"],
+  "eventi questa settimana": ["events this week","eventos esta semana","eventos esta semana"],
+  "la settimana prima": ["the week before","la semana anterior","na semana anterior"],
+  "Cosa dicono i numeri Appena ci saranno eventi e persone, qui trovi le frasi che leggono i numeri.": ["What the numbers say As soon as there are events and people, here you will find the sentences that read the numbers.","Lo que dicen los números Tan pronto como haya eventos y personas, aquí encontrarás las frases que leen los números.","O que dizem os números Assim que houver acontecimentos e pessoas, aqui você encontrará as frases que leem os números."],
+  "persone nella community": ["people in the community","personas en la comunidad","pessoas da comunidade"],
+  "eventi creati in tutto": ["events created throughout","eventos creados a lo largo","eventos criados em todo"],
+  "persone per evento": ["people per event","personas por evento","pessoas por evento"],
+  "persone che tornano": ["people coming back","gente que regresa","pessoas voltando"],
+  "a più di un evento": ["to more than one event","a más de un evento","para mais de um evento"],
+  "sugli eventi in arrivo": ["about upcoming events","sobre los próximos eventos","sobre os próximos eventos"],
+  "con foto": ["with photo","con foto","com foto"],
+  "eventi con chat": ["events with chat","eventos con chat","eventos com bate-papo"],
+  "nuovi questa settimana": ["new this week","nuevo esta semana","novidade esta semana"],
+  "voto medio dei ricordi": ["average rating of memories","calificación promedio de recuerdos","classificação média de memórias"],
+  "età media": ["average age","edad promedio","idade média"],
+  "Ancora niente da contare.": ["Still nothing to count.","Aún no hay nada que contar.","Ainda nada para contar."],
+  "Persone diverse, giorno per giorno": ["Different people, day by day","Personas diferentes, día a día.","Pessoas diferentes, dia após dia"],
+  "ultimi 7 giorni": ["last 7 days","últimos 7 días","últimos 7 dias"],
+  "dal primo anno a oggi": ["from the first year to today","desde el primer año hasta hoy","do primeiro ano até hoje"],
+  "Come va nel tempo": ["How it goes over time","Como va con el tiempo","Como vai ao longo do tempo"],
+  "Gli eventi che stanno riempiendo Nessun evento in programma con posti prenotati.": ["The events that are filling up No events scheduled with reserved seats.","Los eventos que se van llenando No hay eventos programados con asientos reservados.","Os eventos que estão lotando Não há eventos agendados com lugares reservados."],
+  "Eventi per categoria": ["Events by category","Eventos por categoría","Eventos por categoria"],
+  "Percentuale sul totale degli eventi creati.": ["Percentage of total events created.","Porcentaje del total de eventos creados.","Porcentagem do total de eventos criados."],
+  "Eventi per città": ["Events by city","Eventos por ciudad","Eventos por cidade"],
+  "Foto, viso verificato o invito: come sono impostati gli eventi.": ["Photo, verified face or invitation: How events are set up.","Foto, rostro verificado o invitación: cómo se organizan los eventos.","Foto, rosto verificado ou convite: como são organizados os eventos."],
+  "Giorni della settimana": ["Days of the week","Días de la semana","Dias da semana"],
+  "Quando si esce, sugli eventi degli ultimi 3 mesi.": ["When you go out, about the events of the last 3 months.","Cuando sales, sobre los acontecimientos de los últimos 3 meses.","Quando você sai, sobre os acontecimentos dos últimos 3 meses."],
+  "Fasce della giornata": ["Times of the day","Horas del día","Horas do dia"],
+  "Mattina, pomeriggio, sera, notte.": ["Morning, afternoon, evening, night.","Mañana, tarde, tarde, noche.","Manhã, tarde, noite, noite."],
+  "Interessi più scelti": ["More select interests","Intereses más selectos","Mais interesses selecionados"],
+  "Adesso non riesco a leggere la coda: riprova tra poco.": ["Now I can't read the queue: try again soon.","Ahora no puedo leer la cola: inténtalo de nuevo pronto.","Agora não consigo ler a fila: tente novamente em breve."],
+  "Foto profilo cambiata": ["Profile photo changed","Foto de perfil cambiada","Foto do perfil alterada"],
+  "Verifica da guardare": ["Check to watch","Comprobar para mirar","Verifique para assistir"],
+  "Si è iscritto a un evento": ["He signed up for an event","Se inscribió en un evento.","Ele se inscreveu em um evento"],
+  "Come ti sentono Ancora nessuna risposta: l'umore lo si sceglie una volta al giorno.": ["How they hear you Still no response: you choose your mood once a day.","Cómo te escuchan Aún no hay respuesta: eliges tu estado de ánimo una vez al día.","Como eles ouvem você Ainda sem resposta: você escolhe seu humor uma vez por dia."],
+  "Come si sentono": ["How they feel","Como se sienten","Como eles se sentem"],
+  "giorni · oggi": ["days · today","días · hoy","dias · hoje"],
+  "Cosa stanno facendo adesso": ["What are they doing now","¿Qué están haciendo ahora?","O que eles estão fazendo agora"],
+  "Ancora niente. Appena qualcuno apre l'app o tocca qualcosa, lo vedi qui.": ["Still nothing. As soon as someone opens the app or taps something, you see it here.","Todavía nada. Tan pronto como alguien abre la aplicación o toca algo, lo verás aquí.","Ainda nada. Assim que alguém abrir o aplicativo ou tocar em algo, você verá aqui."],
+  "Tempo nell'app · ultime 24 ore": ["Time in the app · last 24 hours","Tiempo en la aplicación · últimas 24 horas","Tempo no aplicativo · últimas 24 horas"],
+  "ultime 24 ore": ["last 24 hours","últimas 24 horas","últimas 24 horas"],
+  "a persona, su": ["per person, up","por persona, arriba","por pessoa, até"],
+  "Nessun tempo registrato nelle ultime 24 ore.": ["No time recorded in the last 24 hours.","No se registró ningún tiempo en las últimas 24 horas.","Nenhum tempo registrado nas últimas 24 horas."],
+  "Nessun altro dentro in questo momento: solo tu.": ["No one else inside right now: just you.","No hay nadie más dentro en este momento: solo tú.","Não há mais ninguém lá dentro agora: só você."],
+  "Nessun voto ancora. Quando qualcuno vota un ricordo, compare qui con il nome.": ["No votes yet. When someone votes on a memory, it appears here with the name.","Aún no hay votos. Cuando alguien vota una memoria, ésta aparece aquí con el nombre.","Ainda não há votos. Quando alguém vota em uma lembrança, ela aparece aqui com o nome."],
+  "det-photos, .ev-photos, .foto-grid, .pgrid": ["det-photos, .ev-photos, .foto-grid, .pgrid","fotos-det, fotos-ev, .foto-grid, .pgrid","det-fotos, .ev-fotos, .foto-grid, .pgrid"],
+  "apri mappa": ["open map","abrir mapa","abrir mapa"],
+  "errore automatico": ["automatic error","error automático","erro automático"],
+  "non funziona": ["it does not work","no funciona","não funciona"],
+  "Avvisi sul telefono Nessun telefono iscritto: così gli avvisi non possono arrivare a nessuno.": ["Alerts on your phone No registered phone: so the alerts cannot reach anyone.","Alertas en tu teléfono Ningún teléfono registrado: por lo que las alertas no pueden llegar a nadie.","Alertas no seu telefone Nenhum telefone cadastrado: portanto, os alertas não podem chegar a ninguém."],
+  "nessun invio riuscito": ["no successful sending","ningún envío exitoso","nenhum envio bem-sucedido"],
+  "Avvisi sul telefono": ["Alerts on your phone","Alertas en tu teléfono","Alertas no seu telefone"],
+  "Se qui dice \"ultimo arrivato\" ma sul telefono non vedi niente, gli avvisi sono spenti nelle impostazioni di Android per Chrome o per FUORI.": ["If it says \"newest arrival\" here but you don't see anything on your phone, alerts are turned off in your Android settings for Chrome or OUT.","Si dice \"recién llegado\" aquí pero no ve nada en su teléfono, las alertas están desactivadas en la configuración de Android para Chrome o OUT.","Se estiver escrito \"chegada mais recente\" aqui, mas você não vir nada no seu telefone, os alertas estão desativados nas configurações do Android para Chrome ou OUT."],
+  "Nessun telefono da avvisare.": ["No phone to notify.","No hay teléfono para avisar.","Não há telefone para avisar."],
+  "Non sono riuscita a mandarlo.": ["I couldn't send it.","No pude enviarlo.","Não consegui enviar."],
+  "Segnalazioni Nessuna segnalazione, per ora. Se qualcosa non va, lo vedi qui.": ["Reports No reports, for now. If something is wrong, you see it here.","Informes No hay informes, por ahora. Si algo anda mal, lo verás aquí.","Relatórios Nenhum relatório, por enquanto. Se algo estiver errado, você vê aqui."],
+  "Hai chiesto: torna come prima": ["You asked: go back to how it was before","Tu preguntaste: vuelve a como era antes","Você perguntou: volte a ser como era antes"],
+  "Hai chiesto: prima chiedi a me e aspetta l'ok": ["You asked: ask me first and wait for the ok","Preguntaste: pregúntame primero y espera el ok.","Você perguntou: me pergunte primeiro e espere o ok"],
+  "Hai chiesto: modifica": ["You asked: edit","Preguntaste: editar","Você perguntou: editar"],
+  "posso sistemarlo io": ["I can fix it","puedo arreglarlo","Eu posso consertar isso"],
+  "Cosa succede": ["What happens","Lo que sucede","O que acontece"],
+  "Perché": ["Why","Por qué","Por que"],
+  "Come si risolve": ["How it is solved","Como se soluciona","Como é resolvido"],
+  "Torna come prima": ["It goes back to how it was before","Vuelve a ser como era antes.","Isso volta a ser como era antes"],
+  "Dimmi tu come": ["Tell me how","Dime como","Diga-me como"],
+  "Niente da fare qui.": ["Nothing to do here.","Nada que hacer aquí.","Nada para fazer aqui."],
+  "Ricevuto. Lo leggo io e lo sistemo.": ["Received. I'll read it and fix it.","Recibió. Lo leeré y lo arreglaré.","Recebido. Vou ler e consertar."],
+  "Non sono riuscita a salvare: riprova.": ["I couldn't save: try again.","No pude guardar: inténtalo de nuevo.","Não consegui salvar: tente novamente."],
+  "torna come prima": ["it goes back to how it was before","vuelve a ser como era antes","volta a ser como era antes"],
+  "Copiato. Incollamelo qui in chat e lo faccio.": ["Copied. Paste it here in the chat and I'll do it.","Copiado. Pégalo aquí en el chat y lo haré.","Copiado. Cole aqui no chat que eu faço."],
+  "Non riesco a copiare: dimmi a voce il numero della segnalazione.": ["I can't copy: tell me the report number orally.","No puedo copiar: dime el número del informe oralmente.","Não consigo copiar: diga-me o número do relatório oralmente."],
+  "Scrivi almeno due parole, così capisco.": ["Write at least two words, so I understand.","Escribe al menos dos palabras para que entienda.","Escreva pelo menos duas palavras, para que eu entenda."],
+  "Non riesco a leggere le persone.": ["I can't read people.","No puedo leer a la gente.","Eu não consigo ler as pessoas."],
+  "Ancora nessuno: appena qualcuno entra lo vedi qui.": ["No one yet: as soon as someone enters you see them here.","Nadie todavía: en cuanto alguien entra lo ves aquí.","Ninguém ainda: assim que alguém entra você vê aqui."],
+  "evento cancellato": ["event cancelled","evento cancelado","evento cancelado"],
+  "Ha fatto": ["He did","El lo hizo","Ele fez"],
+  "iscritta/o il": ["registered on","registrado en","registrado em"],
+  "Non riesco a leggere i numeri adesso. Riprova tra poco: se resta così, rientra con la tua mail.": ["I can't read the numbers now. Try again shortly: if it stays like this, come back with your email.","No puedo leer los números ahora. Vuelve a intentarlo en breve: si sigue así, vuelve con tu correo electrónico.","Não consigo ler os números agora. Tente novamente em breve: se continuar assim, volte com seu e-mail."],
+  "Voglio conoscere gente": ["I want to meet people","Quiero conocer gente","Eu quero conhecer pessoas"],
+  "Neoarrivati in città": ["New arrivals in the city","Recién llegados a la ciudad.","Novidades na cidade"],
+  "Qualcosa non è partito. Tocca Ricarica: sistemo tutto da solo.": ["Something didn't go away. Tap Reload: I'll fix everything myself.","Algo no desapareció. Toca Recargar: arreglaré todo yo mismo.","Algo não desapareceu. Toque em Recarregar: eu mesmo consertarei tudo."],
+  "? Nessun nome registrato per questo ricordo.": ["? No name recorded for this memory.","? No hay ningún nombre registrado para esta memoria.","? Nenhum nome registrado para esta memória."],
+  "La foto si sta ancora caricando: aspetta un attimo e poi salva.": ["The photo is still loading: wait a moment and then save.","La foto aún se está cargando: espera un momento y luego guárdala.","A foto ainda está carregando: espere um momento e salve."],
+  "a che fare con questo.": ["to do with this.","que ver con esto.","a ver com isso."],
+  "Nessun evento adesso: puoi crearlo tu.": ["No events now: you can create it yourself.","No hay eventos ahora: puedes crearlo tú mismo.","Nenhum evento agora: você mesmo pode criá-lo."],
+  "eventi da vedere.": ["events to see.","Eventos para ver.","eventos para ver."],
+  "km che hai scelto": ["km you chose","km tu elegiste","km você escolheu"],
+  "Sicurezza Nessun tentativo strano: il tuo profilo si apre solo dal tuo telefono.": ["Security No weird attempts: your profile only opens from your phone.","Seguridad Sin intentos extraños: tu perfil solo se abre desde tu teléfono.","Segurança Sem tentativas estranhas: seu perfil só abre no seu telefone."],
+  "Tentativi di entrare nel tuo account da altri telefoni. Restano qui finché non li guardi tu.": ["Attempts to log into your account from other phones. They stay here until you look at them.","Intenta iniciar sesión en su cuenta desde otros teléfonos. Se quedan aquí hasta que los miras.","Tenta fazer login em sua conta de outros telefones. Eles ficam aqui até você olhar para eles."],
+  "nessun evento": ["no events","sin eventos","nenhum evento"],
+  "sulla mappa": ["on the map","en el mapa","no mapa"],
+  "Niente di nuovo per ora. Quando succede qualcosa — un messaggio nel gruppo, una richiesta, un evento che sta per cominciare — lo trovi qui.": ["Nothing new for now. When something happens — a message in the group, a request, an event that's about to begin — you find it here.","Nada nuevo por ahora. Cuando sucede algo (un mensaje en el grupo, una solicitud, un evento que está por comenzar), lo encontrará aquí.","Nada de novo por enquanto. Quando algo acontece — uma mensagem no grupo, um pedido, um evento que está prestes a começar — você encontra aqui."],
+  "Allarga la zona o togli un interesse: c'è sempre qualcuno che aspetta un ciao. Oppure tocca Ricomincia per rivedere chi hai lasciato passare.": ["Widen the area or remove an interest: someone is always waiting for a hello. Or tap Start over to see again the people you skipped.","Amplía la zona o quita un interés: siempre hay alguien esperando un saludo. O toca Empezar de nuevo para volver a ver a quienes dejaste pasar.","Amplie a zona ou tire um interesse: há sempre alguém à espera de um olá. Ou toque em Recomeçar para rever quem deixou passar."],
+  "Nessun interesse in comune: a volte basta un ciao.": ["No common interests: sometimes a hello is enough.","Sin intereses comunes: a veces un saludo es suficiente.","Sem interesses comuns: às vezes um olá é suficiente."],
+  "Tocca al centro per vedere tutto": ["Tap in the center to see everything","Toca en el centro para ver todo","Toque no centro para ver tudo"],
+  "ai lati per le altre foto": ["on the sides for the other photos","a los lados para las otras fotos","nas laterais para as outras fotos"],
+  "Avete scelto la stessa cosa": ["You chose the same thing","Tu elegiste lo mismo","Você escolheu a mesma coisa"],
+  "Ora create l'evento: l'altra persona lo vede e si iscrive.": ["Now create the event: the other person sees it and signs up.","Ahora crea el evento: la otra persona lo ve y se registra.","Agora crie o evento: a outra pessoa vê e se inscreve."],
+  "Scegli tu per primo: la sua scelta resta segreta finché non scegliete la stessa cosa.": ["You choose first: his choice remains secret until you choose the same thing.","Tú eliges primero: su elección permanece secreta hasta que elijas lo mismo.","Você escolhe primeiro: a escolha dele permanece secreta até que você escolha a mesma coisa."],
+  "Un'idea nata da un match FUORI con": ["An idea born from a match OUT with","Una idea nacida de un partido OUT con","Uma ideia nascida de um jogo OUT com"],
+  "due chiacchiere, niente complicazioni. Scrivete nella chat dell'evento per mettervi d'accordo su ora e posto.": ["a chat, no complications. Write in the event chat to agree on time and place.","una charla, sin complicaciones. Escribe en el chat del evento para acordar hora y lugar.","um bate-papo, sem complicações. Escreva no chat do evento para combinar horário e local."],
+  "Evento pronto: aggiungi luogo e ora.": ["Event ready: add location and time.","Evento listo: agregue ubicación y hora.","Evento pronto: adicione local e horário."],
+  "è già invitata.": ["she's already invited.","ella ya está invitada.","ela já está convidada."],
+  "Carico i match…": ["I load the matches…","Cargo los partidos...","Eu carrego os fósforos…"],
+  "💛 Ancora nessun match Quando un ciao è reciproco, lo trovi qui.": ["💛 No match yet When a hello is mutual, you find it here.","💛 Aún no hay coincidencias. Cuando un saludo es mutuo, lo encuentras aquí.","💛 Ainda sem correspondência. Quando um alô é mútuo, você encontra aqui."],
+  "Non riesco a caricare i match. Riprova.": ["I can't load matches. Try again.","No puedo cargar coincidencias. Intentar otra vez.","Não consigo carregar correspondências. Tente novamente."],
+  "giorni di fila": ["days in a row","días seguidos","dias seguidos"],
+  "Sei salito al livello": ["You've leveled up","Has subido de nivel","Você subiu de nível"],
+  "💬 Ancora nessuna chat Quando fai match, qui trovi la conversazione con l'altra persona. Tocca Persone per cominciare.": ["💬 No chat yet When you match, here you find the conversation with the other person. Tap People to get started.","💬 Aún no hay chat Cuando coincides, aquí encuentras la conversación con la otra persona. Toca Personas para comenzar.","💬 Ainda sem chat. Quando você dá match, aqui você encontra a conversa com a outra pessoa. Toque em Pessoas para começar."],
+  "Continua a dire ciao: quando è reciproco diventa un match.": ["Keep saying hello: when it's mutual it becomes a match.","Sigue saludando: cuando es mutuo se convierte en una unión.","Continue dizendo olá: quando é mútuo, torna-se compatível."],
+  "✨ I suoi hobby": ["✨ His hobbies","✨Sus aficiones","✨ Seus hobbies"],
+  "Carico le persone…": ["I load people…","Cargo gente...","Eu carrego pessoas…"],
+  "👀 Nessuno scartato Le persone che lasci passare finiscono qui: puoi tornare a decidere quando vuoi.": ["👀 No one discarded The people you let pass end up here: you can decide again whenever you want.","👀 Nadie descarta. Las personas que dejaste pasar acaban aquí: puedes volver a decidir cuando quieras.","👀Ninguém descartou As pessoas que você deixou passar acabam aqui: você pode decidir novamente quando quiser."],
+  "Non riesco a caricare gli scartati. Riprova tra poco.": ["I can't load the discarded ones. Please try again soon.","No puedo cargar los descartados. Inténtelo de nuevo pronto.","Não consigo carregar os descartados. Por favor, tente novamente em breve."],
+  "Puoi scegliere fino a": ["You can choose up to","Puedes elegir hasta","Você pode escolher até"],
+  "Serve la mail con cui ti sei registrato.": ["You need the email you registered with.","Necesitas el correo electrónico con el que te registraste.","Você precisa do e-mail com o qual se registrou."],
+  "Il codice ha sei cifre.": ["The code has six digits.","El código tiene seis dígitos.","O código tem seis dígitos."],
+  "Nessun codice da confermare. Richiedine uno nuovo.": ["No code to confirm. Request a new one.","No hay código para confirmar. Solicite uno nuevo.","Nenhum código para confirmar. Solicite um novo."],
+  "Serve una foto (o un video breve) da pubblicare.": ["You need a photo (or short video) to post.","Necesitas una foto (o un video corto) para publicar.","Você precisa de uma foto (ou vídeo curto) para postar."],
+  "La foto è troppo grande: scegline una più leggera.": ["The photo is too large: choose a lighter one.","La foto es demasiado grande: elige una más clara.","A foto é muito grande: escolha uma mais clara."],
+  "Scrivi qualcosa da commentare.": ["Write something to comment on.","Escribe algo para comentar.","Escreva algo para comentar."],
+  "La foto è troppo grande (max 400 KB).": ["The photo is too large (max 400 KB).","La foto es demasiado grande (máximo 400 KB).","A foto é muito grande (máximo de 400 KB)."],
+  "Serve il telefono.": ["You need the phone.","Necesitas el teléfono.","Você precisa do telefone."],
+  "Prima metti la tua foto nel profilo.": ["First put your photo in the profile.","Primero pon tu foto en el perfil.","Primeiro coloque sua foto no perfil."],
+  "Prima verifica il viso: poi puoi caricare le foto degli eventi.": ["First check your face: then you can upload photos of the events.","Primero revisa tu rostro: luego podrás subir fotos de los eventos.","Primeiro verifique seu rosto: depois você poderá fazer upload de fotos dos eventos."],
+  "Il selfie è troppo grande.": ["The selfie is too big.","La selfie es demasiado grande.","A selfie é muito grande."],
+  "Scrivi il tuo nome.": ["Write your name.","Escribe tu nombre.","Escreva seu nome."],
+  "Serve un numero di telefono valido.": ["A valid phone number is required.","Se requiere un número de teléfono válido.","É necessário um número de telefone válido."],
+  "Serve un'età tra 18 e 99 anni.": ["It serves an age between 18 and 99 years.","Atiende una edad entre 18 y 99 años.","Atende idades entre 18 e 99 anos."],
+  "La password deve avere almeno 8 caratteri.": ["The password must have at least 8 characters.","La contraseña debe tener al menos 8 caracteres.","A senha deve ter pelo menos 8 caracteres."],
+  "Il titolo deve avere tra 3 e 90 caratteri.": ["The title must be between 3 and 90 characters.","El título debe tener entre 3 y 90 caracteres.","O título deve ter entre 3 e 90 caracteres."],
+  "La fascia d'età deve avere almeno un anno di spazio: allarga i pallini.": ["The age group must have at least one year of space: widen the dots.","El grupo de edad debe tener al menos un año de espacio: ampliar los puntos.","A faixa etária deve ter pelo menos um ano de espaço: alargue os pontos."],
+  "Questo indirizzo non risulta in Sicilia. Se è in Sicilia, scrivi anche il paese: per esempio «Via Roma 5, Noto».": ["This address is not in Sicily. If it is in Sicily, also write the town: for example «Via Roma 5, Noto».","Esta dirección no está en Sicilia. Si está en Sicilia, escribe también la localidad: por ejemplo «Via Roma 5, Noto».","Este endereço não está na Sicília. Se for na Sicília, escreva também a localidade: por exemplo «Via Roma 5, Noto»."],
+  "Il titolo deve avere tra 3 e 80 caratteri.": ["The title must be between 3 and 80 characters.","El título debe tener entre 3 y 80 caracteres.","O título deve ter entre 3 e 80 caracteres."],
+  "Serve un posto.": ["We need a place.","Necesitamos un lugar.","Precisamos de um lugar."],
+  "Serve il tuo nome.": ["Your name is needed.","Tu nombre es necesario.","Seu nome é necessário."],
+  "La data è nel passato.": ["The date is in the past.","La fecha ya pasó.","A data está no passado."],
+  "Puoi creare eventi entro due mesi.": ["You can create events within two months.","Puedes crear eventos en un plazo de dos meses.","Você pode criar eventos dentro de dois meses."],
+  "I posti devono essere tra 2 e 500.": ["Seats must be between 2 and 500.","Los asientos deben tener entre 2 y 500.","Os assentos devem ter entre 2 e 500."],
+  "Scrivi almeno una frase.": ["Write at least one sentence.","Escribe al menos una oración.","Escreva pelo menos uma frase."],
+  "Scrivi qualcosa.": ["Write something.","Escribe algo.","Escreva algo."],
+  "Scrivi una domanda.": ["Write a question.","Escribe una pregunta.","Escreva uma pergunta."],
+  "Cosa cancello?": ["What do I delete?","¿Qué elimino?","O que eu excluo?"],
+  "Cosa vuoi fare?": ["What do you want to do?","¿Qué es lo que quieres hacer?","O que você quer fazer?"],
+  "niente da cambiare": ["nothing to change","nada que cambiar","nada para mudar"],
+  "Solo il padrone.": ["Only the master.","Sólo el maestro.","Somente o mestre."],
+  "Nessun avviso attivo per questa mail. Attivali prima.": ["No active alerts for this email. Activate them first.","No hay alertas activas para este correo electrónico. Actívalos primero.","Nenhum alerta ativo para este e-mail. Ative-os primeiro."],
+  "Aspetta un minuto prima di chiedere un altro codice.": ["Wait a minute before asking for another code.","Espere un minuto antes de solicitar otro código.","Espere um minuto antes de pedir outro código."],
+  "Profilo non trovato.": ["Profile not found.","Perfil no encontrado.","Perfil não encontrado."],
+  "Prima entra: ci vuole un attimo.": ["Enter first: it takes a moment.","Ingrese primero: toma un momento.","Entre primeiro: leva um momento."],
+  "Prima entra: serve un attimo.": ["Come in first: it takes a moment.","Entra primero: lleva un momento.","Entre primeiro: leva um momento."],
+  "Hai pubblicato troppo in fretta. Riprova tra un po'.": ["You posted too quickly. Please try again in a bit.","Publicaste demasiado rápido. Por favor, inténtalo de nuevo en un momento.","Você postou muito rápido. Por favor, tente novamente daqui a pouco."],
+  "Questo post non c'è più.": ["This post no longer exists.","Esta publicación ya no existe.","Esta postagem não existe mais."],
+  "Questo post non è tuo.": ["This post is not yours.","Esta publicación no es tuya.","Esta postagem não é sua."],
+  "Troppi commenti in poco tempo. Riprova più tardi.": ["Too many comments in a short time. Please try again later.","Demasiados comentarios en poco tiempo. Inténtelo de nuevo más tarde.","Muitos comentários em pouco tempo. Por favor, tente novamente mais tarde."],
+  "In questa foto non c'è il viso di una persona vera. Disegni, anime, avatar e illustrazioni non vanno bene: serve una foto scattata a te, con la faccia scoperta e senza filtri.": ["There is no real person's face in this photo. Drawings, anime, avatars and illustrations are not good: you need a photo taken of you, with your face uncovered and without filters.","No hay ningún rostro de persona real en esta foto. Los dibujos, animes, avatares e ilustraciones no son buenos: necesitas una foto tuya, con el rostro descubierto y sin filtros.","Não há rosto de pessoa real nesta foto. Desenhos, animes, avatares e ilustrações não servem: é preciso tirar uma foto sua, com o rosto descoberto e sem filtros."],
+  "In questa foto ci sono più persone. Per il profilo serve una foto con solo il tuo viso.": ["There are more people in this photo. For the profile you need a photo with only your face.","Hay más personas en esta foto. Para el perfil necesitas una foto solo con tu cara.","Há mais pessoas nesta foto. Para o perfil você precisa de uma foto apenas com o seu rosto."],
+  "Questa foto è già usata da un altro profilo. Serve una tua foto vera: se è la stessa persona, entra con quel profilo.": ["This photo is already used by another profile. You need a real photo of yourself: if it's the same person, enter with that profile.","Esta foto ya está siendo utilizada por otro perfil. Necesitas una foto real tuya: si es la misma persona, entra con ese perfil.","Esta foto já é usada por outro perfil. Você precisa de uma foto real sua: se for a mesma pessoa, entre com esse perfil."],
+  "Nel selfie non c'è il viso di una persona vera. Serve una foto dal vivo di te: niente disegni, anime o immagini prese da internet.": ["There is no real person's face in the selfie. You need a live photo of yourself: no drawings, anime or images taken from the internet.","No hay ningún rostro de persona real en la selfie. Necesitas una foto tuya en vivo: nada de dibujos, anime o imágenes tomadas de Internet.","Não há rosto de pessoa real na selfie. Você precisa de uma foto sua ao vivo: nada de desenhos, animes ou imagens tiradas da internet."],
+  "Prima metti la foto profilo, poi il selfie: li confronto tra loro.": ["First put the profile photo, then the selfie: I compare them with each other.","Primero pongo la foto de perfil, luego el selfie: las comparo entre sí.","Primeiro coloco a foto do perfil, depois a selfie: comparo uma com a outra."],
+  "Nel selfie ci sono più persone. Fallo da solo, con la tua faccia in primo piano.": ["There are more people in the selfie. Do it alone, with your face in the foreground.","Hay más personas en la selfie. Hazlo solo, con tu cara en primer plano.","Há mais pessoas na selfie. Faça isso sozinho, com o rosto em primeiro plano."],
+  "Questo selfie non sembra la stessa persona della foto profilo. Mettiti in faccia, con luce davanti e senza filtri, e riprova: se la foto profilo è vecchia o poco chiara, cambiala prima e poi rifai il selfie.": ["This selfie doesn't look like the same person as the profile photo. Get in your face, with light in front and without filters, and try again: if the profile photo is old or unclear, change it first and then take the selfie again.","Esta selfie no parece la misma persona que la foto de perfil. Ponte de frente, con luz delante y sin filtros, y vuelve a intentarlo: si la foto de perfil es antigua o poco clara, cámbiala primero y luego vuelve a tomarte el selfie.","Esta selfie não parece ser a mesma pessoa da foto do perfil. Fique de frente, com luz na frente e sem filtros, e tente novamente: se a foto do perfil for antiga ou pouco nítida, troque primeiro e depois tire a selfie novamente."],
+  "Questa mail è già registrata. Entra con la password.": ["This email is already registered. Log in with your password.","Este correo electrónico ya está registrado. Inicie sesión con su contraseña.","Este e-mail já está registado. Faça login com sua senha."],
+  "Si giudica solo un evento a cui hai partecipato.": ["You only judge an event you participated in.","Sólo juzgas un evento en el que participaste.","Você apenas julga um evento do qual participou."],
+  "Solo chi ha creato il ricordo o chi amministra può modificarlo.": ["Only those who created the memory or those who administer it can modify it.","Sólo quienes crearon la memoria o quienes la administran pueden modificarla.","Somente quem criou a memória ou quem a administra pode modificá-la."],
+  "Serve un profilo per apparire sulla mappa.": ["You need a profile to appear on the map.","Necesitas un perfil para aparecer en el mapa.","Você precisa de um perfil para aparecer no mapa."],
+  "Prima entra nella lista: serve un attimo.": ["Get on the list first: it takes a moment.","Inscríbase primero en la lista: lleva un momento.","Entre na lista primeiro: leva um momento."],
+  "Prima carica la foto profilo, poi verifica il viso: servono tutte e due per organizzare un evento.": ["First upload your profile photo, then check your face: you need both to organize an event.","Primero sube tu foto de perfil, luego revisa tu cara: necesitas ambas para organizar un evento.","Primeiro carregue a foto do seu perfil e depois verifique o seu rosto: você precisa de ambos para organizar um evento."],
+  "La foto c'è, manca la verifica del viso: senza non si organizzano eventi. Si fa dal profilo in due minuti, con un selfie.": ["The photo is there, the face verification is missing: without it we cannot organize events. It can be done from your profile in two minutes, with a selfie.","La foto está ahí, falta la verificación facial: sin ella no podemos organizar eventos. Se puede hacer desde tu perfil en dos minutos, con un selfie.","A foto está aí, falta a verificação facial: sem ela não podemos organizar eventos. Isso pode ser feito a partir do seu perfil em dois minutos, com uma selfie."],
+  "Hai creato troppi eventi nell'ultima ora. Riprova più tardi.": ["You have created too many events in the last hour. Please try again later.","Has creado demasiados eventos en la última hora. Inténtelo de nuevo más tarde.","Você criou muitos eventos na última hora. Por favor, tente novamente mais tarde."],
+  "Evento non trovato.": ["Event not found.","Evento no encontrado.","Evento não encontrado."],
+  "Questo evento è finito.": ["This event is over.","Este evento ha terminado.","Este evento acabou."],
+  "L'ultimo giorno deve venire dopo il primo.": ["The last day must come after the first.","El último día debe venir después del primero.","O último dia deve vir depois do primeiro."],
+  "Un evento può durare al massimo tre mesi.": ["An event can last a maximum of three months.","Un evento puede durar un máximo de tres meses.","Um evento pode durar no máximo três meses."],
+  "Scegli almeno due giorni, oppure torna a \"un giorno solo\".": ["Choose at least two days, or go back to \"just one day\".","Elija al menos dos días o vuelva a \"solo un día\".","Escolha pelo menos dois dias ou volte para “apenas um dia”."],
+  "Scegli il giorno della settimana.": ["Choose the day of the week.","Elige el día de la semana.","Escolha o dia da semana."],
+  "Un evento settimanale può andare avanti al massimo un anno.": ["A weekly event can last up to a year.","Un evento semanal puede durar hasta un año.","Um evento semanal pode durar até um ano."],
+  "Prima entra nella lista: ci vogliono trenta secondi.": ["First enter the list: it takes thirty seconds.","Primero ingrese a la lista: demora treinta segundos.","Primeiro entre na lista: leva trinta segundos."],
+  "Prima carica la foto profilo, poi verifica il viso: servono tutte e due per partecipare.": ["First upload your profile photo, then check your face: you need both to participate.","Primero sube tu foto de perfil, luego revisa tu cara: necesitas ambas para participar.","Primeiro carregue sua foto de perfil e depois verifique seu rosto: você precisa de ambos para participar."],
+  "La foto c'è, manca la verifica del viso: senza non si partecipa. Si fa dal profilo in due minuti, con un selfie.": ["The photo is there, the face verification is missing: without it you cannot participate. It can be done from your profile in two minutes, with a selfie.","La foto está ahí, falta la verificación facial: sin ella no se puede participar. Se puede hacer desde tu perfil en dos minutos, con un selfie.","A foto está aí, falta a verificação facial: sem ela você não pode participar. Isso pode ser feito a partir do seu perfil em dois minutos, com uma selfie."],
+  "Questo evento è privato: si entra con l'invito di chi organizza, oppure chiedendo di partecipare.": ["This event is private: you enter with the invitation of the organizer, or by asking to participate.","Este evento es privado: se ingresa con la invitación del organizador, o solicitando participar.","Este evento é privado: você entra a convite do organizador, ou pedindo para participar."],
+  "Posti finiti. La prossima volta.": ["Finished places. Next time.","Lugares terminados. La próxima vez.","Lugares acabados. Próxima vez."],
+  "Questa persona non ha la foto profilo: non può entrare. Puoi rifiutarla, o chiederle di caricare la foto e verificare il viso.": ["This person does not have a profile photo: he cannot enter. You can decline her, or ask her to upload the photo and verify her face.","Esta persona no tiene foto de perfil: no puede entrar. Puedes rechazarla o pedirle que suba la foto y verifique su rostro.","Esta pessoa não tem foto de perfil: ela não pode entrar. Você pode recusá-la ou pedir que ela carregue a foto e verifique seu rosto."],
+  "Questa persona non ha verificato il viso: per entrare servono foto e verifica. Puoi rifiutarla, o chiederle di farla e riprovare.": ["This person has not verified their face: photo and verification are required to enter. You can refuse it, or ask it to do it and try again.","Esta persona no ha verificado su rostro: se requiere foto y verificación para ingresar. Puedes rechazarlo o pedirle que lo haga e intentarlo de nuevo.","Esta pessoa não verificou seu rosto: é necessária foto e verificação para entrar. Você pode recusar ou pedir para fazer isso e tentar novamente."],
+  "Questo evento non è tuo.": ["This event is not yours.","Este evento no es tuyo.","Este evento não é seu."],
+  "Scrivi perché annulli l'evento: lo leggono tutti gli iscritti.": ["Write why you are canceling the event: all members read it.","Escribe por qué cancelas el evento: todos los miembros lo leen.","Escreva por que você está cancelando o evento: todos os membros leem."],
+  "Ne hai già dette tante. Riprova tra un po'.": ["You've already said a lot. Please try again in a bit.","Ya has dicho mucho. Por favor, inténtalo de nuevo en un momento.","Você já disse muito. Por favor, tente novamente daqui a pouco."],
+  "Questa parte è solo dell'amministratore.": ["This part is for the administrator only.","Esta parte es sólo para el administrador.","Esta parte é apenas para o administrador."],
+  "Non sono riuscito a trascrivere. Riprova o scrivi.": ["I couldn't transcribe. Try again or write.","No pude transcribir. Inténtalo de nuevo o escribe.","Não consegui transcrever. Tente novamente ou escreva."],
+  "Solo chi partecipa può scrivere.": ["Only those who participate can write.","Sólo podrán escribir quienes participen.","Somente quem participa pode escrever."],
+  "Solo chi partecipa può leggere la chat.": ["Only those who participate can read the chat.","Sólo quienes participan pueden leer el chat.","Somente quem participa pode ler o chat."],
+  "Solo chi partecipa può reagire.": ["Only those who participate can react.","Sólo quienes participan pueden reaccionar.","Somente quem participa pode reagir."],
+  "Un attimo tra un messaggio e l'altro.": ["A moment between one message and another.","Un momento entre un mensaje y otro.","Um momento entre uma mensagem e outra."],
+  "Mi manca il giorno giusto: dimmi la data e l'ora.": ["I'm missing the right day: tell me the date and time.","Me falta el día correcto: dime la fecha y la hora.","Estou perdendo o dia certo: diga-me a data e a hora."],
+  "Mi mancano il titolo o il posto: dimmeli e lo creo subito.": ["I'm missing a title or position: tell me and I'll create it right away.","Me falta un título o puesto: dímelo y lo crearé enseguida.","Estou faltando um título ou cargo: diga-me e eu crio imediatamente."],
+  "Non trovo eventi tuoi da invitare: dimmi il titolo giusto, o crealo prima.": ["I can't find your events to invite: tell me the right title, or create it first.","No encuentro tus eventos para invitar: dime el título correcto o créalo primero.","Não consigo encontrar seus eventos para convidar: diga-me o título certo ou crie-o primeiro."],
+  "L'iscrizione devi farla tu: apri l'evento e tocca «Partecipo». Io non posso premere quei pulsanti al posto tuo.": ["You have to register: open the event and tap \"I'm taking part\". I can't push those buttons for you.","Tienes que registrarte: abre el evento y toca \"Estoy participando\". No puedo presionar esos botones por ti.","É preciso se cadastrar: abra o evento e toque em “Estou participando”. Não posso apertar esses botões por você."],
+  "Dimmi a quale evento vuoi andare.": ["Tell me what event you want to go to.","Dime a qué evento quieres ir.","Me conta em qual evento você quer ir."],
+  "Non trovo un evento con questo nome. Dimmi il titolo esatto.": ["I can't find an event with this name. Tell me the exact title.","No puedo encontrar un evento con este nombre. Dime el título exacto.","Não consigo encontrar um evento com este nome. Diga-me o título exato."],
+  "Questa cosa non la so fare.": ["I don't know how to do this.","No sé cómo hacer esto.","Eu não sei como fazer isso."],
+  "Persona non trovata.": ["Person not found.","Persona no encontrada.","Pessoa não encontrada."],
+  "Prima fate match.": ["Match first.","Partido primero.","Combine primeiro."],
+  "La chat si apre dopo il match.": ["The chat opens after the match.","El chat se abre después del partido.","O chat abre após a partida."],
+  "Partecipa all'evento": ["Join the event","Participa en el evento","Participe no evento"],
+  "Stai a casa: il link per entrare lo ricevi qui dopo l'iscrizione.": ["Stay home: you get the link to join here after signing up.","Quédate en casa: aquí recibes el enlace para entrar después de inscribirte.","Fique em casa: recebe aqui o link para entrar depois da inscrição."],
+  "Senza foto non può entrare: può solo essere rifiutata.": ["Without a photo they can't join: the request can only be declined.","Sin foto no puede entrar: solo puede ser rechazada.","Sem foto não pode entrar: só pode ser recusada."],
+  "Le persone che lasci passare finiscono qui: puoi tornare a decidere quando vuoi.": ["People you skip end up here: you can decide again whenever you want.","Las personas que dejas pasar acaban aquí: puedes volver a decidir cuando quieras.","As pessoas que deixa passar ficam aqui: pode voltar a decidir quando quiser."],
+  "link visibile ai partecipanti": ["link visible to participants","enlace visible para los participantes","link visível para os participantes"],
+  "Astrologia": ["Astrology","Astrología","Astrologia"],
+  "Tarocchi": ["Tarot","Tarot","Tarot"],
+  "Meditazione": ["Meditation","Meditación","Meditação"],
+  "Mindfulness": ["Mindfulness","Mindfulness","Mindfulness"],
+  "Sauna": ["Sauna","Sauna","Sauna"],
+  "Skincare": ["Skincare","Skincare","Skincare"],
+  "Spa": ["Spa","Spa","Spa"],
+  "Yoga": ["Yoga","Yoga","Ioga"],
+  "Cibo": ["Food","Comida","Comida"],
+  "Brunch": ["Brunch","Brunch","Brunch"],
+  "Enogastronomia": ["Food and wine","Comida y vino","Comida e vinho"],
+  "Sushi": ["Sushi","Sushi","Sushi"],
+  "BBQ": ["BBQ","Barbacoa","Churrasco"],
+  "Pho": ["Pho","Pho","Pho"],
+  "Gelato": ["Ice cream","Helado","Gelado"],
+  "Ramen": ["Ramen","Ramen","Ramen"],
+  "Cocktail": ["Cocktail","Cóctel","Coquetel"],
+  "Dolci": ["Sweets","Dulces","Doces"],
+  "Mocktail": ["Mocktails","Cócteles sin alcohol","Coquetéis sem álcool"],
+  "Freelancer": ["Freelancers","Autónomos","Freelancers"],
+  "Tatuaggi": ["Tattoos","Tatuajes","Tatuagens"],
+  "Arte": ["Art","Arte","Arte"],
+  "Ballare": ["Dancing","Bailar","Dançar"],
+  "Poesia": ["Poetry","Poesía","Poesia"],
+  "Sneakers": ["Sneakers","Zapatillas","Ténis"],
+  "Upcycling": ["Upcycling","Reciclaje","Reciclagem"],
+  "Coro": ["Choir","Coro","Coro"],
+  "Cosplay": ["Cosplay","Cosplay","Cosplay"],
+  "Disegnare": ["Drawing","Dibujar","Desenhar"],
+  "Imprenditoria": ["Entrepreneurship","Emprendimiento","Empreendedorismo"],
+  "Investimenti": ["Investing","Inversiones","Investimentos"],
+  "Letteratura": ["Literature","Literatura","Literatura"],
+  "NFT": ["NFT","NFT","NFT"],
+  "Pittura": ["Painting","Pintura","Pintura"],
+  "Cantare": ["Singing","Cantar","Cantar"],
+  "Scrittura": ["Writing","Escritura","Escrita"],
+  "Fotografia": ["Photography","Fotografía","Fotografia"],
+  "Moda": ["Fashion","Moda","Moda"],
+  "Blogging": ["Blogging","Blogging","Blogging"],
+  "Fandom": ["Fandom","Fandom","Fandom"],
+  "NBA": ["NBA","NBA","NBA"],
+  "MLB": ["MLB","MLB","MLB"],
+  "Manga": ["Manga","Manga","Mangá"],
+  "Marvel": ["Marvel","Marvel","Marvel"],
+  "Disney": ["Disney","Disney","Disney"],
+  "Comic-con": ["Comic-Con","Comic-Con","Comic-Con"],
+  "Gaming": ["Gaming","Gaming","Gaming"],
+  "Esport": ["Esports","Esports","Esports"],
+  "Atari": ["Atari","Atari","Atari"],
+  "Fortnite": ["Fortnite","Fortnite","Fortnite"],
+  "Nintendo": ["Nintendo","Nintendo","Nintendo"],
+  "Playstation": ["PlayStation","PlayStation","PlayStation"],
+  "Roblox": ["Roblox","Roblox","Roblox"],
+  "Xbox": ["Xbox","Xbox","Xbox"],
+  "J-Pop": ["J-Pop","Pop japonés","J-Pop"],
+  "Grime": ["Grime","Grime","Grime"],
+  "Reggaeton": ["Reggaeton","Reguetón","Reggaeton"],
+  "K-Pop": ["K-Pop","K-pop","K-Pop"],
+  "Opera": ["Opera","Ópera","Ópera"],
+  "EDM": ["EDM","EDM","EDM"],
+  "Jazz": ["Jazz","Jazz","Jazz"],
+  "Techno": ["Techno","Techno","Techno"],
+  "Vela": ["Sailing","Vela","Vela"],
+  "Sci": ["Skiing","Esquí","Esqui"],
+  "Snowboarding": ["Snowboarding","Snowboard","Snowboard"],
+  "Passeggiate": ["Walks","Paseos","Passeios"],
+  "Tuffi": ["Dives","Inmersiones","Mergulhos"],
+  "Canottaggio": ["Rowing","Remo","Remo"],
+  "Natura": ["Nature","Naturaleza","Natureza"],
+  "Surf": ["Surf","Surf","Surf"],
+  "Couchsurfing": ["Couchsurfing","Couchsurfing","Couchsurfing"],
+  "Backpacking": ["Backpacking","Mochilero","Mochilão"],
+  "Montagna": ["Mountain","Montaña","Montanha"],
+  "Parapendio": ["Paragliding","Parapente","Parapente"],
+  "Picnic": ["Picnic","Pícnic","Piquenique"],
+  "Viaggiare": ["Travelling","Viajar","Viajar"],
+  "Campeggio": ["Camping","Camping","Campismo"],
+  "Pesca": ["Fishing","Pesca","Pesca"],
+  "Trekking": ["Trekking","Senderismo","Trekking"],
+  "Quiz": ["Quiz","Prueba","Questionário"],
+  "Cucina": ["Cooking","Cocina","Cozinha"],
+  "Giardinaggio": ["Gardening","Jardinería","Jardinagem"],
+  "Leggere": ["Reading","Leer","Ler"],
+  "Pasticceria": ["Pastry shop","Pastelería","Confeitaria"],
+  "Podcast": ["Podcast","Podcast","Podcast"],
+  "Vlogging": ["Vlogging","Vlogging","Vlogging"],
+  "Meme": ["Memes","Meme","Meme"],
+  "Metaverso": ["Metaverse","Metaverso","Metaverso"],
+  "Pinterest": ["Pinterest","Pinterest","Pinterest"],
+  "SoundCloud": ["SoundCloud","SoundCloud","SoundCloud"],
+  "Spotify": ["Spotify","Spotify","Spotify"],
+  "TikTok": ["TikTok","TikTok","TikTok"],
+  "Twitch": ["Twitch","Twitch","Twitch"],
+  "YouTube": ["YouTube","YouTube","YouTube"],
+  "Instagram": ["Instagram","Instagram","Instagram"],
+  "Netflix": ["Netflix","Netflix","Netflix"],
+  "X": ["X","X","X"],
+  "Motorsport": ["Motorsports","Deportes de motor","Esportes motorizados"],
+  "Crossfit": ["Crossfit","Crossfit","Crossfit"],
+  "Atletica": ["Athletics","Atletismo","Atletismo"],
+  "Calcio": ["Football","Fútbol","Futebol"],
+  "Cricket": ["Cricket","Críquet","Críquete"],
+  "Football": ["Football","Fútbol americano","Futebol"],
+  "Badminton": ["Badminton","Bádminton","Badminton"],
+  "Boxe": ["Boxing","Boxeo","Boxe"],
+  "Rugby": ["Rugby","Rugby","Rugby"],
+  "Pallacanestro": ["Basketball","Baloncesto","Basquetebol"],
+  "Tennis": ["Tennis","Tenis","Ténis"],
+  "Baseball": ["Baseball","Béisbol","Beisebol"],
+  "Cheerleading": ["Cheerleading","Cheerleading","Cheerleading"],
+  "Equitazione": ["Equitation","Equitación","Equitação"],
+  "Palestra": ["Gym","Gimnasio","Ginásio"],
+  "Ginnastica": ["Gymnastics","Gimnasia","Ginástica"],
+  "Hockey": ["Hockey","Hockey","Hóquei"],
+  "Jogging": ["Jogging","Correr","Corrida"],
+  "Maratona": ["Marathon","Maratón","Maratona"],
+  "Padel": ["Padel","Pádel","Padel"],
+  "Pilates": ["Pilates","Pilates","Pilates"],
+  "Skateboard": ["Skateboard","Skateboard","Skateboard"],
+  "Pallavolo": ["Volleyball","Voleibol","Voleibol"],
+  "Wrestling": ["Wrestling","Wrestling","Wrestling"],
+  "Passeggiare": ["Stroll","Paseo","Passeio"],
+  "Corsa": ["Running","Carrera","Corrida"],
+  "Nuoto": ["Swimming","Natación","Natação"],
+  "Ciclismo": ["Cycling","Ciclismo","Ciclismo"],
+  "Pattinaggio": ["Skating","Patinaje","Patinação"],
+  "Arrampicata": ["Climbing","Escalada","Escalada"],
+  "Bollywood": ["Bollywood","Bollywood","Bollywood"],
+  "Sci-Fi": ["Sci-Fi","Ciencia ficción","Ficção científica"],
+  "Commedia": ["Comedy","Comedia","Comédia"],
+  "Anime": ["Anime","Anime","Anime"],
+  "Polizieschi": ["Crime stories","Historias de crímenes","Histórias de crime"],
+  "Documentari": ["Documentaries","Documentales","Documentários"],
+  "Thriller": ["Thriller","Thriller","Thriller"],
+  "Film": ["Movies","Cine","Filmes"],
+  "Festival": ["Festival","Festival","Festival"],
+  "Mostre": ["Exhibitions","Exposiciones","Exposições"],
+  "Discoteca": ["Nightclub","Club nocturno","Boate"],
+  "Moto": ["Motorcycle","Motocicleta","Motocicleta"],
+  "Musei": ["Museums","Museos","Museus"],
+  "Bar": ["Bar","Bar","Bar"],
+  "Rave": ["Rave","Rave","Rave"],
+  "Party": ["Party","Fiesta","Festa"],
+  "Shopping": ["Shopping","Compras","Compras"],
+  "Cabaret": ["Cabaret","Cabaret","Cabaré"],
+  "Macchine": ["Cars","Coches","Carros"],
+  "Pub": ["Pub","Pub","Pub"],
+  "Teatro": ["Theater","Teatro","Teatro"],
+  "Aperitivo": ["Aperitif","Aperitivo","Aperitivo"],
+  "Bowling": ["Bowling","Bolos","Boliche"],
+  "Shisha": ["Shisha","Shisha","Narguilé"],
+  "Karaoke": ["Karaoke","Karaoke","Karaokê"],
+  "Musical": ["Musical","Musical","Musical"],
+  "Concerti": ["Concerts","Conciertos","Concertos"],
+  "Volontariato": ["Volunteering","Voluntariado","Voluntariado"],
+  "Ambientalismo": ["Environmentalism","Ambientalismo","Ambientalismo"],
+  "Attivismo": ["Activism","Activismo","Ativismo"],
+  "Femminismo": ["Feminism","Feminismo","Feminismo"],
+  "Pride": ["Pride","Orgullo","Orgulho"],
+  "Pop": ["Pop","Pop","Pop"],
+  "Rock": ["Rock","Rock","Rock"],
+  "Rap": ["Rap","Rap","Rap"],
+  "Trap": ["Trap","Trap","Trap"],
+  "House": ["House","House","House"],
+  "Blues": ["Blues","Blues","Blues"],
+  "Soul": ["Soul","Soul","Soul"],
+  "Funk": ["Funk","Funk","Funk"],
+  "Disco": ["Disco","Disco","Disco"],
+  "Salsa": ["Salsa","Salsa","Salsa"],
+  "Bachata": ["Bachata","Bachata","Bachata"],
+  "Metal": ["Metal","Metal","Metal"],
+  "Punk": ["Punk","Punk","Punk"],
+  "Indie": ["Indie","Indie","Indie"],
+  "Alternative": ["Alternative","Alternativo","Alternativo"],
+  "Classica": ["Classical","Clásica","Clássica"],
+  "Folk": ["Folk","Folk","Folk"],
+  "Country": ["Country","Country","Country"],
+  "Gospel": ["Gospel","Gospel","Gospel"],
+  "Britpop": ["Britpop","Pop británico","Pop Britânico"],
+  "Elettronica": ["Electronic","Electrónica","Eletrónica"],
+  "Lo-fi": ["Lo-fi","Lo-fi","Lo-fi"],
+  "Ambient": ["Ambient","Ambient","Ambient"],
+  "Swing": ["Swing","Swing","Swing"],
+  "Tango": ["Tango","Tango","Tango"],
+  "Cantautorato": ["Singer-songwriter","Cantautor","Cantor-compositor"],
+  "Italiano": ["Italian","Italiano","Italiano"],
+  "Inglese": ["English","Inglés","Inglês"],
+  "Francese": ["French","Francés","Francês"],
+  "Spagnolo": ["Spanish","Español","Espanhol"],
+  "Tedesco": ["German","Alemán","Alemão"],
+  "Portoghese": ["Portuguese","Portugués","Português"],
+  "Arabo": ["Arabic","Árabe","Árabe"],
+  "Cinese": ["Chinese","Chino","Chinês"],
+  "Giapponese": ["Japanese","Japonés","Japonês"],
+  "Coreano": ["Korean","Coreano","Coreano"],
+  "Russo": ["Russian","Ruso","Russo"],
+  "Olandese": ["Dutch","Neerlandés","Neerlandês"],
+  "Polacco": ["Polish","Polaco","Polaco"],
+  "Rumeno": ["Romanian","Rumano","Romeno"],
+  "Albanese": ["Albanian","Albanés","Albanês"],
+  "Turco": ["Turkish","Turco","Turco"],
+  "Greco": ["Greek","Griego","Grego"],
+  "Hindi": ["Hindi","Hindi","Hindi"],
+  "Ucraino": ["Ukrainian","Ucraniano","Ucraniano"],
+};
+if (typeof T702 === "object" && T702) Object.assign(T702, T710);

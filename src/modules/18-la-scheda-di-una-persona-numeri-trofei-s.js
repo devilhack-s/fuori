@@ -32,7 +32,7 @@ async function caricaExtraPersona(p) {
         photo: s.photo || "",
         name: p.name || "",
         title: s.title || "",
-        sub: [s.role === "host" ? "l'ha creato" : "c'era", s.place || "", s.startsAt ? new Date(s.startsAt).toLocaleDateString("it-IT", { month: "short", year: "numeric" }) : ""]
+        sub: [s.role === "host" ? "l'ha creato" : "c'era", s.place || "", s.startsAt ? new Date(s.startsAt).toLocaleDateString(LOCALES[lang], { month: "short", year: "numeric" }) : ""]
           .filter(Boolean)
           .join(" · "),
         emoji: catIcon(s.category),
@@ -177,13 +177,13 @@ async function caricaMioProfilo() {
   const presi = lista.filter((x) => x.got).length;
   const posts = d.posts || [];
   box.innerHTML = `
+    ${lista.length ? `<div class="troph-top"><p class="sec troph-sec">Trofei · ${presi}/${lista.length}</p><div class="troph-row">${lista.map((x) => `<button class="troph ${x.got ? "got" : "off"}" type="button" title="${esc(x.che || "")}"><span class="t-emoji">${x.emoji}</span><span class="t-name">${esc(x.nome)}</span></button>`).join("")}</div></div>` : ""}
     <div class="my-num">
       <span><b>${c.creati || 0}</b>creati</span>
       <span><b>${c.dentro || 0}</b>partecipati</span>
       <span><b>${c.post || 0}</b>foto</span>
       <span><b>${c.like || 0}</b>❤</span>
     </div>
-    ${lista.length ? `<p class="sec">Trofei · ${presi}/${lista.length}</p><div class="troph-row">${lista.map((x) => `<button class="troph ${x.got ? "got" : "off"}" type="button" title="${esc(x.che || "")}"><span class="t-emoji">${x.emoji}</span><span class="t-name">${esc(x.nome)}</span></button>`).join("")}</div>` : ""}
     ${posts.length ? `<p class="sec">Le tue foto · ${posts.length}</p><div class="pgrid">${posts.map((x) => `<button class="pg" type="button"><img src="${esc(x.photo)}" alt="${esc(x.caption || "Foto")}" loading="lazy" decoding="async"><span class="pg-l">${heartIcon(true)} ${x.likes || 0}</span></button>`).join("")}</div>` : `<p class="hint">Non hai ancora pubblicato foto: dalla Community puoi aggiungerne una.</p>`}`;
   box.querySelectorAll(".troph").forEach((b, i) => {
     const x = lista[i];
