@@ -6,3 +6,4 @@ past.oggi|oggi|today|hoy|hoje
 past.ieri|ieri|yesterday|ayer|ontem
 past.giorni|{n} giorni fa|{n} days ago|hace {n} días|há {n} dias
 past.persone|{n} persone|{n} people|{n} personas|{n} pessoas
+past.persona|1 persona|1 person|1 persona|1 pessoa

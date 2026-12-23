@@ -160,16 +160,26 @@ function copertinaRicordo(p, grande) {
 function pastCard(p) {
   const v = p.voti || { media: 0, stelle: 0, like: 0, dislike: 0, mio: 0, mie: 0 };
   const dove = [p.luogo, p.citta].filter(Boolean).join(", ");
+  const quando = giornoBreve(p.quando);
+  const persone = p.persone ? (p.persone === 1 ? t("past.persona") : t("past.persone", { n: p.persone })) : "";
+  const luogo = p.privato && !p.luogo
+    ? `<span class="pcard-priv">🔒 ${esc(t("past.privato"))}</span>`
+    : dove ? `<span class="pcard-where">${esc(dove)}</span>` : "";
   return `<button class="pcard pcard--mini" type="button" data-past="${esc(p.id)}">
     ${p.foto
       ? `<img class="pcard-foto" src="${esc(p.foto)}" alt="" loading="lazy" decoding="async">`
       : copertinaRicordo(p)}
+    <span class="pcard-go" aria-hidden="true">›</span>
     <span class="pcard-t">
       <b>${esc(p.titolo || t("past.generico"))}</b>
-      <span class="pcard-sub">${p.privato && !p.luogo ? `<span class="pcard-priv">🔒 ${esc(t("past.privato"))}</span> · ` : `${esc(dove)}${dove ? " · " : ""}`}${esc(giornoBreve(p.quando))}${p.persone ? ` · ${esc(t("past.persone", { n: p.persone }))}` : ""}</span>
+      <span class="pcard-sub">
+        ${luogo}
+        <span class="pcard-meta">
+          <span class="pcard-when">${esc(quando)}</span>${persone ? `<span class="pcard-dot" aria-hidden="true">·</span><span class="pcard-who">${esc(persone)}</span>` : ""}
+        </span>
+      </span>
       <span class="pcard-voto">${v.mie ? `<span class="pv-mine">★ ${v.mie}/5</span> · ` : ""}${v.stelle ? `${v.stelle} ${v.stelle === 1 ? "voto" : "voti"}` : esc(t("voti.nessuno"))}</span>
     </span>
-    <span class="pcard-go" aria-hidden="true">›</span>
   </button>`;
 }
 
@@ -482,7 +492,7 @@ function openPast(id) {
     ${(p.modificabile || pastPadrone) ? `<button class="btn ghost wide" id="pastEditBtn" type="button">Modifica il ricordo</button>` : ""}
     ${foto}
     ${communityBlocco}
-    <p class="det-sub">${esc(dove)}${p.persone ? `${dove ? " · " : ""}${esc(t("past.persone", { n: p.persone }))}` : ""}</p>
+    <p class="det-sub">${esc(dove)}${p.persone ? `${dove ? " · " : ""}${esc(p.persone === 1 ? t("past.persona") : t("past.persone", { n: p.persone }))}` : ""}</p>
     ${p.att ? `      <p class="hint">${esc(p.att)}</p>` : ""}
     ${p.short ? `<p class="det-short">${esc(p.short)}</p>` : ""}
     ${(p.online || prezzoTesto(p.price)) ? `<div class="det-meta">${p.online ? `<span class="pill online-p">💻 Era online</span>` : ""}${prezzoTesto(p.price) ? `<span class="pill price-p">${esc(prezzoTesto(p.price))}</span>` : ""}</div>` : ""}
