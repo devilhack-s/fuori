@@ -110,8 +110,14 @@ function bind() {
   document.addEventListener(
     "click",
     (e) => {
-      const img = e.target.closest && e.target.closest("img");
+      let img = e.target.closest && e.target.closest("img");
       if (!img || img.closest("#fotoBig")) return;
+      // dopo una pressione prolungata sulle foto del profilo il click non apre altro
+      if (window.__pfPhotoNoClick) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       // il tap sulla foto del bottone profilo: la prima volta apre il profilo, la seconda la foto
       const bottoneMe = img.closest("#meBtn");
       if (bottoneMe && person && !openSheets.has("profile")) {
@@ -122,6 +128,19 @@ function bind() {
       }
       // le foto di scena (le mani della home) non si aprono: non sono contenuti
       if (img.hasAttribute("data-nozoom")) return;
+      // in modifica delle foto del profilo, toccare un'altra foto la seleziona
+      if (img.closest(".pf-photos-grid.editing")) {
+        e.preventDefault();
+        e.stopPropagation();
+        const scelta = img.currentSrc || img.src;
+        if (typeof window.__pfSelectPhoto === "function") window.__pfSelectPhoto(scelta);
+        return;
+      }
+      // la foto tonda in alto apre tutte le foto del profilo
+      if (img.closest("#photoPick") && person && openSheets.has("profile")) {
+        const prima = document.querySelector("#profilePhotosGrid img");
+        if (prima) img = prima;
+      }
       const url = img.currentSrc || img.src;
       if (!url) return;
       e.preventDefault();

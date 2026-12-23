@@ -39,7 +39,7 @@ const SCHEMA_V = 16;
 
 // la versione dell'app: la aggiorna build.sh da sola leggendo src/app.js.
 // I telefoni la chiedono ogni minuto e, se è cambiata, si aggiornano da soli.
-const CLIENT_V = "729";
+const CLIENT_V = "730";
 
 async function initDb(env) {
   if (ready) return;
@@ -2266,7 +2266,7 @@ async function uploadPhoto(env, request, origin, ctx) {
   return json({ ok: true, photo: `/api/photo/${key}`, needsVerify: true });
 }
 
-// toglie una delle foto extra del profilo (quella principale si cambia col più)
+// toglie una foto del profilo: se è la principale, la prima delle altre prende il suo posto
 async function removeProfilePhoto(env, request) {
   const body = await request.json().catch(() => null);
   if (!body) return bad("body");
@@ -2275,15 +2275,64 @@ async function removeProfilePhoto(env, request) {
   const me = await personFor(env, device);
   if (!me) return json({ error: "Prima entra: ci vuole un attimo." }, 403);
   const email = String(me.email).toLowerCase();
+  const principale = String(me.photo || "");
   const chiavi = fotoProfiloKeys(me.photos);
+  const tutte = [principale, ...chiavi].filter((k, i, a) => k && a.indexOf(k) === i);
   let key = String(body.key || "").trim();
   if (!key && body.photo) key = String(body.photo).split("/").pop().split("?")[0];
-  if (!chiavi.includes(key)) return json({ error: "Foto non trovata." }, 404);
+  if (!tutte.includes(key)) return json({ error: "Foto non trovata." }, 404);
+  if (key === principale) {
+    const resto = tutte.filter((k) => k !== key);
+    const nuovaPrincipale = resto[0] || null;
+    const nuoveExtra = resto.slice(1);
+    await env.DB.prepare(`UPDATE leads SET photo = ?, photos = ? WHERE email = ?`)
+      .bind(nuovaPrincipale, JSON.stringify(nuoveExtra), email)
+      .run();
+    await delBlob(env, key).catch(() => {});
+    await logActivity(env, "photo", email, "Ha tolto una foto dal profilo", null);
+    return json({
+      ok: true,
+      photo: nuovaPrincipale ? `/api/photo/${nuovaPrincipale}` : "",
+      photos: nuoveExtra.map((k) => `/api/photo/${k}`),
+    });
+  }
   const nuove = chiavi.filter((k) => k !== key);
   await env.DB.prepare(`UPDATE leads SET photos = ? WHERE email = ?`).bind(JSON.stringify(nuove), email).run();
   await delBlob(env, key).catch(() => {});
   await logActivity(env, "photo", email, "Ha tolto una foto dal profilo", null);
-  return json({ ok: true, photos: nuove.map((k) => `/api/photo/${k}`) });
+  return json({
+    ok: true,
+    photo: principale ? `/api/photo/${principale}` : "",
+    photos: nuove.map((k) => `/api/photo/${k}`),
+  });
+}
+
+// riordina le foto del profilo: la prima dell'elenco diventa la principale
+async function orderProfilePhotos(env, request) {
+  const body = await request.json().catch(() => null);
+  if (!body) return bad("body");
+  const device = text(body.device, 8, 64);
+  if (!device) return bad("device");
+  const me = await personFor(env, device);
+  if (!me) return json({ error: "Prima entra: ci vuole un attimo." }, 403);
+  const email = String(me.email).toLowerCase();
+  const chiavi = [String(me.photo || ""), ...fotoProfiloKeys(me.photos)].filter((k, i, a) => k && a.indexOf(k) === i);
+  if (!chiavi.length) return json({ error: "Foto non trovata." }, 404);
+  const valide = new Set(chiavi);
+  const ordine = [];
+  for (const voce of Array.isArray(body.order) ? body.order : []) {
+    let k = String(voce || "").trim();
+    if (!k) continue;
+    if (k.includes("/")) k = k.split("/").pop().split("?")[0];
+    if (valide.has(k) && !ordine.includes(k)) ordine.push(k);
+  }
+  for (const k of chiavi) if (!ordine.includes(k)) ordine.push(k);
+  const principale = ordine[0];
+  const extra = ordine.slice(1, 9);
+  await env.DB.prepare(`UPDATE leads SET photo = ?, photos = ? WHERE email = ?`)
+    .bind(principale, JSON.stringify(extra), email)
+    .run();
+  return json({ ok: true, photo: `/api/photo/${principale}`, photos: extra.map((k) => `/api/photo/${k}`) });
 }
 
 // le foto dell'evento: niente verifica del viso, serve solo che chi carica
@@ -9261,6 +9310,7 @@ async function api(request, env, url, ctx) {
   }
 
   if (parts[1] === "profile") {
+    if (parts[2] === "photos" && parts[3] === "order" && method === "POST") return orderProfilePhotos(env, request);
     if (parts[2] === "photo" && parts[3] === "remove" && method === "POST") return removeProfilePhoto(env, request);
     if (parts[2] === "photo" && !parts[3] && method === "POST") return uploadPhoto(env, request, origin, ctx);
     if (method === "GET" && !parts[2]) return getProfile(env, url);

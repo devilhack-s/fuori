@@ -3447,3 +3447,35 @@ body.has-sheet{overflow:hidden!important;overscroll-behavior:none}
   box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 24px rgba(0,0,0,.35)!important;
 }
 .matrix.cat-rail .matrix-plus .mc-plus{color:#c8f53a!important}
+
+/* ================= v730: Le tue foto dentro la scheda in alto, con modifica ================= */
+.prof-top{display:block;padding:14px 12px 12px}
+.prof-head{display:flex;align-items:center;gap:14px}
+.prof-top .prof-head .avatar{margin-right:20px}
+.pf-photos-in{margin-top:12px;padding-top:11px;border-top:1px solid rgba(215,255,62,.16)}
+.pf-photos-in .pf-photos-top{margin:0 0 8px}
+.pf-photos-title{display:flex;align-items:baseline;gap:8px;min-width:0;padding:2px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pf-photos-title b{font-size:13px;color:#eaff9a;letter-spacing:.01em;white-space:nowrap}
+.pf-photos-title i{font-style:normal;font-size:10.5px;font-weight:600;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-photos-title:active b{color:#fff}
+.pf-photos-in .pf-photos-grid{display:flex;gap:8px;grid-template-columns:none;overflow-x:auto;overflow-y:hidden;padding:3px 2px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.pf-photos-in .pf-photos-grid::-webkit-scrollbar{display:none}
+.pf-photos-in .pf-photos-grid .pf-photo-wrap{position:relative;flex:0 0 68px;width:68px;min-width:68px}
+.pf-photos-in .pf-photos-grid .pf-photo{width:68px;height:68px;aspect-ratio:auto;border-radius:14px;touch-action:manipulation;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.pf-photos-in .pf-photos-grid .pf-photo img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
+.pf-photos-in .pf-photos-grid .pf-photo-add{flex:0 0 68px;width:68px;height:68px;gap:1px;padding:4px;font-size:9.5px}
+.pf-photos-in .pf-photos-grid .pf-photo-add span{font-size:20px}
+.pf-photos-in .pf-photos-grid.empty .pf-photo-add{flex:1 0 100%;width:auto;height:64px;flex-direction:row;gap:8px;font-size:12.5px}
+.pf-photos-in .pf-photos-grid.empty .pf-photo-add span{font-size:24px}
+.pf-photos-in .pf-photos-grid.editing .pf-photo{cursor:grab}
+.pf-photo.picked,.pf-photo-wrap.picked .pf-photo{border-color:var(--lime);box-shadow:0 0 0 2px var(--lime),0 0 20px rgba(215,255,62,.35)}
+.pf-photo-picked{position:absolute;top:4px;right:4px;width:19px;height:19px;display:grid;place-items:center;border-radius:50%;background:var(--lime);color:#0b0c09;font-size:10px;font-weight:900;line-height:1;pointer-events:none}
+.pf-photo-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;padding:8px 9px;border:1px solid rgba(215,255,62,.24);border-radius:13px;background:#10130b}
+.pf-photo-tools[hidden]{display:none}
+.pf-photo-tools-t{font-size:11px;font-weight:700;color:#eaff9a;white-space:nowrap}
+.pf-photo-tools-btns{display:flex;align-items:center;gap:6px;margin-left:auto}
+.pf-tool{min-width:34px;height:32px;padding:0 9px;border:1px solid #2d3320;border-radius:10px;background:#181c0f;color:#eaff9a;font:inherit;font-size:15px;font-weight:800;line-height:1;display:grid;place-items:center;cursor:pointer}
+.pf-tool:disabled{opacity:.32;cursor:default}
+.pf-tool:not(:disabled):active{background:#252b16;transform:scale(.96)}
+.pf-tool.del{padding:0 11px;border-color:rgba(255,92,110,.5);background:rgba(255,59,92,.12);color:#ff98a6;font-size:12px}
+.pf-tool.ok{padding:0 11px;border-color:rgba(215,255,62,.65);background:var(--lime);color:#0b0c09;font-size:12px}

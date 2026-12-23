@@ -61,6 +61,9 @@ function openProfile() {
   set("#profileReligion", person.religion);
   const img = $("#profilePhoto");
   if (person.photo) { img.src = person.photo; img.style.display = "block"; } else { img.removeAttribute("src"); img.style.display = "none"; }
+  photoEditIdx = -1;
+  pfSavingPhoto = false;
+  window.__pfPhotoNoClick = false;
   renderProfilePhotos();
   renderProfileBadges();
   if (typeof paintProfileScelte === "function") paintProfileScelte();
@@ -125,6 +128,13 @@ function openPhotoAsk(target) {
   show("photoAsk");
 }
 
+let photoEditIdx = -1;
+let pfLongTimer = null;
+let pfLongFired = false;
+let pfSavingPhoto = false;
+let pfPressX = 0;
+let pfPressY = 0;
+
 // tutte le foto del profilo: prima la principale, poi le altre
 function profilePhotoList() {
   const out = [];
@@ -133,62 +143,188 @@ function profilePhotoList() {
   return out;
 }
 
+// applica la risposta del server: foto principale, elenco e ordine
+function applyProfilePhotos(result) {
+  if (!person || !result) return;
+  if (Object.prototype.hasOwnProperty.call(result, "photo")) person.photo = result.photo || "";
+  if (Array.isArray(result.photos)) {
+    const viste = new Set();
+    person.photos = result.photos
+      .filter((u) => u && u !== person.photo && !viste.has(u) && (viste.add(u), true))
+      .slice(0, 8);
+  }
+  save(K.person, person);
+  const img = $("#profilePhoto");
+  if (img) {
+    if (person.photo) { img.src = person.photo; img.style.display = "block"; }
+    else { img.removeAttribute("src"); img.style.display = "none"; }
+  }
+  renderProfileBadges();
+  renderProfilePhotos();
+  if (typeof syncMe === "function") { try { syncMe(); } catch {} }
+}
+
 function renderProfilePhotos() {
   const grid = $("#profilePhotosGrid");
   if (!grid) return;
-  const extra = (person?.photos || []).filter((u) => u && u !== person.photo);
   const lista = profilePhotoList();
+  if (photoEditIdx >= lista.length) photoEditIdx = lista.length ? lista.length - 1 : -1;
+  const editing = photoEditIdx >= 0;
   const count = $("#profilePhotosCount");
   if (count) count.textContent = `${lista.length}/9`;
+  grid.classList.toggle("editing", editing);
+  grid.classList.toggle("empty", lista.length === 0);
+  grid.oncontextmenu = (e) => e.preventDefault();
   const parts = [];
-  if (person?.photo) {
-    parts.push(`<button type="button" class="pf-photo main" data-photo="${esc(person.photo)}"><img src="${esc(person.photo)}" alt="Foto principale" loading="lazy" decoding="async"><span class="pf-photo-tag">Principale</span></button>`);
-  }
-  for (const u of extra) {
-    parts.push(`<div class="pf-photo-wrap"><button type="button" class="pf-photo" data-photo="${esc(u)}"><img src="${esc(u)}" alt="Foto del profilo" loading="lazy" decoding="async"></button><button type="button" class="pf-photo-x" data-remove-photo="${esc(u)}" aria-label="Togli foto">×</button></div>`);
-  }
+  lista.forEach((u, i) => {
+    const picked = editing && i === photoEditIdx;
+    parts.push(`<div class="pf-photo-wrap${picked ? " picked" : ""}">
+      <button type="button" class="pf-photo${i === 0 ? " main" : ""}${picked ? " picked" : ""}" data-photo="${esc(u)}" data-photo-index="${i}" aria-label="${i === 0 ? "Foto principale" : "Foto del profilo"} ${i + 1} di ${lista.length}">
+        <img src="${esc(u)}" alt="${i === 0 ? "Foto principale" : "Foto del profilo"}" loading="lazy" decoding="async">
+        ${i === 0 ? '<span class="pf-photo-tag">Principale</span>' : ""}
+        ${picked ? '<span class="pf-photo-picked" aria-hidden="true">✎</span>' : ""}
+      </button>
+    </div>`);
+  });
   if (lista.length < 9) {
-    parts.push(`<button type="button" class="pf-photo pf-photo-add" id="profileAddPhoto" aria-label="Aggiungi una foto"><span aria-hidden="true">+</span><b>Aggiungi una foto</b></button>`);
+    const etichetta = lista.length ? "Aggiungi" : "Aggiungi una foto";
+    parts.push(`<button type="button" class="pf-photo pf-photo-add" id="profileAddPhoto" aria-label="${etichetta}"><span aria-hidden="true">+</span><b>${etichetta}</b></button>`);
   }
   grid.innerHTML = parts.join("");
   grid.querySelectorAll("[data-photo]").forEach((b) => {
-    b.onclick = () => { const img = b.querySelector("img"); vediFoto(b.dataset.photo, "", img); };
-  });
-  grid.querySelectorAll("[data-remove-photo]").forEach((b) => {
-    b.onclick = async (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      await removeExtraPhoto(b.dataset.removePhoto);
+    const idx = Number(b.dataset.photoIndex);
+    b.onclick = (e) => {
+      if (window.__pfPhotoNoClick) { e.preventDefault(); e.stopPropagation(); return; }
+      if (photoEditIdx >= 0) { window.__pfSelectPhoto(b.dataset.photo); return; }
+      const img = b.querySelector("img");
+      if (img) vediFoto(b.dataset.photo, img.alt || "", img);
     };
+    b.addEventListener("pointerdown", (e) => iniziaPressioneFoto(e, idx));
   });
   const add = $("#profileAddPhoto");
   if (add) add.onclick = () => {
+    if (window.__pfPhotoNoClick) return;
     if (!person?.photo) { openPhotoAsk("main"); return; }
     if (profilePhotoList().length >= 9) { toast("Puoi mettere al massimo 9 foto nel profilo."); return; }
     openPhotoAsk("extra");
   };
+  const title = $("#profilePhotosTitle");
+  if (title) title.onclick = () => {
+    if (photoEditIdx >= 0) return;
+    const first = grid.querySelector("img");
+    if (first) vediFoto(first.currentSrc || first.src, first.alt || "", first);
+  };
+  const tools = $("#profilePhotoTools");
+  if (tools) tools.hidden = !editing;
+  const msg = $("#profilePhotoToolsMsg");
+  if (msg) msg.textContent = editing ? `Foto ${photoEditIdx + 1} di ${lista.length}` : "Sposta o elimina";
+  const left = $("#pfMoveLeft");
+  const right = $("#pfMoveRight");
+  const del = $("#pfDeletePhoto");
+  const done = $("#pfDoneEdit");
+  if (left) { left.disabled = !editing || photoEditIdx <= 0 || pfSavingPhoto; left.onclick = () => muoviFoto(-1); }
+  if (right) { right.disabled = !editing || photoEditIdx >= lista.length - 1 || pfSavingPhoto; right.onclick = () => muoviFoto(1); }
+  if (del) { del.disabled = !editing || pfSavingPhoto; del.onclick = () => { const u = profilePhotoList()[photoEditIdx]; if (u) removeExtraPhoto(u); }; }
+  if (done) { done.disabled = pfSavingPhoto; done.onclick = () => { photoEditIdx = -1; renderProfilePhotos(); }; }
 }
 
 async function removeExtraPhoto(url) {
-  if (!person) return;
+  if (!person || !url || pfSavingPhoto) return;
+  const editing = photoEditIdx >= 0;
+  const eraIdx = Math.max(0, profilePhotoList().indexOf(url));
+  pfSavingPhoto = true;
   try {
     const r = await api("/profile/photo/remove", { method: "POST", body: JSON.stringify({ email: person.email, photo: url, device }) });
-    person.photos = Array.isArray(r.photos) ? r.photos : (person.photos || []).filter((u) => u !== url);
-    save(K.person, person);
+    pfSavingPhoto = false;
+    applyProfilePhotos(r);
+    const resto = profilePhotoList();
+    photoEditIdx = editing && resto.length ? Math.min(eraIdx, resto.length - 1) : -1;
     renderProfilePhotos();
     toast("Foto tolta.");
   } catch (err) {
+    pfSavingPhoto = false;
+    renderProfilePhotos();
     toastErr(err.data?.error || t("toast.error"));
   }
 }
+
+async function muoviFoto(dir) {
+  if (!person || pfSavingPhoto || photoEditIdx < 0) return;
+  const lista = profilePhotoList();
+  const j = photoEditIdx + dir;
+  if (j < 0 || j >= lista.length) return;
+  const nuova = lista.slice();
+  [nuova[photoEditIdx], nuova[j]] = [nuova[j], nuova[photoEditIdx]];
+  pfSavingPhoto = true;
+  try {
+    const r = await api("/profile/photos/order", { method: "POST", body: JSON.stringify({ email: person.email, device, order: nuova }) });
+    pfSavingPhoto = false;
+    photoEditIdx = j;
+    applyProfilePhotos(r);
+    const resto = profilePhotoList();
+    if (photoEditIdx >= resto.length) photoEditIdx = resto.length - 1;
+    renderProfilePhotos();
+    toast("Ordine delle foto salvato.");
+  } catch (err) {
+    pfSavingPhoto = false;
+    renderProfilePhotos();
+    toastErr(err.data?.error || t("toast.error"));
+  }
+}
+
+// pressione prolungata su una foto: si entra in modifica per spostarla o toglierla
+function iniziaPressioneFoto(e, idx) {
+  if (!person) return;
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  if (photoEditIdx >= 0) return;
+  pfPressX = e.clientX;
+  pfPressY = e.clientY;
+  clearTimeout(pfLongTimer);
+  window.__pfPhotoNoClick = false;
+  pfLongFired = false;
+  pfLongTimer = setTimeout(() => {
+    pfLongTimer = null;
+    pfLongFired = true;
+    window.__pfPhotoNoClick = true;
+    const lista = profilePhotoList();
+    if (!lista.length) return;
+    photoEditIdx = Math.min(idx, lista.length - 1);
+    try { if (navigator.vibrate) navigator.vibrate(14); } catch {}
+    renderProfilePhotos();
+  }, 480);
+}
+
+function finePressioneFoto() {
+  if (pfLongTimer) { clearTimeout(pfLongTimer); pfLongTimer = null; }
+  if (pfLongFired) {
+    pfLongFired = false;
+    setTimeout(() => { window.__pfPhotoNoClick = false; }, 420);
+  }
+}
+
+document.addEventListener("pointerup", finePressioneFoto);
+document.addEventListener("pointercancel", finePressioneFoto);
+document.addEventListener("pointermove", (e) => {
+  if (!pfLongTimer) return;
+  if (Math.abs(e.clientX - pfPressX) > 10 || Math.abs(e.clientY - pfPressY) > 10) {
+    clearTimeout(pfLongTimer);
+    pfLongTimer = null;
+  }
+}, { passive: true });
+window.__pfSelectPhoto = (url) => {
+  if (!person || photoEditIdx < 0) return;
+  const i = profilePhotoList().indexOf(url);
+  if (i < 0) return;
+  photoEditIdx = i;
+  renderProfilePhotos();
+};
 
 async function sendExtraPhoto(dataUrl) {
   if (!person) return;
   try {
     const r = await api("/profile/photo", { method: "POST", body: JSON.stringify({ email: person.email, data: dataUrl, device, extra: true }) });
-    person.photos = Array.isArray(r.photos) ? r.photos : [...(person.photos || []), r.photo].filter(Boolean);
-    save(K.person, person);
-    renderProfilePhotos();
+    photoEditIdx = -1;
+    applyProfilePhotos({ photos: r.photos });
     toast("Foto aggiunta.");
   } catch (err) {
     toastErr(err.data?.error || t("prof.photoErr"));
