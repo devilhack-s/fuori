@@ -3346,3 +3346,104 @@ body.has-sheet{overflow:hidden!important;overscroll-behavior:none}
 .hb-rail{align-items:center}
 .hb-item{flex:0 0 auto;white-space:nowrap;padding:7px 11px;font-size:12.5px;font-weight:650}
 .hb-more{display:none}
+
+/* ================= v729: home viva, categorie pulite, bottoni senza righe bianche ================= */
+
+/* --- Condividi / Lascia un parere: due tasti puliti, niente bordo bianco né righe --- */
+.hero-social{display:grid!important;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;align-items:stretch;background:none!important;border:0!important}
+.hero-social .hero-share{
+  position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  width:100%;min-height:46px;margin:0;padding:10px 12px;
+  border:1px solid rgba(215,255,62,.32)!important;border-radius:14px!important;
+  background:linear-gradient(160deg,#181b13 0%,#0e100c 55%,#090a08 100%)!important;
+  color:#f0ffd0!important;font-size:12.5px;font-weight:750;line-height:1.15;letter-spacing:.005em;
+  text-align:center;white-space:normal;text-shadow:none!important;filter:none!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 8px 18px rgba(0,0,0,.35)!important;
+}
+.hero-social .hero-share svg{width:16px;height:16px;color:#d7ff3e!important;flex:0 0 auto}
+.hero-social .hero-share::before,.hero-social .hero-share::after{display:none!important;content:none!important}
+.hero-social .hero-share:active{
+  border-color:rgba(215,255,62,.62)!important;
+  background:linear-gradient(160deg,#222813 0%,#12160c 100%)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 0 18px rgba(200,255,46,.18)!important;
+}
+
+/* --- Cerca un evento: acceso, non spento --- */
+.search-cap{color:#dff58f!important;font-weight:800!important;letter-spacing:.08em!important}
+.esearch-wrap{margin-top:14px}
+.search-row .esearch{
+  min-height:50px!important;border-radius:16px!important;padding:8px 8px 8px 13px!important;
+  background:linear-gradient(160deg,rgba(215,255,62,.10),rgba(255,255,255,.015) 46%),#0d100a!important;
+  border:1.5px solid rgba(215,255,62,.42)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 8px 20px rgba(0,0,0,.28)!important;
+}
+.search-row .esearch:focus-within{border-color:#d7ff3e!important;box-shadow:0 0 0 3px rgba(215,255,62,.14),0 0 22px rgba(215,255,62,.14)!important}
+.search-row .esearch-ico{color:#d7ff3e!important}
+.search-row .esearch-ico svg{width:18px;height:18px;stroke-width:2.2}
+.search-row .esearch-in{font-size:14.5px;color:#fff;font-weight:600}
+.search-row .esearch-in::placeholder{color:#c1cbb0;opacity:.9;font-weight:500}
+.filter-btn{
+  min-height:50px!important;border-radius:16px!important;border:0!important;padding:0 14px!important;
+  background:linear-gradient(180deg,#efff9e 0%,#c9f53a 55%,#a7e000 100%)!important;
+  color:#0b1200!important;font-weight:850!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 18px rgba(200,255,46,.22),0 6px 14px rgba(0,0,0,.3)!important;
+}
+.filter-btn svg{stroke-width:2.2}
+
+/* --- Esplora la mappa: acceso e cliccabile al primo sguardo --- */
+.matrix-wrap .map-btn.big{
+  min-height:50px!important;border-radius:16px!important;margin-top:12px!important;padding:0 12px 0 10px!important;
+  background:linear-gradient(135deg,#e6ff7a 0%,#c8f53a 48%,#9ede00 100%)!important;
+  color:#0b1200!important;border:1px solid rgba(255,255,255,.35)!important;
+  font-size:14px!important;font-weight:850!important;letter-spacing:.005em;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 8px 20px rgba(0,0,0,.35),0 0 22px rgba(200,255,46,.22)!important;
+}
+.matrix-wrap .map-btn.big .map-ico{
+  width:32px;height:32px;display:grid;place-items:center;border-radius:10px;
+  background:rgba(8,12,0,.14);font-size:18px;line-height:1;
+}
+.matrix-wrap .map-btn.big .map-go{color:#0b1200!important;font-size:22px;font-weight:900;opacity:1}
+.matrix-wrap .map-btn.big:active{transform:scale(.99);filter:brightness(.97)}
+
+/* --- macro categorie: tessere scure pulite con un filo di colore, niente macchia verde --- */
+.matrix-wrap::before{display:none!important}
+.matrix.cat-rail{gap:10px;padding:4px 2px 12px}
+.matrix.cat-rail .mcat{
+  flex:0 0 132px;min-height:150px;padding:11px 11px 10px;border-radius:18px;
+  background:
+    radial-gradient(125% 95% at 0% 0%,hsl(calc(78 + var(--k,0) * 38) 88% 58% / .24) 0%,transparent 58%),
+    radial-gradient(90% 75% at 100% 100%,rgba(255,255,255,.05) 0%,transparent 62%),
+    linear-gradient(160deg,#181b16 0%,#10120e 52%,#090a08 100%)!important;
+  border:1px solid rgba(255,255,255,.11)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 10px 24px rgba(0,0,0,.42)!important;
+}
+.matrix.cat-rail .mcat::after{box-shadow:inset 0 1px 0 rgba(255,255,255,.12)!important}
+.matrix.cat-rail .mcat.on{
+  background:
+    radial-gradient(125% 95% at 0% 0%,hsl(calc(78 + var(--k,0) * 38) 92% 60% / .34) 0%,transparent 60%),
+    linear-gradient(160deg,#1b2110 0%,#0e1208 100%)!important;
+  border-color:#d7ff3e!important;
+  box-shadow:inset 0 0 0 1px #d7ff3e,0 10px 26px rgba(0,0,0,.45),0 0 26px rgba(215,255,62,.22)!important;
+}
+.matrix.cat-rail .mcat .mc-emoji{
+  width:38px;height:38px;display:grid;place-items:center;padding:0;border-radius:12px;
+  background:linear-gradient(145deg,rgba(255,255,255,.10),rgba(8,10,6,.35));
+  border:1px solid rgba(255,255,255,.12);
+  box-shadow:0 4px 12px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12);
+  filter:none!important;font-size:20px;line-height:1;
+}
+.matrix.cat-rail .mcat .mc-n{
+  background:rgba(8,10,6,.62)!important;border:1px solid rgba(255,255,255,.13)!important;
+  color:#eaff9a!important;font-weight:800;padding:2px 8px;
+}
+.matrix.cat-rail .mcat .mc-name{color:#f7ffe9!important;font-weight:750}
+.matrix.cat-rail .mcat .mc-empty{color:#929a86!important}
+.matrix.cat-rail .mcat .mc-open{color:#c8f53a!important}
+.matrix.cat-rail .matrix-plus{
+  background:
+    radial-gradient(125% 95% at 0% 0%,rgba(215,255,62,.18) 0%,transparent 58%),
+    linear-gradient(160deg,#15180f 0%,#0c0e09 100%)!important;
+  border:1px dashed rgba(215,255,62,.5)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 24px rgba(0,0,0,.35)!important;
+}
+.matrix.cat-rail .matrix-plus .mc-plus{color:#c8f53a!important}
