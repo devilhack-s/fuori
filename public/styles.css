@@ -3290,3 +3290,29 @@ body.has-sheet{overflow:hidden!important;overscroll-behavior:none}
 .act-opt.on{border-color:var(--lime);background:rgba(215,255,62,.1);color:#eaff9a}
 .act-opt:active{background:#22261a}
 .act-none{grid-column:1/-1;margin:8px 4px 5px;font-size:12px;color:var(--dim)}
+
+/* ================= v722: scritte di Crea evento più grandi e leggibili ================= */
+#create .muted{font-size:15.5px;color:#d6dacb;line-height:1.45}
+#create .sec-t{font-size:19px;color:#f0ff9e;margin:24px 0 12px;text-shadow:0 0 12px rgba(215,255,62,.2)}
+#create .sec-t::before{width:5px;height:20px;box-shadow:0 0 10px rgba(215,255,62,.55)}
+#create .field>span:first-child{font-size:15px;font-weight:800;color:#f2ffb8;margin-bottom:7px}
+#create .field input,#create .field select,#create .field textarea{font-size:16px;background:#161616;border:1.5px solid #35382c;color:#f7f7f0;padding:13px 14px}
+#create .field input::placeholder,#create .field textarea::placeholder{color:#a6aa9c;opacity:1}
+#create .hint{font-size:13.5px;color:#ced3c2;line-height:1.45;margin-top:7px}
+#create .tiny{font-size:13.5px;color:#d9decd;font-weight:600;padding:8px 0}
+#create .chips .chip,#create .chips.pick .chip{font-size:14px;padding:10px 14px;color:#f1f3ea;border:1.5px solid #3a3d31;background:#151712;font-weight:650}
+#create .chips .chip.on,#create .chips.pick .chip.on{background:var(--lime);border-color:var(--lime);color:#0b0f00;font-weight:800}
+#create .photopick{padding:16px 15px;border-width:2px;border-color:#3a3d31;background:#141610}
+#create .pp-t b{font-size:16.5px;color:#f4f8e6}
+#create .pp-t i{font-size:13.5px;opacity:1;color:#cbd0bf}
+#create .pp-plus{background:#1f2413;border-color:#4b552b;color:#d7ff3e}
+#create .check{font-size:14px;color:#e4e8d8}
+#create .rr span{font-size:14.5px;color:#eef1e6}
+#create .rr input[type=time]{font-size:14px;border:1.5px solid #35382c;background:#161616;color:#f7f7f0}
+#create .act-field input{padding-right:50px}
+#create .act-arrow{width:36px;height:36px;right:4px;font-size:20px;color:#d8ff8a}
+#create .act-drop{width:340px;padding:9px;gap:6px;max-height:262px;border-color:#3a3d31}
+#create .act-grp{font-size:11px;color:#c6d18d;margin:9px 2px 3px}
+#create .act-opt{font-size:13px;padding:9px 10px;color:#f1f4e9;border-color:#34372c;background:#171911}
+#create .act-opt.on{border-color:var(--lime);background:rgba(215,255,62,.14);color:#eaff9a}
+#create .act-none{font-size:13.5px;color:#d4d9c6}
