@@ -16,33 +16,12 @@ async function openDetail(id) {
   } else {
     $("#detailBody").innerHTML = `<p class="muted">${esc(t("home.loading"))}</p>`;
   }
+  let data;
   try {
-    const data = await api(`/events/${id}?device=${encodeURIComponent(device)}`);
-    const firma = JSON.stringify(data);
-    const cambiato = firma !== detailFirma.get(id);
-    detailFirma.set(id, firma);
-    detailCache.set(id, data);
-    if (detailCache.size > 12) {
-      const vecchio = detailCache.keys().next().value;
-      detailCache.delete(vecchio);
-      detailFirma.delete(vecchio);
-    }
-    active = data;
-    peek("evento_aperto", data.event?.title || "");
-    if (cambiato || !prima) {
-      // se sopra c'è un'altra finestra aperta (chi c'è, invita…) non gliela chiudo sotto
-      const sopra = document.querySelectorAll(".sheet:not([hidden])").length > 1;
-      if (!(sopra && prima)) {
-        renderDetail(data);
-        sawEvent(id);
-        learn(data.event, 0.5);
-        // l'hai aperto: quel "New" non è più nuovo
-        if (data.event) { segnaVisto(data.event.category, data.event.activity); renderCats(); }
-      }
-    }
+    data = await api(`/events/${id}?device=${encodeURIComponent(device)}`);
   } catch (err) {
-    // v702: l'evento non c'è più (annullato o finito). Lo tolgo da liste, cache e preferiti,
-    // così non resta in giro un evento che poi non si può aprire.
+    // v708: solo un errore vero del server dice "non c'è più". Un errore mentre
+    // disegno la scheda non deve far credere che l'evento sia stato annullato.
     detailCache.delete(id);
     detailFirma.delete(id);
     active = null;
@@ -52,6 +31,29 @@ async function openDetail(id) {
       <h2>${esc(finito ? "Questo evento non c'è più" : t("cancel.gone"))}</h2>
       <p class="muted">${esc(finito ? "Chi organizzava l'ha annullato oppure è già finito. L'ho tolto dalla lista: non lo vedrai più." : t("home.emptyTitle"))}</p>
       <button class="btn ghost wide" data-close type="button">${esc(t("common.close"))}</button>`;
+    return;
+  }
+  const firma = JSON.stringify(data);
+  const cambiato = firma !== detailFirma.get(id);
+  detailFirma.set(id, firma);
+  detailCache.set(id, data);
+  if (detailCache.size > 12) {
+    const vecchio = detailCache.keys().next().value;
+    detailCache.delete(vecchio);
+    detailFirma.delete(vecchio);
+  }
+  active = data;
+  peek("evento_aperto", data.event?.title || "");
+  if (cambiato || !prima) {
+    // se sopra c'è un'altra finestra aperta (chi c'è, invita…) non gliela chiudo sotto
+    const sopra = document.querySelectorAll(".sheet:not([hidden])").length > 1;
+    if (!(sopra && prima)) {
+      renderDetail(data);
+      sawEvent(id);
+      learn(data.event, 0.5);
+      // l'hai aperto: quel "New" non è più nuovo
+      if (data.event) { segnaVisto(data.event.category, data.event.activity); renderCats(); }
+    }
   }
 }
 
@@ -280,7 +282,10 @@ function renderDetail(d) {
   if (dirTop) dirTop.onclick = () => openDirections(ev);
   const comAdd = $("#comAdd");
   if (comAdd) comAdd.onclick = () => openPostTag(ev.id, ev.title);
-  $("#saveBtn").onclick = () => {
+  // v708: il cuore "Salva" c'è solo per chi non è iscritto e non organizza:
+  // senza questo controllo la scheda andava in errore e sembrava un evento annullato.
+  const saveB = $("#saveBtn");
+  if (saveB) saveB.onclick = () => {
     const had = savedIds.includes(ev.id);
     savedIds = had ? savedIds.filter((x) => x !== ev.id) : savedIds.concat(ev.id);
     save(K.saved, savedIds);

@@ -5,7 +5,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "707";
+const VERSION = "708";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -2403,33 +2403,12 @@ async function openDetail(id) {
   } else {
     $("#detailBody").innerHTML = `<p class="muted">${esc(t("home.loading"))}</p>`;
   }
+  let data;
   try {
-    const data = await api(`/events/${id}?device=${encodeURIComponent(device)}`);
-    const firma = JSON.stringify(data);
-    const cambiato = firma !== detailFirma.get(id);
-    detailFirma.set(id, firma);
-    detailCache.set(id, data);
-    if (detailCache.size > 12) {
-      const vecchio = detailCache.keys().next().value;
-      detailCache.delete(vecchio);
-      detailFirma.delete(vecchio);
-    }
-    active = data;
-    peek("evento_aperto", data.event?.title || "");
-    if (cambiato || !prima) {
-      // se sopra c'è un'altra finestra aperta (chi c'è, invita…) non gliela chiudo sotto
-      const sopra = document.querySelectorAll(".sheet:not([hidden])").length > 1;
-      if (!(sopra && prima)) {
-        renderDetail(data);
-        sawEvent(id);
-        learn(data.event, 0.5);
-        // l'hai aperto: quel "New" non è più nuovo
-        if (data.event) { segnaVisto(data.event.category, data.event.activity); renderCats(); }
-      }
-    }
+    data = await api(`/events/${id}?device=${encodeURIComponent(device)}`);
   } catch (err) {
-    // v702: l'evento non c'è più (annullato o finito). Lo tolgo da liste, cache e preferiti,
-    // così non resta in giro un evento che poi non si può aprire.
+    // v708: solo un errore vero del server dice "non c'è più". Un errore mentre
+    // disegno la scheda non deve far credere che l'evento sia stato annullato.
     detailCache.delete(id);
     detailFirma.delete(id);
     active = null;
@@ -2439,6 +2418,29 @@ async function openDetail(id) {
       <h2>${esc(finito ? "Questo evento non c'è più" : t("cancel.gone"))}</h2>
       <p class="muted">${esc(finito ? "Chi organizzava l'ha annullato oppure è già finito. L'ho tolto dalla lista: non lo vedrai più." : t("home.emptyTitle"))}</p>
       <button class="btn ghost wide" data-close type="button">${esc(t("common.close"))}</button>`;
+    return;
+  }
+  const firma = JSON.stringify(data);
+  const cambiato = firma !== detailFirma.get(id);
+  detailFirma.set(id, firma);
+  detailCache.set(id, data);
+  if (detailCache.size > 12) {
+    const vecchio = detailCache.keys().next().value;
+    detailCache.delete(vecchio);
+    detailFirma.delete(vecchio);
+  }
+  active = data;
+  peek("evento_aperto", data.event?.title || "");
+  if (cambiato || !prima) {
+    // se sopra c'è un'altra finestra aperta (chi c'è, invita…) non gliela chiudo sotto
+    const sopra = document.querySelectorAll(".sheet:not([hidden])").length > 1;
+    if (!(sopra && prima)) {
+      renderDetail(data);
+      sawEvent(id);
+      learn(data.event, 0.5);
+      // l'hai aperto: quel "New" non è più nuovo
+      if (data.event) { segnaVisto(data.event.category, data.event.activity); renderCats(); }
+    }
   }
 }
 
@@ -2667,7 +2669,10 @@ function renderDetail(d) {
   if (dirTop) dirTop.onclick = () => openDirections(ev);
   const comAdd = $("#comAdd");
   if (comAdd) comAdd.onclick = () => openPostTag(ev.id, ev.title);
-  $("#saveBtn").onclick = () => {
+  // v708: il cuore "Salva" c'è solo per chi non è iscritto e non organizza:
+  // senza questo controllo la scheda andava in errore e sembrava un evento annullato.
+  const saveB = $("#saveBtn");
+  if (saveB) saveB.onclick = () => {
     const had = savedIds.includes(ev.id);
     savedIds = had ? savedIds.filter((x) => x !== ev.id) : savedIds.concat(ev.id);
     save(K.saved, savedIds);
@@ -3444,6 +3449,7 @@ async function sendChat(e) {
   const text = input.value.trim();
   if (!text) return;
   input.value = "";
+  if (input.tagName === "TEXTAREA") input.style.height = "auto";
   try {
     await api(`/events/${chatId}/messages`, { method: "POST", body: JSON.stringify({ text, device, name: person?.firstName || "" }) });
     peek("messaggio", (active && active.event ? active.event.title : "") + " · " + text.slice(0, 50));
@@ -4268,6 +4274,7 @@ function openProfile() {
   const img = $("#profilePhoto");
   if (person.photo) { img.src = person.photo; img.style.display = "block"; } else { img.removeAttribute("src"); img.style.display = "none"; }
   renderProfileBadges();
+  if (typeof paintProfileHobby === "function") paintProfileHobby();
   caricaMioProfilo();
   if (typeof clubLoad === "function") clubLoad();
   show("profile");
@@ -11042,9 +11049,9 @@ function passatiScelti() {
 }
 
 function renderPassati() {
-  const filtri = $("#passatiFiltri");
+  const filtri = $("#pastFiltriList");
   const box = $("#passatiList");
-  if (!filtri || !box) return;
+  if (!box) return;
   const cats = [...new Set(passatiVoti.map((p) => p.cat).filter(Boolean))];
   const chips = [
     ["recenti", t("past.filtroRecenti")],
@@ -11053,13 +11060,21 @@ function renderPassati() {
     ["passioni", t("past.filtroPassioni")],
     ...cats.map((c) => ["cat:" + c, catName(c)]),
   ];
-  filtri.innerHTML = chips
-    .map(([k, label]) => `<button class="chip ${passatiFiltro === k ? "on" : ""}" type="button" data-pf="${esc(k)}">${k === "preferiti" ? heartIcon(true) : ""}${esc(label)}</button>`)
-    .join("");
-  filtri.querySelectorAll("[data-pf]").forEach((b) => {
-    // ritoccare il filtro attivo lo toglie: si torna ai più recenti
-    b.onclick = () => { passatiFiltro = passatiFiltro === b.dataset.pf && b.dataset.pf !== "recenti" ? "recenti" : b.dataset.pf; renderPassati(); };
-  });
+  // v708: tutti i filtri stanno in un pannello solo, aperto dal tasto Filtri
+  if (filtri) {
+    filtri.innerHTML = chips
+      .map(([k, label]) => `<button class="pf-opt ${passatiFiltro === k ? "on" : ""}" type="button" data-pf="${esc(k)}"><span>${k === "preferiti" ? heartIcon(true) : ""}${esc(label)}</span><i>${passatiFiltro === k ? "✓" : ""}</i></button>`)
+      .join("");
+    filtri.querySelectorAll("[data-pf]").forEach((b) => {
+      b.onclick = () => { passatiFiltro = b.dataset.pf; renderPassati(); hide("pastFiltri"); };
+    });
+  }
+  const fc = $("#pastFilterCount");
+  if (fc) {
+    const n = passatiFiltro && passatiFiltro !== "recenti" ? 1 : 0;
+    fc.textContent = String(n);
+    fc.hidden = !n;
+  }
   const list = passatiScelti();
   const vuoto = passatiQ.trim()
     ? t("search.none", { q: passatiQ.trim() })
@@ -11069,6 +11084,14 @@ function renderPassati() {
   box.innerHTML = list.length ? list.map(pastCard).join("") : `<div class="empty"><b>${esc(vuoto)}</b></div>`;
   box.querySelectorAll("[data-past]").forEach((b) => { b.onclick = () => openPast(b.dataset.past); });
 }
+
+// v708: il tasto Filtri accanto alla ricerca dei ricordi
+(function initPastFiltri708() {
+  const b = $("#pastFilterBtn");
+  if (b) b.onclick = () => { renderPassati(); show("pastFiltri"); };
+  const r = $("#pastFiltriReset");
+  if (r) r.onclick = () => { passatiFiltro = "recenti"; renderPassati(); hide("pastFiltri"); };
+})();
 
 // l'evento passato si apre per intero: le foto, chi c'era, e sotto le recensioni
 function openPast(id) {
@@ -13200,6 +13223,40 @@ function meetFotoList(p) {
   return out;
 }
 
+// v708: il pallino di Incontri conta solo i match nuovi, non quelli già visti
+const MEET_VISTI_KEY = "fuori.meetMatchVisti";
+function meetVisti() {
+  try {
+    const v = JSON.parse(localStorage.getItem(MEET_VISTI_KEY) || "[]");
+    return new Set(Array.isArray(v) ? v.map(String) : []);
+  } catch { return new Set(); }
+}
+function meetSegnaVisti(ids) {
+  if (!Array.isArray(ids) || !ids.length) return;
+  const s = meetVisti();
+  for (const id of ids) if (id) s.add(String(id));
+  try { localStorage.setItem(MEET_VISTI_KEY, JSON.stringify([...s].slice(-200))); } catch {}
+}
+function meetAggiornaBadge(n) {
+  const k = Math.max(0, Number(n) || 0);
+  const eb = $("#meetBadge");
+  if (eb) { eb.textContent = String(k); eb.hidden = !k; }
+  const tb = $("#matchTabBadge");
+  if (tb) { tb.textContent = String(k); tb.hidden = !k; }
+}
+function meetBadgeDaIds(ids) {
+  if (Array.isArray(ids)) meet.matchIds = ids.map(String);
+  const tutti = meet.matchIds || [];
+  const aperto = $("#meet") && !$("#meet").hidden;
+  if (aperto) {
+    meetSegnaVisti(tutti);
+    meetAggiornaBadge(0);
+    return;
+  }
+  const visti = meetVisti();
+  meetAggiornaBadge(tutti.filter((id) => id && !visti.has(String(id))).length);
+}
+
 // cambia foto nella card: -1 indietro, +1 avanti
 function meetFoto(d) {
   const p = meet.corrente;
@@ -13281,6 +13338,7 @@ async function meetLoad() {
     meet.persone = d.persone || [];
     meet.miei = d.interessi || [];
     meet.match = Number(d.match) || 0;
+    meet.matchIds = Array.isArray(d.matchIds) ? d.matchIds.map(String) : meet.matchIds || [];
     meet.interessati = Number(d.interessati) || 0;
     meet.scelto = 0;
     meet.fotoIdx = 0;
@@ -13291,10 +13349,7 @@ async function meetLoad() {
     if (typeof meetPaintBanner === "function") meetPaintBanner();
     const badge = $("#meetMatchCount");
     if (badge) badge.textContent = String(meet.match);
-    const entry = $("#meetBadge");
-    if (entry) { entry.textContent = String(meet.match); entry.hidden = !meet.match; }
-    const tb = $("#matchTabBadge");
-    if (tb) { tb.textContent = String(meet.match); tb.hidden = !meet.match; }
+    meetBadgeDaIds(meet.matchIds);
     const sn = $("#meetScartatiN");
     if (sn) sn.textContent = String(meet.scartati || 0);
     const cn = $("#meetChatN");
@@ -13423,6 +13478,10 @@ async function meetLike() {
       meet.match++;
       const c = $("#meetMatchCount");
       if (c) c.textContent = String(meet.match);
+      // il match è appena comparso: l'hai visto, quindi non deve restare come "nuovo"
+      meet.matchIds = [...new Set([...(meet.matchIds || []), String(p.id)])];
+      meetSegnaVisti([p.id]);
+      meetAggiornaBadge(0);
       meetWin(p, { nuovo: true });
       clubLoad();
     }
@@ -13466,6 +13525,7 @@ function meetWin(p, opt = {}) {
     <p class="mw-sec">Che cosa vi va?</p>
     <div class="mw-idee">${idee.map((x) => `<button type="button" class="mw-idea" data-idea="${x.id}"><span>${x.e}</span>${esc(x.t)}</button>`).join("")}</div>
     <div id="mwStato" class="mw-stato"></div>
+    <button class="btn ghost wide" type="button" id="mwProfile">Vedi profilo</button>
     <div class="mw-actions">
       <button class="btn ghost" type="button" id="mwChat">Scriviti</button>
       <button class="btn primary" type="button" id="mwCrea" hidden>Organizza insieme</button>
@@ -13478,6 +13538,8 @@ function meetWin(p, opt = {}) {
     const scelta = box.querySelector(`[data-idea="${opt.mia}"]`);
     if (scelta) scelta.classList.add("on");
   }
+  const profilo = $("#mwProfile");
+  if (profilo) profilo.onclick = () => { if (typeof apriMeetPerson === "function") apriMeetPerson(p); };
   const chat = $("#mwChat");
   if (chat) chat.onclick = () => meetChatOpen(p);
   const crea = $("#mwCrea");
@@ -13585,6 +13647,8 @@ async function meetChatOpen(p) {
   if (ava) ava.innerHTML = meetAvatar(p).replace(/^<span[^>]*>/, "").replace(/<\/span>$/, "");
   const body = $("#mchatBody");
   if (body) body.innerHTML = `<p class="hint">Carico i messaggi…</p>`;
+  const prof = $("#mchatProfileBtn");
+  if (prof) prof.onclick = () => { if (meet.chat.person && typeof apriMeetPerson === "function") apriMeetPerson(meet.chat.person); };
   hide("meetWin");
   hide("meetList");
   show("meetChat");
@@ -13629,7 +13693,7 @@ async function meetSendChat(e) {
   const testo = (inp && inp.value || "").trim();
   if (!testo || !c.target || c.sending) return;
   c.sending = true;
-  if (inp) inp.value = "";
+  if (inp) { inp.value = ""; inp.style.height = "auto"; }
   try {
     await api("/meet/chat", { method: "POST", body: JSON.stringify({ device, target: c.target, text: testo }) });
     await meetChatPolla();
@@ -13674,16 +13738,14 @@ function clubPaint() {
   // il numero dei match si vede già dalla home, senza aprire Incontri
   if (Number.isFinite(Number(c.match))) {
     meet.match = Number(c.match);
-    const eb = $("#meetBadge");
-    if (eb) { eb.textContent = String(meet.match); eb.hidden = !meet.match; }
     const mc = $("#meetMatchCount");
     if (mc) mc.textContent = String(meet.match);
   }
+  if (Array.isArray(c.matchIds)) meet.matchIds = c.matchIds.map(String);
+  meetBadgeDaIds(meet.matchIds || []);
   // v702: il riassunto fuori dalla cartella "I tuoi progressi" e il pallino Match in basso
   const sum = $("#profFoldSum");
   if (sum) sum.textContent = `${lv.nome || "Curioso"} · ${c.punti || 0} pt · ${lv.prossimo ? `ti mancano ${lv.mancano} pt per ${lv.prossimo}` : "livello massimo"}`;
-  const tb = $("#matchTabBadge");
-  if (tb && Number.isFinite(Number(c.match))) { const mm = Number(c.match) || 0; tb.textContent = String(mm); tb.hidden = !mm; }
   const mis = $("#clubMissions");
   if (mis) {
     mis.innerHTML = (c.missioni || []).map((m) => `<button class="club-mis ${m.fatto >= m.obiettivo ? "done" : ""}" type="button" data-club-m="${m.id}">
@@ -13734,8 +13796,7 @@ async function meetPaintChats(riprova) {
     meet.chats = list;
     if (Number.isFinite(Number(d.conteggio))) meet.match = Number(d.conteggio);
     if (n) n.textContent = String(list.length);
-    const tb = $("#matchTabBadge");
-    if (tb) { const mm = (meet.chats && meet.chats.length) || meet.match || 0; tb.textContent = String(mm); tb.hidden = !mm; }
+    meetBadgeDaIds(list.map((x) => x.id));
     if (!list.length) {
       box.innerHTML = `<div class="meet-empty-ico">💬</div><b>Ancora nessuna chat</b><span>Quando fai match, qui trovi la conversazione con l'altra persona. Tocca Persone per cominciare.</span>`;
       return;
@@ -13769,6 +13830,9 @@ function meetOpen() {
     return;
   }
   show("meet");
+  // appena apri Incontri, i match che c'erano sono visti: il pallino sparisce
+  if (Array.isArray(meet.matchIds)) meetSegnaVisti(meet.matchIds);
+  meetAggiornaBadge(0);
   meetMostraTab(false);
   meetChipsInteressi();
   meetPaintKm();
@@ -13796,6 +13860,8 @@ function meetOpen() {
   const resetBtn = $("#meetResetBtn"); if (resetBtn) resetBtn.onclick = () => { if (typeof meetRicomincia === "function") meetRicomincia(); };
   const scartBtn = $("#meetScartatiBtn"); if (scartBtn) scartBtn.onclick = () => { if (typeof apriScartati === "function") apriScartati(); };
   const form = $("#mchatForm"); if (form) form.onsubmit = meetSendChat;
+  const mIn = $("#mchatInput");
+  if (mIn) mIn.addEventListener("input", () => { mIn.style.height = "auto"; mIn.style.height = Math.min(120, mIn.scrollHeight) + "px"; });
   // appena l'app è pronta, il club si fa vedere
   setTimeout(clubLoad, 1400);
 })();
@@ -14217,6 +14283,22 @@ const T702 = {
   "Lascia": ["Leave", "Dejar", "Deixar"],
   "Nessuno scartato": ["Nobody skipped", "Nadie descartado", "Ninguém descartado"],
   "Cosa dicono i numeri": ["What the numbers say", "Qué dicen los números", "O que dizem os números"],
+  // v708: hobby, profilo, filtri dei ricordi
+  "I miei hobby": ["My hobbies", "Mis aficiones", "Os meus hobbies"],
+  "Scegli i tuoi hobby": ["Choose your hobbies", "Elige tus aficiones", "Escolha os seus hobbies"],
+  "Cerca hobby": ["Search hobbies", "Buscar aficiones", "Procurar hobbies"],
+  "Mostra altro": ["Show more", "Mostrar más", "Mostrar mais"],
+  "Mostra meno": ["Show less", "Mostrar menos", "Mostrar menos"],
+  "Ancora nessun hobby scelto": ["No hobbies chosen yet", "Aún no has elegido aficiones", "Ainda não escolheu hobbies"],
+  "Vedi profilo": ["View profile", "Ver perfil", "Ver perfil"],
+  "I suoi hobby": ["Their hobbies", "Sus aficiones", "Os hobbies dele"],
+  "Filtri": ["Filters", "Filtros", "Filtros"],
+  "Eventi passati": ["Past events", "Eventos pasados", "Eventos passados"],
+  "Mostra i ricordi": ["Show memories", "Mostrar recuerdos", "Mostrar memórias"],
+  "Azzera i filtri": ["Clear filters", "Borrar filtros", "Limpar filtros"],
+  "Scegli come vedere i ricordi della community.": ["Choose how to see community memories.", "Elige cómo ver los recuerdos de la comunidad.", "Escolha como ver as memórias da comunidade."],
+  "Scegli quello che ti piace: così trovi persone con i tuoi stessi gusti.": ["Pick what you like: this way you find people with the same tastes.", "Elige lo que te gusta: así encuentras personas con tus mismos gustos.", "Escolha o que gosta: assim encontra pessoas com os mesmos gostos."],
+  "Nessun hobby trovato. Prova con un'altra parola.": ["No hobbies found. Try another word.", "No se encontraron aficiones. Prueba con otra palabra.", "Nenhum hobby encontrado. Tente outra palavra."],
 };
 
 function traduci702(root) {
@@ -14292,7 +14374,7 @@ function disegnaMeetPerson(p) {
   const interessi = p.interests || [];
   const comuni = new Set(p.shared || []);
   const chips = interessi.length
-    ? `<section class="mp-block"><h3><span aria-hidden="true">✨</span> Interessi</h3>
+    ? `<section class="mp-block"><h3><span aria-hidden="true">✨</span> I suoi hobby</h3>
         <div class="mp-chips">${interessi.map((x) => `<span class="mp-chip${comuni.has(x) ? " shared" : ""}">${esc(x)}</span>`).join("")}</div>
         ${(p.shared || []).length ? `<p class="mp-note">In comune con te: ${esc(p.shared.join(", "))}</p>` : ""}
       </section>`
@@ -14433,8 +14515,9 @@ async function likeScartato(id, list, btn) {
       meet.match++;
       const c = $("#meetMatchCount");
       if (c) c.textContent = String(meet.match);
-      const tb = $("#matchTabBadge");
-      if (tb) { tb.textContent = String(meet.match); tb.hidden = !meet.match; }
+      meet.matchIds = [...new Set([...(meet.matchIds || []), String(p.id)])];
+      meetSegnaVisti([p.id]);
+      meetAggiornaBadge(0);
       meetWin(p, { nuovo: true });
       clubLoad();
     } else {
@@ -14454,4 +14537,177 @@ async function likeScartato(id, list, btn) {
     if (typeof clubLoad === "function") clubLoad();
     show("progressi");
   };
+})();
+/* ---------- v708: i miei hobby, tanti e tutti da scegliere ---------- */
+// Nel profilo ognuno sceglie fino a 10 hobby, divisi per gruppi, come in una
+// vera scheda di presentazione. Si salvano in "interests": così li vedono anche
+// le persone quando fai match e i gusti in comune funzionano davvero.
+const HOBBY_MAX = 10;
+const HOBBY_GRUPPI = [
+  { n: "Benessere e lifestyle", items: [
+    ["💖", "Self love"], ["🔮", "Astrologia"], ["🔮", "Tarocchi"], ["🌼", "Cura di sé"],
+    ["🧘", "Meditazione"], ["💄", "Make up"], ["🧘", "Mindfulness"], ["🧖", "Sauna"],
+    ["📈", "Crescita personale"], ["🧴", "Skincare"], ["🕯", "Spa"], ["🦋", "Provare cose nuove"],
+    ["🧘", "Yoga"], ["🏃", "Vita attiva"],
+  ] },
+  { n: "Cibo e bevande", items: [
+    ["🍢", "Tour gastronomici"], ["🍴", "Cibo"], ["☕", "Caffè"], ["🥞", "Brunch"],
+    ["🍺", "Birre artigianali"], ["🍵", "Tè"], ["🍷", "Enogastronomia"], ["🍣", "Sushi"],
+    ["🧋", "Bubble tea"], ["🌮", "Street Food"], ["🫐", "Açaí"], ["🍗", "BBQ"],
+    ["🍜", "Pho"], ["🥗", "Dieta vegana"], ["🍦", "Gelato"], ["🍱", "Cibo coreano"],
+    ["🍜", "Ramen"], ["🍹", "Cocktail"], ["🍰", "Dolci"], ["🍸", "Mocktail"],
+  ] },
+  { n: "Creatività", items: [
+    ["💻", "Freelancer"], ["🗿", "Tatuaggi"], ["🖼", "Arte"], ["💃", "Ballare"],
+    ["📝", "Poesia"], ["👟", "Sneakers"], ["♻️", "Upcycling"], ["👗", "Moda vintage"],
+    ["🎤", "A cappella"], ["🎶", "Coro"], ["🪄", "Content Creation"], ["🦸", "Cosplay"],
+    ["🖍", "Disegnare"], ["💼", "Imprenditoria"], ["✈️", "Scambi culturali"], ["📈", "Investimenti"],
+    ["📚", "Letteratura"], ["🎻", "Suonare uno strumento"], ["🎼", "Scrivere musica"],
+    ["🖼", "NFT"], ["🎨", "Pittura"], ["🏠", "Mercato immobiliare"], ["🎤", "Cantare"],
+    ["✍️", "Scrittura"], ["📷", "Fotografia"], ["🛠", "Fai da te"], ["🗣", "Tandem linguistico"],
+    ["👠", "Moda"], ["💻", "Blogging"],
+  ] },
+  { n: "Fandom", items: [
+    ["📼", "Cresciute negli anni '90"], ["🏀", "NBA"], ["⚾", "MLB"],
+    ["🎲", "Dungeons & Dragons"], ["⚡", "Harry Potter"], ["📖", "Manga"],
+    ["🦸", "Marvel"], ["🏰", "Disney"], ["🦸", "Comic-con"],
+  ] },
+  { n: "Gaming", items: [
+    ["🎮", "Esport"], ["🎮", "Among Us"], ["🕹", "Atari"], ["🎮", "Fortnite"],
+    ["🏆", "League of Legends"], ["🕹", "Nintendo"], ["🎮", "Playstation"],
+    ["🎮", "Roblox"], ["🎮", "Xbox"],
+  ] },
+  { n: "Musica", items: [
+    ["🎸", "Band musicali"], ["🙏", "Musica gospel"], ["🎸", "Musica rock"], ["🇯🇵", "J-Pop"],
+    ["🎤", "Hip hop"], ["🤠", "Musica country"], ["🎸", "Musica funk"], ["🎤", "Grime"],
+    ["🇬🇧", "Britpop anni '90"], ["🪘", "Reggaeton"], ["💻", "Musica elettronica"],
+    ["🤘", "Heavy metal"], ["🎤", "Musica trap"], ["🇰🇷", "K-Pop"], ["🎵", "Musica"],
+    ["🎭", "Opera"], ["💃", "Musica latina"], ["🪕", "Musica folk"], ["🔊", "Musica house"],
+    ["⚡", "EDM"], ["🎵", "R&B"], ["🎷", "Jazz"], ["🔊", "Techno"], ["🎤", "Musica indie"],
+    ["🎸", "Musica alternativa"], ["🎤", "Musica pop"], ["🎸", "Punk rock"], ["🎤", "Musica rap"],
+    ["🎵", "Musica soul"],
+  ] },
+  { n: "Natura e avventure", items: [
+    ["⛵", "Vela"], ["⛷", "Sci"], ["🏂", "Snowboarding"], ["🍹", "Beach bar"],
+    ["🚤", "Moto d'acqua"], ["🚶", "Passeggiate"], ["🤿", "Tuffi"], ["🚣", "Canottaggio"],
+    ["🌳", "Natura"], ["🏄", "Surf"], ["🐕", "Portare a spasso il cane"], ["🚗", "Viaggi in auto"],
+    ["🛋", "Couchsurfing"], ["🎒", "Backpacking"], ["🤿", "Immersioni in apnea"],
+    ["🏔", "Montagna"], ["🏄", "Paddle Boarding"], ["🪂", "Parapendio"],
+    ["🧗", "Arrampicata su roccia"], ["🧖", "Sauna e terme"], ["🧺", "Picnic"],
+    ["✈️", "Viaggiare"], ["⛺", "Campeggio"], ["🎣", "Pesca"], ["🥾", "Trekking"],
+  ] },
+  { n: "Passatempi da casa", items: [
+    ["🎲", "Giochi da tavolo"], ["💡", "Quiz"], ["🍳", "Cucina"], ["🪴", "Giardinaggio"],
+    ["📺", "Maratona di serie TV"], ["🏋️", "Allenamento a casa"], ["🎮", "Videogiochi online"],
+    ["🛒", "Shopping online"], ["📚", "Leggere"], ["🧁", "Pasticceria"],
+  ] },
+  { n: "Social e contenuti", items: [
+    ["🎙", "Podcast"], ["🎥", "Vlogging"], ["😂", "Meme"], ["🌐", "Metaverso"],
+    ["📌", "Pinterest"], ["📱", "Social media"], ["☁️", "SoundCloud"], ["🎧", "Spotify"],
+    ["📱", "TikTok"], ["📺", "Twitch"], ["🕶", "Realtà virtuale"], ["▶️", "YouTube"],
+    ["📝", "Scrivere un blog"],
+  ] },
+];
+
+// da nome a emoji: serve per mostrare i pallini scelti in cima
+const HOBBY_EMOJI = (() => {
+  const m = {};
+  for (const g of HOBBY_GRUPPI) for (const [e, n] of g.items) if (!m[n]) m[n] = e;
+  return m;
+})();
+
+let hobbySel = [];
+let hobbyTerm = "";
+const hobbyOpen = new Set();
+
+function paintProfileHobby() {
+  const box = $("#profileHobbyChips");
+  if (!box) return;
+  const list = (person && person.interests) || [];
+  const count = $("#profileHobbyCount");
+  if (count) count.textContent = `${list.length} su ${HOBBY_MAX}`;
+  box.innerHTML = list.length
+    ? list.map((x) => `<span class="mp-chip">${esc(x)}</span>`).join("")
+    : `<p class="pf-hobby-empty">Scegli quello che ti piace: così trovi persone con i tuoi stessi gusti.</p>`;
+}
+
+function apriHobby() {
+  if (!person) { openRegister(); return; }
+  hobbySel = [...(person.interests || [])];
+  hobbyTerm = "";
+  const inp = $("#hobbySearch");
+  if (inp) inp.value = "";
+  disegnaHobby();
+  show("hobby");
+}
+
+function disegnaHobby() {
+  const count = $("#hobbyCount");
+  if (count) count.textContent = `${hobbySel.length} su ${HOBBY_MAX}`;
+  const chosen = $("#hobbyChosen");
+  if (chosen) {
+    chosen.innerHTML = hobbySel.length
+      ? hobbySel.map((x) => `<button type="button" class="hb-ch" data-hb-rm="${esc(x)}"><span aria-hidden="true">${HOBBY_EMOJI[x] || "✨"}</span>${esc(x)} <i>×</i></button>`).join("")
+      : `<span class="hb-none">Ancora nessun hobby scelto</span>`;
+    chosen.querySelectorAll("[data-hb-rm]").forEach((b) => { b.onclick = () => toggleHobby(b.dataset.hbRm); });
+  }
+  const box = $("#hobbyGroups");
+  if (!box) return;
+  const term = piega(hobbyTerm).trim();
+  const parti = [];
+  for (const g of HOBBY_GRUPPI) {
+    const items = g.items.filter(([, nome]) => !term || piega(nome).includes(term));
+    if (!items.length) continue;
+    const aperto = hobbyOpen.has(g.n) || Boolean(term);
+    const shown = aperto ? items : items.slice(0, 8);
+    parti.push(`<section class="hb-group">
+      <h3>${esc(g.n)}</h3>
+      <div class="hb-items">${shown.map(([e, n]) => `<button type="button" class="hb-item${hobbySel.includes(n) ? " on" : ""}" data-hb="${esc(n)}"><span aria-hidden="true">${e}</span>${esc(n)}</button>`).join("")}</div>
+      ${items.length > 8 && !term ? `<button type="button" class="hb-more" data-hb-more="${esc(g.n)}">${aperto ? "Mostra meno" : "Mostra altro"}</button>` : ""}
+    </section>`);
+  }
+  box.innerHTML = parti.join("") || `<p class="muted">Nessun hobby trovato. Prova con un'altra parola.</p>`;
+  box.querySelectorAll("[data-hb]").forEach((b) => { b.onclick = () => toggleHobby(b.dataset.hb); });
+  box.querySelectorAll("[data-hb-more]").forEach((b) => {
+    b.onclick = () => {
+      const n = b.dataset.hbMore;
+      if (hobbyOpen.has(n)) hobbyOpen.delete(n); else hobbyOpen.add(n);
+      disegnaHobby();
+    };
+  });
+}
+
+let hobbyBusy = false;
+async function toggleHobby(nome) {
+  if (!nome || !person || hobbyBusy) return;
+  const prima = [...hobbySel];
+  if (hobbySel.includes(nome)) hobbySel = hobbySel.filter((x) => x !== nome);
+  else if (hobbySel.length >= HOBBY_MAX) { toast(`Puoi scegliere fino a ${HOBBY_MAX} hobby.`); return; }
+  else hobbySel = hobbySel.concat(nome);
+  hobbyBusy = true;
+  disegnaHobby();
+  // si vede subito anche nel profilo sotto
+  person.interests = [...hobbySel];
+  save(K.person, person);
+  paintProfileHobby();
+  try {
+    await api("/profile", { method: "POST", body: JSON.stringify({ email: person.email, device, interests: hobbySel }) });
+  } catch (err) {
+    hobbySel = prima;
+    person.interests = [...prima];
+    save(K.person, person);
+    paintProfileHobby();
+    disegnaHobby();
+    toastErr((err && err.data && err.data.error) || t("toast.error"));
+  } finally {
+    hobbyBusy = false;
+  }
+}
+
+(function init708() {
+  const ib = $("#interestsBtn");
+  if (ib) ib.onclick = apriHobby;
+  const hs = $("#hobbySearch");
+  if (hs) hs.oninput = () => { hobbyTerm = hs.value; disegnaHobby(); };
+  if (person) paintProfileHobby();
 })();

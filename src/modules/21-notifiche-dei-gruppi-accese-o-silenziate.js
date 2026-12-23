@@ -291,6 +291,7 @@ async function sendChat(e) {
   const text = input.value.trim();
   if (!text) return;
   input.value = "";
+  if (input.tagName === "TEXTAREA") input.style.height = "auto";
   try {
     await api(`/events/${chatId}/messages`, { method: "POST", body: JSON.stringify({ text, device, name: person?.firstName || "" }) });
     peek("messaggio", (active && active.event ? active.event.title : "") + " · " + text.slice(0, 50));

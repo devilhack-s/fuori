@@ -39,7 +39,7 @@ const SCHEMA_V = 14;
 
 // la versione dell'app: la aggiorna build.sh da sola leggendo src/app.js.
 // I telefoni la chiedono ogni minuto e, se è cambiata, si aggiornano da soli.
-const CLIENT_V = "707";
+const CLIENT_V = "708";
 
 async function initDb(env) {
   if (ready) return;
@@ -8603,6 +8603,15 @@ async function meetWhere(env, request) {
   return json({ ok: true });
 }
 
+// v708: gli id delle persone con cui hai fatto match: servono al telefono per
+// contare solo i match nuovi, non quelli già visti.
+async function meetMatchIds(env, device) {
+  const { results } = await env.DB.prepare(
+    `SELECT a.b AS id FROM meet_likes a JOIN meet_likes b ON b.a = a.b AND b.b = a.a WHERE a.a = ? ORDER BY a.at DESC LIMIT 100`
+  ).bind(device).all().catch(() => ({ results: [] }));
+  return (results || []).map((r) => String(r.id || "")).filter(Boolean);
+}
+
 async function meetList(env, url) {
   await ensureMeet(env).catch(() => {});
   const device = String(url.searchParams.get("device") || "").slice(0, 64);
@@ -8662,9 +8671,11 @@ async function meetList(env, url) {
   const persone = out.slice(0, 30);
   const foto = await meetPhotos(env, persone.map((p) => p.id));
   for (const p of persone) p.photos = foto[p.id] || [];
+  const idsMatch = await meetMatchIds(env, device);
   return json({
     persone,
     match: Number(conta?.n) || 0,
+    matchIds: idsMatch,
     interessati: Number(aspettano?.n) || 0,
     scartati: Number(scartati?.n) || 0,
     interessi: miei,
@@ -8918,12 +8929,14 @@ async function clubGet(env, url) {
     { id: "evento", testo: "Partecipa a un evento", fatto: Math.min(1, Number(presi?.n) || 0), obiettivo: 1, punti: 10 },
     { id: "foto", testo: "Pubblica una foto nella Community", fatto: Math.min(1, Number(foto?.n) || 0), obiettivo: 1, punti: 8 },
   ];
+  const idsMatch = await meetMatchIds(env, device);
   return json({
     punti,
     livello: clubLivello(punti),
     streak: Number(row?.streak) || 0,
     giorni: Number(row?.days) || 0,
     match: Number(totaleMatch?.n) || 0,
+    matchIds: idsMatch,
     missioni,
     livelli: CLUB_LIV,
   });

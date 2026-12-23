@@ -89,6 +89,22 @@ const T702 = {
   "Lascia": ["Leave", "Dejar", "Deixar"],
   "Nessuno scartato": ["Nobody skipped", "Nadie descartado", "Ninguém descartado"],
   "Cosa dicono i numeri": ["What the numbers say", "Qué dicen los números", "O que dizem os números"],
+  // v708: hobby, profilo, filtri dei ricordi
+  "I miei hobby": ["My hobbies", "Mis aficiones", "Os meus hobbies"],
+  "Scegli i tuoi hobby": ["Choose your hobbies", "Elige tus aficiones", "Escolha os seus hobbies"],
+  "Cerca hobby": ["Search hobbies", "Buscar aficiones", "Procurar hobbies"],
+  "Mostra altro": ["Show more", "Mostrar más", "Mostrar mais"],
+  "Mostra meno": ["Show less", "Mostrar menos", "Mostrar menos"],
+  "Ancora nessun hobby scelto": ["No hobbies chosen yet", "Aún no has elegido aficiones", "Ainda não escolheu hobbies"],
+  "Vedi profilo": ["View profile", "Ver perfil", "Ver perfil"],
+  "I suoi hobby": ["Their hobbies", "Sus aficiones", "Os hobbies dele"],
+  "Filtri": ["Filters", "Filtros", "Filtros"],
+  "Eventi passati": ["Past events", "Eventos pasados", "Eventos passados"],
+  "Mostra i ricordi": ["Show memories", "Mostrar recuerdos", "Mostrar memórias"],
+  "Azzera i filtri": ["Clear filters", "Borrar filtros", "Limpar filtros"],
+  "Scegli come vedere i ricordi della community.": ["Choose how to see community memories.", "Elige cómo ver los recuerdos de la comunidad.", "Escolha como ver as memórias da comunidade."],
+  "Scegli quello che ti piace: così trovi persone con i tuoi stessi gusti.": ["Pick what you like: this way you find people with the same tastes.", "Elige lo que te gusta: así encuentras personas con tus mismos gustos.", "Escolha o que gosta: assim encontra pessoas com os mesmos gostos."],
+  "Nessun hobby trovato. Prova con un'altra parola.": ["No hobbies found. Try another word.", "No se encontraron aficiones. Prueba con otra palabra.", "Nenhum hobby encontrado. Tente outra palavra."],
 };
 
 function traduci702(root) {

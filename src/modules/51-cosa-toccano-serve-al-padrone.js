@@ -403,9 +403,9 @@ function passatiScelti() {
 }
 
 function renderPassati() {
-  const filtri = $("#passatiFiltri");
+  const filtri = $("#pastFiltriList");
   const box = $("#passatiList");
-  if (!filtri || !box) return;
+  if (!box) return;
   const cats = [...new Set(passatiVoti.map((p) => p.cat).filter(Boolean))];
   const chips = [
     ["recenti", t("past.filtroRecenti")],
@@ -414,13 +414,21 @@ function renderPassati() {
     ["passioni", t("past.filtroPassioni")],
     ...cats.map((c) => ["cat:" + c, catName(c)]),
   ];
-  filtri.innerHTML = chips
-    .map(([k, label]) => `<button class="chip ${passatiFiltro === k ? "on" : ""}" type="button" data-pf="${esc(k)}">${k === "preferiti" ? heartIcon(true) : ""}${esc(label)}</button>`)
-    .join("");
-  filtri.querySelectorAll("[data-pf]").forEach((b) => {
-    // ritoccare il filtro attivo lo toglie: si torna ai più recenti
-    b.onclick = () => { passatiFiltro = passatiFiltro === b.dataset.pf && b.dataset.pf !== "recenti" ? "recenti" : b.dataset.pf; renderPassati(); };
-  });
+  // v708: tutti i filtri stanno in un pannello solo, aperto dal tasto Filtri
+  if (filtri) {
+    filtri.innerHTML = chips
+      .map(([k, label]) => `<button class="pf-opt ${passatiFiltro === k ? "on" : ""}" type="button" data-pf="${esc(k)}"><span>${k === "preferiti" ? heartIcon(true) : ""}${esc(label)}</span><i>${passatiFiltro === k ? "✓" : ""}</i></button>`)
+      .join("");
+    filtri.querySelectorAll("[data-pf]").forEach((b) => {
+      b.onclick = () => { passatiFiltro = b.dataset.pf; renderPassati(); hide("pastFiltri"); };
+    });
+  }
+  const fc = $("#pastFilterCount");
+  if (fc) {
+    const n = passatiFiltro && passatiFiltro !== "recenti" ? 1 : 0;
+    fc.textContent = String(n);
+    fc.hidden = !n;
+  }
   const list = passatiScelti();
   const vuoto = passatiQ.trim()
     ? t("search.none", { q: passatiQ.trim() })
@@ -430,6 +438,14 @@ function renderPassati() {
   box.innerHTML = list.length ? list.map(pastCard).join("") : `<div class="empty"><b>${esc(vuoto)}</b></div>`;
   box.querySelectorAll("[data-past]").forEach((b) => { b.onclick = () => openPast(b.dataset.past); });
 }
+
+// v708: il tasto Filtri accanto alla ricerca dei ricordi
+(function initPastFiltri708() {
+  const b = $("#pastFilterBtn");
+  if (b) b.onclick = () => { renderPassati(); show("pastFiltri"); };
+  const r = $("#pastFiltriReset");
+  if (r) r.onclick = () => { passatiFiltro = "recenti"; renderPassati(); hide("pastFiltri"); };
+})();
 
 // l'evento passato si apre per intero: le foto, chi c'era, e sotto le recensioni
 function openPast(id) {

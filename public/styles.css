@@ -3063,3 +3063,94 @@ body.has-sheet{overflow:hidden!important;overscroll-behavior:none}
   .ai-bubble.mascot .mascot-face,.ai-bubble.mascot .mx-halo,.ai-bubble.mascot.mf-chat .mascot-face,.ai-bubble.mascot.mf-chat .mx-cheek{animation:none!important}
   .mp-foto.on{animation:none}
 }
+
+/* ================= v708: bottoni puliti, hobby, filtri ricordi, chat ================= */
+
+/* --- Crea e Partecipa: ridisegnati da zero, colori pieni, niente ombre scure --- */
+.hand-row.pills-hero .hero-pill.red,
+.hand-row.pills-hero .hero-pill.blue{
+  border:1px solid rgba(255,255,255,.30)!important;
+  border-radius:999px!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.36),inset 0 -2px 4px rgba(0,0,0,.14)!important;
+  filter:none!important;
+  text-shadow:none!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+  transition:transform .14s ease,filter .16s ease!important;
+}
+.hand-row.pills-hero .hero-pill.red{
+  background-color:#e11d33!important;
+  background-image:linear-gradient(180deg,#ff5b5b 0%,#ee2236 48%,#c60c24 100%)!important;
+}
+.hand-row.pills-hero .hero-pill.blue{
+  background-color:#1638c8!important;
+  background-image:linear-gradient(180deg,#3f6bff 0%,#1f45d8 48%,#1329a8 100%)!important;
+}
+.hand-row.pills-hero .hero-pill.red .hp-main,
+.hand-row.pills-hero .hero-pill.blue .hp-main,
+.hand-row.pills-hero .hero-pill.red .hp-sub,
+.hand-row.pills-hero .hero-pill.blue .hp-sub{
+  color:#fff!important;
+  text-shadow:none!important;
+  opacity:1!important;
+}
+.hand-row.pills-hero .hero-pill.red:hover,
+.hand-row.pills-hero .hero-pill.blue:hover{filter:brightness(1.04)!important}
+.hand-row.pills-hero .hero-pill.red:active,
+.hand-row.pills-hero .hero-pill.blue:active{transform:scale(.955)!important;filter:brightness(1.08)!important}
+
+/* --- chat: Invio va a capo, il messaggio parte solo dal tasto Invia --- */
+.mchat-form textarea,
+.chat-form textarea{
+  flex:1;min-width:0;background:#111;border:1px solid #2b2b2b;border-radius:18px;
+  padding:10px 14px;font-size:14px;line-height:1.35;font-family:inherit;color:inherit;
+  resize:none;overflow-y:auto;max-height:120px;min-height:42px;
+}
+.chat-form textarea{border-radius:14px;max-height:100px}
+.mchat-form button[type="submit"],.chat-form button[type="submit"]{flex:0 0 auto;align-self:flex-end}
+.mchat-b{white-space:pre-wrap}
+.chat-list .msg{white-space:pre-wrap}
+.mchat-prof{
+  margin-left:auto;flex:0 0 auto;padding:7px 11px;border-radius:999px;
+  border:1px solid #2c2f22;background:#11130d;color:#e9efdc;font:inherit;font-size:11.5px;font-weight:750;
+}
+.mchat-prof:active{border-color:var(--lime);color:#fff}
+
+/* --- eventi passati: un tasto Filtri solo, accanto alla ricerca --- */
+.pf-opts{display:flex;flex-direction:column;gap:8px;margin:8px 0 14px}
+.pf-opt{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
+  padding:12px 14px;border:1px solid #262a1c;border-radius:14px;background:#101110;
+  color:#e9ece0;font:inherit;font-size:14px;font-weight:650;text-align:left;
+}
+.pf-opt.on{border-color:var(--lime);background:rgba(200,255,46,.08);color:#eaffb0}
+.pf-opt i{font-style:normal;color:var(--lime);font-weight:800}
+.pf-opt .ic-heart{width:14px;height:14px;color:#ff7b9c;margin-right:5px;vertical-align:-.1em}
+
+/* --- profilo: blocco hobby --- */
+.pf-hobby{margin:10px 0 14px;padding:12px;border:1px solid #262a1c;border-radius:16px;background:#0f100d}
+.pf-hobby-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.pf-hobby-top b{font-size:14px;color:#fff}
+.pf-hobby-top span{font-size:11.5px;color:#b9c1aa}
+.pf-hobby .mp-chips{margin-bottom:8px}
+.pf-hobby .btn{width:100%}
+.pf-hobby-empty{margin:0 0 8px;font-size:12px;color:#9aa38c}
+
+/* --- schermata hobby: tanti, divisi per gruppi, si scelgono e si tolgono --- */
+.hobby-sheet .sheet-in{height:96vh;max-height:96vh;display:flex;flex-direction:column;overflow:hidden;padding:16px 14px calc(14px + var(--safe))}
+.hb-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-right:40px;margin:2px 0 10px}
+.hb-head h2{margin:0;font-size:29px;font-weight:850;letter-spacing:-.03em;color:#fff}
+#hobbyCount{font-size:13px;font-weight:700;color:#d7dccf;white-space:nowrap}
+.hb-chosen{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;max-height:108px;overflow-y:auto;flex:0 0 auto}
+.hb-ch{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;background:#fff;color:#0b0b0b;font:inherit;font-size:12.5px;font-weight:700;padding:8px 12px}
+.hb-ch i{font-style:normal;opacity:.55;font-size:14px;line-height:1}
+.hb-none{font-size:12px;color:#9aa38c}
+.hb-search{display:flex;align-items:center;gap:8px;background:#151515;border:1px solid #262626;border-radius:14px;padding:10px 12px;margin-bottom:4px;flex:0 0 auto}
+.hb-search input{flex:1;min-width:0;background:none;border:0;outline:none;font-size:14.5px;color:#fff}
+#hobbyGroups{flex:1;overflow-y:auto;padding-bottom:12px;-webkit-overflow-scrolling:touch}
+.hb-group h3{font-size:19px;font-weight:800;color:#fff;letter-spacing:-.02em;margin:16px 0 8px}
+.hb-items{display:flex;flex-wrap:wrap;gap:7px}
+.hb-item{display:inline-flex;align-items:center;gap:6px;padding:9px 12px;border-radius:999px;border:1px solid #2a2a2a;background:#161616;color:#eceee6;font:inherit;font-size:13px;font-weight:600;line-height:1.2}
+.hb-item.on{background:#fff;color:#0b0b0b;border-color:#fff}
+.hb-item:active{transform:scale(.97)}
+.hb-more{display:block;margin:10px auto 2px;color:#c9cdbf;font:inherit;font-size:12px;font-weight:700;padding:6px 14px}

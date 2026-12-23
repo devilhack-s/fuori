@@ -38,7 +38,7 @@ function disegnaMeetPerson(p) {
   const interessi = p.interests || [];
   const comuni = new Set(p.shared || []);
   const chips = interessi.length
-    ? `<section class="mp-block"><h3><span aria-hidden="true">✨</span> Interessi</h3>
+    ? `<section class="mp-block"><h3><span aria-hidden="true">✨</span> I suoi hobby</h3>
         <div class="mp-chips">${interessi.map((x) => `<span class="mp-chip${comuni.has(x) ? " shared" : ""}">${esc(x)}</span>`).join("")}</div>
         ${(p.shared || []).length ? `<p class="mp-note">In comune con te: ${esc(p.shared.join(", "))}</p>` : ""}
       </section>`
@@ -179,8 +179,9 @@ async function likeScartato(id, list, btn) {
       meet.match++;
       const c = $("#meetMatchCount");
       if (c) c.textContent = String(meet.match);
-      const tb = $("#matchTabBadge");
-      if (tb) { tb.textContent = String(meet.match); tb.hidden = !meet.match; }
+      meet.matchIds = [...new Set([...(meet.matchIds || []), String(p.id)])];
+      meetSegnaVisti([p.id]);
+      meetAggiornaBadge(0);
       meetWin(p, { nuovo: true });
       clubLoad();
     } else {

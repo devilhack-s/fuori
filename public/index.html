@@ -22,14 +22,14 @@
 <meta name="twitter:image:alt" content="FUORI — eventi in Sicilia">
 <meta name="theme-color" content="#060606">
 <meta name="color-scheme" content="dark">
-<link rel="manifest" href="/manifest.webmanifest?v=707">
+<link rel="manifest" href="/manifest.webmanifest?v=708">
 <link rel="icon" href="/icons/fuori-favicon-32.png" sizes="32x32">
 <link rel="icon" href="/icons/fuori-favicon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="/icons/fuori-app-180.png">
 <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
-<script src="/boot.js?v=707"></script>
-<link rel="stylesheet" href="/styles.css?v=707">
-<link rel="preload" as="script" href="/app.min.js?v=707">
+<script src="/boot.js?v=708"></script>
+<link rel="stylesheet" href="/styles.css?v=708">
+<link rel="preload" as="script" href="/app.min.js?v=708">
 </head>
 <body>
 
@@ -118,17 +118,6 @@
     <span class="me-go" aria-hidden="true">›</span>
   </button>
 
-  <section class="tools tools-radius">
-    <div class="radius-box">
-      <div class="radius-top">
-        <label class="radius-lbl" for="radiusRange" data-i="radius.pick">Quanto lontano vuoi cercare? </label>
-        <b class="radius-val" id="radiusVal"></b>
-      </div>
-      <input id="radiusRange" class="range" type="range" min="0" max="300" step="1" value="0" aria-label="Raggio">
-      <p class="hint" id="radiusNote"></p>
-    </div>
-  </section>
-
   <div id="moodSay" class="mood-say" hidden>
     <span class="ms-emoji" id="moodSayEmoji" aria-hidden="true"></span>
     <span class="ms-txt" id="moodSayTxt"></span>
@@ -151,6 +140,17 @@
       <span class="fb-txt" data-i="filter.btn">Filtri</span>
       <span id="filterCount" class="filter-count" hidden></span>
     </button>
+    </div>
+  </section>
+
+  <section class="tools tools-radius">
+    <div class="radius-box">
+      <div class="radius-top">
+        <label class="radius-lbl" for="radiusRange" data-i="radius.pick">Quanto lontano vuoi cercare? </label>
+        <b class="radius-val" id="radiusVal"></b>
+      </div>
+      <input id="radiusRange" class="range" type="range" min="0" max="300" step="1" value="0" aria-label="Raggio">
+      <p class="hint" id="radiusNote"></p>
     </div>
   </section>
 
@@ -468,15 +468,33 @@
     <h2 data-i="past.tuttiTitolo">Tutti gli eventi passati</h2>
     <p class="muted" data-i="past.tuttiSub">Tutti i ricordi della community: puoi ordinarli e filtrare.</p>
     <label class="search-cap" for="pastSearchIn" data-i="search.pastCap">Cerca dentro gli eventi passati</label>
-    <div class="esearch" id="pastSearch">
-      <span class="esearch-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg></span>
-      <input id="pastSearchIn" class="esearch-in" type="search" autocomplete="off" enterkeyhint="search"
-             data-ph="search.pastPh" aria-label="Cerca tra gli eventi passati" aria-controls="pastSug" aria-expanded="false" aria-autocomplete="list">
-      <button class="esearch-x" id="pastSearchX" type="button" aria-label="Pulisci" hidden>×</button>
-      <div class="esearch-out" id="pastSug" role="listbox" hidden></div>
+    <div class="search-row">
+      <div class="esearch" id="pastSearch">
+        <span class="esearch-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg></span>
+        <input id="pastSearchIn" class="esearch-in" type="search" autocomplete="off" enterkeyhint="search"
+               data-ph="search.pastPh" aria-label="Cerca tra gli eventi passati" aria-controls="pastSug" aria-expanded="false" aria-autocomplete="list">
+        <button class="esearch-x" id="pastSearchX" type="button" aria-label="Pulisci" hidden>×</button>
+        <div class="esearch-out" id="pastSug" role="listbox" hidden></div>
+      </div>
+      <button class="filter-btn" id="pastFilterBtn" type="button" aria-label="Filtri">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
+        <span class="fb-txt" data-i="filter.btn">Filtri</span>
+        <span id="pastFilterCount" class="filter-count" hidden></span>
+      </button>
     </div>
-    <div class="chips past-filtri" id="passatiFiltri"></div>
     <div id="passatiList" class="pcards"></div>
+  </div>
+</div>
+
+<div class="sheet" id="pastFiltri" hidden>
+  <div class="sheet-in">
+    <button class="x" data-close type="button" aria-label="Chiudi">×</button>
+    <p class="kicker">Eventi passati</p>
+    <h2>Filtri</h2>
+    <p class="muted">Scegli come vedere i ricordi della community.</p>
+    <div class="pf-opts" id="pastFiltriList"></div>
+    <button class="btn ghost wide" id="pastFiltriReset" type="button">Azzera i filtri</button>
+    <button class="btn primary wide" data-close type="button">Mostra i ricordi</button>
   </div>
 </div>
 
@@ -925,11 +943,15 @@
       <option value="bilancia">Bilancia</option><option value="scorpione">Scorpione</option><option value="sagittario">Sagittario</option>
       <option value="capricorno">Capricorno</option><option value="acquario">Acquario</option><option value="pesci">Pesci</option>
     </select></label>
+    <section class="pf-hobby" id="profileHobbyBox">
+      <div class="pf-hobby-top"><b>I miei hobby</b><span id="profileHobbyCount">0 su 10</span></div>
+      <div id="profileHobbyChips" class="mp-chips"></div>
+      <button class="btn ghost wide" id="interestsBtn" type="button">Scegli i tuoi hobby</button>
+    </section>
     <label class="field"><span data-i="prof.bio"></span><textarea id="profileBio" rows="3" maxlength="280" data-ph="prof.bioPh"></textarea></label>
     <label class="field"><span data-i="prof.looking"></span><textarea id="profileLooking" rows="2" maxlength="200" data-ph="prof.lookingPh"></textarea></label>
     <label class="field"><span data-i="prof.done"></span><textarea id="profileDone" rows="2" maxlength="300" data-ph="prof.donePh"></textarea></label>
     <button class="btn primary wide" id="profileSave" type="button" data-i="prof.save">Salva</button>
-    <button class="btn ghost wide" id="interestsBtn" type="button"><span data-i="prof.interests">Cosa ti interessa</span></button>
     <button class="btn ghost wide" id="favFromProfile" type="button"><span data-i="prof.fav">Preferiti</span></button>
     <button class="btn ghost wide" id="verifyBtn" type="button" hidden><span>Verifica il tuo viso</span></button>
     <button class="btn ghost wide" id="statsBtn" type="button" hidden>Statistiche</button>
@@ -1096,12 +1118,22 @@
 <div class="sheet meet-chat-sheet" id="meetChat" hidden>
   <div class="sheet-in">
     <button class="x" data-close type="button" aria-label="Chiudi">×</button>
-    <div class="mchat-head"><span class="avatar" id="mchatAva"></span><div><b id="mchatName">Chat</b><span id="mchatSub"></span></div></div>
+    <div class="mchat-head"><span class="avatar" id="mchatAva"></span><div><b id="mchatName">Chat</b><span id="mchatSub"></span></div><button class="mchat-prof" id="mchatProfileBtn" type="button">Vedi profilo</button></div>
     <div class="mchat-body" id="mchatBody"></div>
     <form class="mchat-form" id="mchatForm">
-      <input id="mchatInput" type="text" maxlength="500" placeholder="Scrivi qualcosa…" autocomplete="off">
+      <textarea id="mchatInput" rows="1" maxlength="500" placeholder="Scrivi qualcosa…" autocomplete="off"></textarea>
       <button class="btn primary sm" type="submit">Invia</button>
     </form>
+  </div>
+</div>
+
+<div class="sheet hobby-sheet" id="hobby" hidden>
+  <div class="sheet-in">
+    <button class="x" data-close type="button" aria-label="Chiudi">×</button>
+    <div class="hb-head"><h2>I miei hobby</h2><span id="hobbyCount">0 su 10</span></div>
+    <div class="hb-chosen" id="hobbyChosen"></div>
+    <label class="hb-search"><span aria-hidden="true">🔍</span><input id="hobbySearch" type="search" autocomplete="off" placeholder="Cerca hobby"></label>
+    <div id="hobbyGroups"></div>
   </div>
 </div>
 
@@ -1319,7 +1351,7 @@
     </div>
     <form id="chatForm" class="chat-form">
       <button class="iconbtn chat-extra" id="stickerBtn" type="button" aria-label="Figurine">😊</button>
-      <input id="chatInput" maxlength="500" autocomplete="off" data-ph="chat.ph">
+      <textarea id="chatInput" rows="1" maxlength="500" autocomplete="off" data-ph="chat.ph"></textarea>
       <button class="btn primary sm" type="submit" data-i="chat.send"></button>
     </form>
   </div>
@@ -1650,6 +1682,6 @@
 </div>
 
 <div class="toast" id="toast" hidden></div>
-<script src="/app.min.js?v=707" defer></script>
+<script src="/app.min.js?v=708" defer></script>
 </body>
 </html>

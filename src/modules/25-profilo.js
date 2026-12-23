@@ -49,6 +49,7 @@ function openProfile() {
   const img = $("#profilePhoto");
   if (person.photo) { img.src = person.photo; img.style.display = "block"; } else { img.removeAttribute("src"); img.style.display = "none"; }
   renderProfileBadges();
+  if (typeof paintProfileHobby === "function") paintProfileHobby();
   caricaMioProfilo();
   if (typeof clubLoad === "function") clubLoad();
   show("profile");
