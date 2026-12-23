@@ -4037,3 +4037,18 @@ body.has-sheet{overflow:hidden!important;overscroll-behavior:none}
   .photo-album-sheet .album-hint{margin:7px 24px 0!important}
   .photo-album-sheet .pf-photos-grid{--album-card-w:min(44vw,320px,calc((100vh - 230px) * 9 / 16))}
 }
+
+/* ================= v741: Condividi e Lascia un parere sulla stessa riga ================= */
+.hero-social{grid-template-columns:1fr 1fr!important;gap:8px!important;margin-top:14px!important;align-items:stretch!important}
+.hero-social .hero-share{
+  min-height:52px!important;height:100%;padding:9px 10px!important;gap:7px!important;
+  justify-content:center!important;text-align:center;white-space:normal!important;
+  font-size:clamp(11px,3vw,12px)!important;font-weight:700!important;line-height:1.15!important;
+  overflow:visible!important;
+}
+.hero-social .hero-share span{min-width:0;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;text-align:center}
+.hero-social .hero-share svg{width:17px!important;height:17px!important;flex:0 0 17px!important}
+@media (max-width:360px){
+  .hero-social .hero-share{padding:8px 8px!important;gap:6px!important;font-size:11px!important}
+  .hero-social .hero-share svg{width:16px!important;height:16px!important;flex-basis:16px!important}
+}
