@@ -239,22 +239,6 @@ function renderProfilePhotos() {
   const editing = photoEditIdx >= 0;
   const count = $("#profilePhotosCount");
   if (count) count.textContent = `${lista.length}/9`;
-  const albumCount = $("#profileAlbumCount");
-  if (albumCount) albumCount.textContent = `${lista.length}/9`;
-  const albumLabel = $("#profileAlbumLabel");
-  if (albumLabel) albumLabel.textContent = lista.length ? "Guarda tutte le foto" : "Aggiungi le tue foto";
-  const albumIco = $("#profileAlbumIco"), albumImg = $("#profileAlbumImg");
-  if (albumIco && albumImg) {
-    if (person?.photo) {
-      albumImg.src = person.photo;
-      albumImg.hidden = false;
-      albumIco.style.display = "none";
-    } else {
-      albumImg.removeAttribute("src");
-      albumImg.hidden = true;
-      albumIco.style.display = "";
-    }
-  }
   grid.classList.toggle("editing", editing);
   grid.classList.toggle("empty", lista.length === 0);
   grid.oncontextmenu = (e) => e.preventDefault();
@@ -279,7 +263,9 @@ function renderProfilePhotos() {
     b.onclick = (e) => {
       if (window.__pfPhotoNoClick) { e.preventDefault(); e.stopPropagation(); return; }
       if (photoEditIdx >= 0) { window.__pfSelectPhoto(b.dataset.photo); return; }
-      // nel carosello la foto è già grande: il tocco non apre un secondo pannello
+      // toccando la foto si apre per intero, con le frecce per le altre
+      const img = b.querySelector("img");
+      if (img) vediFoto(b.dataset.photo, img.alt || "", img);
     };
     b.addEventListener("pointerdown", (e) => iniziaPressioneFoto(e, idx));
   });

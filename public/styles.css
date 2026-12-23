@@ -3864,13 +3864,13 @@ body.has-sheet{overflow:hidden!important;overscroll-behavior:none}
 }
 .hand-row.pills-hero .hero-pill::before{
   display:block!important;content:""!important;position:absolute;inset:0;z-index:0;pointer-events:none;border-radius:inherit!important;
-  background:radial-gradient(105% 70% at 26% 0%,rgba(255,255,255,.5) 0%,rgba(255,255,255,.14) 26%,rgba(255,255,255,0) 56%)!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.4) 0%,rgba(255,255,255,.15) 16%,rgba(255,255,255,0) 46%)!important;
 }
 .hand-row.pills-hero .hero-pill::after{
-  display:block!important;content:""!important;position:absolute!important;left:12%!important;right:12%!important;top:auto!important;bottom:5px!important;
-  width:auto!important;height:8px!important;z-index:0;pointer-events:none;border-radius:50%!important;
-  background:radial-gradient(ellipse at center,rgba(255,255,255,.4),rgba(255,255,255,0) 72%)!important;
-  filter:blur(2px);opacity:.6!important;
+  display:block!important;content:""!important;position:absolute!important;left:13%!important;right:13%!important;top:auto!important;bottom:10px!important;
+  width:auto!important;height:1px!important;z-index:0;pointer-events:none;border-radius:999px!important;
+  background:linear-gradient(90deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.55) 18%,rgba(255,255,255,.75) 50%,rgba(255,255,255,.55) 82%,rgba(255,255,255,0) 100%)!important;
+  filter:none!important;opacity:.62!important;
 }
 .hand-row.pills-hero .hero-pill .hp-ico{
   position:relative;z-index:1;width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:50%!important;
@@ -3938,18 +3938,16 @@ body.has-sheet{overflow:hidden!important;overscroll-behavior:none}
 }
 .prof-name.wrap2{line-height:1.14}
 
-/* --- Il pulsante dell'album nel profilo: piccolo, integrato, non a tutta larghezza --- */
+/* --- L'album nel profilo: solo "Anteprima ›", una riga leggera sotto i distintivi --- */
 .prof-top .pf-album-entry{
-  display:inline-flex;align-items:center;gap:8px;width:auto!important;max-width:100%;margin-top:10px!important;padding:5px 10px 5px 6px!important;
-  border:1px solid rgba(215,255,62,.2)!important;border-radius:999px!important;background:rgba(215,255,62,.055)!important;
+  display:inline-flex;align-items:center;gap:4px;width:auto!important;max-width:100%;margin:5px 0 2px!important;padding:2px 0!important;
+  border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;
+  color:#d7ff3e!important;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;
 }
-.prof-top .pf-album-entry:active{background:rgba(215,255,62,.12)!important}
-.prof-top .pf-album-cover{width:32px;height:32px;flex:0 0 32px;border-radius:10px}
-.prof-top .pf-album-cover svg{width:17px;height:17px}
-.prof-top .pf-album-txt{flex:0 1 auto;min-width:0}
-.prof-top .pf-album-txt b{display:block;font-size:12px;font-weight:750;color:#eaff9a;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.prof-top .pf-album-count{font-size:10px;padding:3px 7px}
-.prof-top .pf-album-go{font-size:17px}
+.prof-top .pf-album-entry:active{opacity:.65}
+.prof-top .pf-album-txt{display:block;flex:0 1 auto;min-width:0}
+.prof-top .pf-album-txt b{display:block;font-size:13px;font-weight:750;color:#d7ff3e;letter-spacing:.005em;line-height:1.2;white-space:nowrap}
+.prof-top .pf-album-go{font-size:18px;color:#d7ff3e;line-height:1;margin-top:-1px;flex:0 0 auto}
 
 /* --- Album in sovraimpressione: foto 9:16 a scorrimento, stile carte --- */
 .photo-album-sheet{

@@ -5,7 +5,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "739";
+const VERSION = "740";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -4846,22 +4846,6 @@ function renderProfilePhotos() {
   const editing = photoEditIdx >= 0;
   const count = $("#profilePhotosCount");
   if (count) count.textContent = `${lista.length}/9`;
-  const albumCount = $("#profileAlbumCount");
-  if (albumCount) albumCount.textContent = `${lista.length}/9`;
-  const albumLabel = $("#profileAlbumLabel");
-  if (albumLabel) albumLabel.textContent = lista.length ? "Guarda tutte le foto" : "Aggiungi le tue foto";
-  const albumIco = $("#profileAlbumIco"), albumImg = $("#profileAlbumImg");
-  if (albumIco && albumImg) {
-    if (person?.photo) {
-      albumImg.src = person.photo;
-      albumImg.hidden = false;
-      albumIco.style.display = "none";
-    } else {
-      albumImg.removeAttribute("src");
-      albumImg.hidden = true;
-      albumIco.style.display = "";
-    }
-  }
   grid.classList.toggle("editing", editing);
   grid.classList.toggle("empty", lista.length === 0);
   grid.oncontextmenu = (e) => e.preventDefault();
@@ -4886,7 +4870,9 @@ function renderProfilePhotos() {
     b.onclick = (e) => {
       if (window.__pfPhotoNoClick) { e.preventDefault(); e.stopPropagation(); return; }
       if (photoEditIdx >= 0) { window.__pfSelectPhoto(b.dataset.photo); return; }
-      // nel carosello la foto è già grande: il tocco non apre un secondo pannello
+      // toccando la foto si apre per intero, con le frecce per le altre
+      const img = b.querySelector("img");
+      if (img) vediFoto(b.dataset.photo, img.alt || "", img);
     };
     b.addEventListener("pointerdown", (e) => iniziaPressioneFoto(e, idx));
   });
@@ -5389,7 +5375,7 @@ const HELP = {
   preferiti: { t: "♡ Preferiti", g: "preferiti", s: "Ritrova tutti gli eventi che hai salvato per consultarli o partecipare in un secondo momento." },
 
   profilo: { t: "👤 Profilo", g: "profilo", s: "Completa il tuo profilo con le tue foto (fino a 9), età, genere e i campi che vuoi: lavoro, formazione, città natale, abitudini, bio e interessi. La verifica del viso conferma che la foto è davvero tua." },
-  "profilo.foto": { t: "Le tue foto", g: "profilo", s: "Nel profilo tocchi Guarda tutte le foto per aprire l'album in sovraimpressione: le foto scorrono in formato 9:16 e in fondo c'è Aggiungi fino a 9. Tieni premuta una foto per spostarla o eliminarla." },
+  "profilo.foto": { t: "Le tue foto", g: "profilo", s: "Nel profilo tocchi Anteprima per aprire l'album in sovraimpressione: le foto scorrono in formato 9:16 e in fondo c'è Aggiungi fino a 9. Tocca una foto per vederla per intero; tienila premuta per spostarla o eliminarla." },
   "profilo.eta": { t: "Età", g: "profilo", s: "Completa il tuo profilo con la tua età, insieme a fotografia, genere e una breve descrizione di te." },
   "profilo.genere": { t: "Genere", g: "profilo", s: "Completa il tuo profilo con il tuo genere, insieme a fotografia, età e una breve descrizione di te." },
   "profilo.descrizione": { t: "Descrizione di te", g: "profilo", s: "Scrivi una breve descrizione di te, delle tue passioni e dei tuoi interessi." },
@@ -10467,7 +10453,7 @@ function bind() {
         if (typeof window.__pfSelectPhoto === "function") window.__pfSelectPhoto(scelta);
         return;
       }
-      // l'album è già grande: lì il tocco serve solo a scorrere, non apre un altro pannello
+      // l'album gestisce il tocco nel suo pulsante (apre la foto per intero)
       if (img.closest("#photoAlbum")) return;
       // la foto tonda in alto apre tutte le foto del profilo
       if (img.closest("#photoPick") && person && openSheets.has("profile")) {
@@ -17177,13 +17163,15 @@ const T710 = {
   // v734 / v739: album foto del profilo in sovraimpressione, a 9:16
   "Apri l'album": ["Open album","Abrir el álbum","Abrir o álbum"],
   "Aggiungi la prima foto": ["Add your first photo","Añade tu primera foto","Adicione sua primeira foto"],
+  // v740: "Anteprima >" e tocco sulla foto per vederla per intero
+  "Anteprima": ["Preview","Vista previa","Prévia"],
   "Guarda tutte le foto": ["See all your photos","Mira todas tus fotos","Veja todas as suas fotos"],
   "Aggiungi le tue foto": ["Add your photos","Añade tus fotos","Adicione suas fotos"],
   "Apri le tue foto": ["Open your photos","Abre tus fotos","Abra suas fotos"],
-  "Scorri per vedere tutte le tue foto. Tieni premuta una foto per spostarla o eliminarla.": ["Scroll to see all your photos. Press and hold a photo to move or delete it.","Desliza para ver todas tus fotos. Mantén pulsada una foto para moverla o eliminarla.","Deslize para ver todas as suas fotos. Mantenha pressionada uma foto para movê-la ou excluí-la."],
-  " con il conteggio, per esempio 2/9: toccalo per aprire l'album in sovraimpressione. Le foto scorrono in formato 9:16; in fondo trovi": [" with the count, for example 2/9: tap it to open the album as an overlay. The photos scroll in 9:16 format; at the end you find"," con el contador, por ejemplo 2/9: tócalo para abrir el álbum en superposición. Las fotos se deslizan en formato 9:16; al final encuentras"," com o contador, por exemplo 2/9: toque nele para abrir o álbum em sobreposição. As fotos deslizam em formato 9:16; no final você encontra"],
-  " finché non arrivi a 9. Tieni premuta una foto per spostarla o eliminarla.": [" until you reach 9. Press and hold a photo to move or delete it."," hasta llegar a 9. Mantén pulsada una foto para moverla o eliminarla."," até chegar a 9. Mantenha pressionada uma foto para movê-la ou excluí-la."],
-  "Nel profilo tocchi Guarda tutte le foto per aprire l'album in sovraimpressione: le foto scorrono in formato 9:16 e in fondo c'è Aggiungi fino a 9. Tieni premuta una foto per spostarla o eliminarla.": ["In your profile, tap See all your photos to open the album as an overlay: the photos scroll in 9:16 format and at the end there is Add up to 9. Press and hold a photo to move or delete it.","En tu perfil, toca Mira todas tus fotos para abrir el álbum en superposición: las fotos se deslizan en formato 9:16 y al final está Añadir hasta 9. Mantén pulsada una foto para moverla o eliminarla.","No seu perfil, toque em Veja todas as suas fotos para abrir o álbum em sobreposição: as fotos deslizam em formato 9:16 e no final está Adicionar até 9. Mantenha pressionada uma foto para movê-la ou excluí-la."],
+  "Scorri per vedere tutte le tue foto. Tocca una foto per vederla per intero; tienila premuta per spostarla o eliminarla.": ["Scroll to see all your photos. Tap a photo to see it in full; press and hold a photo to move or delete it.","Desliza para ver todas tus fotos. Toca una foto para verla entera; mantén pulsada una foto para moverla o eliminarla.","Deslize para ver todas as suas fotos. Toque em uma foto para vê-la inteira; mantenha pressionada uma foto para movê-la ou excluí-la."],
+  ": toccalo per aprire l'album in sovraimpressione. Le foto scorrono in formato 9:16; in fondo trovi": [": tap it to open the album as an overlay. The photos scroll in 9:16 format; at the end you find",": tócalo para abrir el álbum en superposición. Las fotos se deslizan en formato 9:16; al final encuentras",": toque nele para abrir o álbum em sobreposição. As fotos deslizam em formato 9:16; no final você encontra"],
+  " finché non arrivi a 9. Tocca una foto per vederla per intero; tienila premuta per spostarla o eliminarla.": [" until you reach 9. Tap a photo to see it in full; press and hold a photo to move or delete it."," hasta llegar a 9. Toca una foto para verla entera; mantén pulsada una foto para moverla o eliminarla."," até chegar a 9. Toque em uma foto para vê-la inteira; mantenha pressionada uma foto para movê-la ou excluí-la."],
+  "Nel profilo tocchi Anteprima per aprire l'album in sovraimpressione: le foto scorrono in formato 9:16 e in fondo c'è Aggiungi fino a 9. Tocca una foto per vederla per intero; tienila premuta per spostarla o eliminarla.": ["In your profile, tap Preview to open the album as an overlay: the photos scroll in 9:16 format and at the end there is Add up to 9. Tap a photo to see it in full; press and hold a photo to move or delete it.","En tu perfil, toca Vista previa para abrir el álbum en superposición: las fotos se deslizan en formato 9:16 y al final está Añadir hasta 9. Toca una foto para verla entera; mantén pulsada una foto para moverla o eliminarla.","No seu perfil, toque em Prévia para abrir o álbum em sobreposição: as fotos deslizam em formato 9:16 e no final está Adicionar até 9. Toque em uma foto para vê-la inteira; mantenha pressionada uma foto para movê-la ou excluí-la."],
 };
 if (typeof T702 === "object" && T702) Object.assign(T702, T710);
 /* ---------- v731: suggerimenti di autocompletamento nel profilo ---------- */

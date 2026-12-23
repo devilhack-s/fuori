@@ -40,7 +40,7 @@ const HELP = {
   preferiti: { t: "♡ Preferiti", g: "preferiti", s: "Ritrova tutti gli eventi che hai salvato per consultarli o partecipare in un secondo momento." },
 
   profilo: { t: "👤 Profilo", g: "profilo", s: "Completa il tuo profilo con le tue foto (fino a 9), età, genere e i campi che vuoi: lavoro, formazione, città natale, abitudini, bio e interessi. La verifica del viso conferma che la foto è davvero tua." },
-  "profilo.foto": { t: "Le tue foto", g: "profilo", s: "Nel profilo tocchi Guarda tutte le foto per aprire l'album in sovraimpressione: le foto scorrono in formato 9:16 e in fondo c'è Aggiungi fino a 9. Tieni premuta una foto per spostarla o eliminarla." },
+  "profilo.foto": { t: "Le tue foto", g: "profilo", s: "Nel profilo tocchi Anteprima per aprire l'album in sovraimpressione: le foto scorrono in formato 9:16 e in fondo c'è Aggiungi fino a 9. Tocca una foto per vederla per intero; tienila premuta per spostarla o eliminarla." },
   "profilo.eta": { t: "Età", g: "profilo", s: "Completa il tuo profilo con la tua età, insieme a fotografia, genere e una breve descrizione di te." },
   "profilo.genere": { t: "Genere", g: "profilo", s: "Completa il tuo profilo con il tuo genere, insieme a fotografia, età e una breve descrizione di te." },
   "profilo.descrizione": { t: "Descrizione di te", g: "profilo", s: "Scrivi una breve descrizione di te, delle tue passioni e dei tuoi interessi." },

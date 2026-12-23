@@ -136,7 +136,7 @@ function bind() {
         if (typeof window.__pfSelectPhoto === "function") window.__pfSelectPhoto(scelta);
         return;
       }
-      // l'album è già grande: lì il tocco serve solo a scorrere, non apre un altro pannello
+      // l'album gestisce il tocco nel suo pulsante (apre la foto per intero)
       if (img.closest("#photoAlbum")) return;
       // la foto tonda in alto apre tutte le foto del profilo
       if (img.closest("#photoPick") && person && openSheets.has("profile")) {
