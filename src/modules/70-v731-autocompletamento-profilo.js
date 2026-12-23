@@ -134,7 +134,7 @@
       if (!n || k.startsWith(n)) { visti.add(k); inizio.push(v); }
       else if (k.includes(n)) { visti.add(k); dentro.push(v); }
     }
-    return [...inizio, ...dentro].slice(0, 9);
+    return [...inizio, ...dentro];
   }
 
   const tutti = [];
@@ -161,9 +161,8 @@
     }
 
     function posiziona() {
-      const r = input.getBoundingClientRect();
-      const sotto = window.innerHeight - r.bottom;
-      box.classList.toggle("up", sotto < 230 && r.top > sotto);
+      // la tendina si apre sempre verso il basso ed è scorrevole
+      box.classList.remove("up");
     }
 
     function segna() {
@@ -184,7 +183,15 @@
       const uniti = remoto.length ? [...loc, ...filtrati(remoto, q)] : loc;
       items = filtrati(uniti, q);
       idx = -1;
-      if (!items.length) { chiudi(); return; }
+      if (!items.length) {
+        // nessun suggerimento: la tendina resta aperta e si scrive quello che si vuole
+        box.innerHTML = `<div class="sugg-none">Nessun risultato: scrivilo tu.</div>`;
+        box.hidden = false;
+        input.setAttribute("aria-expanded", "true");
+        input.removeAttribute("aria-activedescendant");
+        posiziona();
+        return;
+      }
       box.innerHTML = items
         .map((v, i) => `<button type="button" class="sugg-i" role="option" aria-selected="false" id="${idInput}Sug${i}" data-sugg="${i}"><b>${esc(v)}</b></button>`)
         .join("");

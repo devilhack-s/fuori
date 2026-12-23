@@ -22,14 +22,14 @@
 <meta name="twitter:image:alt" content="FUORI — eventi in Sicilia">
 <meta name="theme-color" content="#060606">
 <meta name="color-scheme" content="dark">
-<link rel="manifest" href="/manifest.webmanifest?v=745">
+<link rel="manifest" href="/manifest.webmanifest?v=746">
 <link rel="icon" href="/icons/fuori-favicon-32.png" sizes="32x32">
 <link rel="icon" href="/icons/fuori-favicon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="/icons/fuori-app-180.png">
 <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
-<script src="/boot.js?v=745"></script>
-<link rel="stylesheet" href="/styles.css?v=745">
-<link rel="preload" as="script" href="/app.min.js?v=745">
+<script src="/boot.js?v=746"></script>
+<link rel="stylesheet" href="/styles.css?v=746">
+<link rel="preload" as="script" href="/app.min.js?v=746">
 </head>
 <body>
 
@@ -851,7 +851,7 @@
       <div class="help-sec" id="guida-profilo">
         <h3>👤 PROFILO, PUNTI E TROFEI</h3>
         <p class="body">Completa il profilo con età, genere, segno zodiacale, lavoro, formazione, città natale, altezza, abitudini, famiglia, bio, cosa cerchi e cosa sai fare. Mentre scrivi, alcuni campi ti suggeriscono le parole giuste. Scegli anche lingue, generi musicali preferiti e hobby dai pannelli dedicati, con ricerca e categorie.</p>
-        <p class="body">Nella parte alta trovi <b>Anteprima</b>: toccalo per aprire l'album in sovraimpressione. Le foto scorrono in formato 9:16; in fondo trovi <b>Aggiungi</b> finché non arrivi a 9. Tocca una foto per vederla per intero; tienila premuta per spostarla o eliminarla.</p>
+        <p class="body">Nella parte alta trovi <b>Album</b>: toccalo per aprire tutte le tue foto in sovraimpressione, in griglia. Tocca una foto per vederla per intero; trascina le due linee ≡ per riordinare, oppure tieni premuta una foto per spostarla o eliminarla.</p>
         <p class="body">La verifica del viso conferma che la foto è davvero tua: serve per partecipare e organizzare eventi. Se cambi la foto principale, rifai il selfie.</p>
         <p class="body">Dentro <b>I tuoi progressi</b> trovi il tuo livello (da Curioso a Leggenda FUORI), i punti, i giorni di fila, le missioni del giorno, i trofei e le statistiche delle tue foto.</p>
         <p class="body">Guadagni punti dicendo ciao, facendo match, scrivendo ai match, scegliendo un'idea insieme, creando o frequentando eventi e pubblicando foto.</p>
@@ -951,8 +951,8 @@
         <div class="prof-id">
           <p class="prof-name" id="profileName"></p>
           <div class="badges" id="profileBadges"></div>
-          <button type="button" class="pf-album-entry" id="profileAlbumBtn" aria-label="Anteprima foto">
-            <span class="pf-album-txt"><b id="profileAlbumLabel">Anteprima</b></span>
+          <button type="button" class="pf-album-entry" id="profileAlbumBtn" aria-label="Album foto">
+            <span class="pf-album-txt"><b id="profileAlbumLabel">Album</b></span>
             <span class="pf-album-go" aria-hidden="true">›</span>
           </button>
           <p class="hint" data-i="prof.realHint"> </p>
@@ -1113,7 +1113,7 @@
       </div>
       <button class="x album-x" data-close type="button" aria-label="Chiudi">×</button>
     </div>
-    <p class="muted album-hint">Scorri per vedere tutte le tue foto. Tocca una foto per vederla per intero; tienila premuta per spostarla o eliminarla.</p>
+    <p class="muted album-hint">Tocca una foto per vederla per intero. Trascina le due linee ≡ per riordinare; tieni premuta una foto per spostarla o eliminarla.</p>
     <div class="album-stage">
       <div id="profilePhotosGrid" class="pf-photos-grid"></div>
       <div class="album-pager" id="profileAlbumPager" hidden>
@@ -1856,6 +1856,6 @@
 </div>
 
 <div class="toast" id="toast" hidden></div>
-<script src="/app.min.js?v=745" defer></script>
+<script src="/app.min.js?v=746" defer></script>
 </body>
 </html>

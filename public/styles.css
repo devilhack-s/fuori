@@ -4242,3 +4242,86 @@ body.has-sheet{overflow:hidden!important;overscroll-behavior:none}
   background:rgba(255,255,255,.32)!important;
   filter:none!important;opacity:1!important;z-index:0;pointer-events:none;
 }
+
+/* ================= v746: album in griglia, nome su un rigo, scheda più stretta, suggerimenti in basso ================= */
+
+/* --- Scheda profilo: più stretta, foto più grande e più in alto, nome su un rigo con la spunta --- */
+.prof-top{
+  width:88%!important;max-width:316px!important;margin:14px auto!important;padding:12px 14px 14px!important;
+}
+.prof-top .prof-head{
+  display:grid!important;grid-template-columns:auto minmax(0,1fr)!important;
+  column-gap:14px!important;row-gap:7px!important;align-items:start!important;
+}
+.prof-top .prof-head .avatar{
+  grid-column:1;grid-row:2 / span 5;align-self:start;
+  width:112px!important;height:112px!important;margin:0!important;
+}
+.prof-top .prof-head .avatar .cam{width:28px;height:28px;right:-10px;bottom:-2px;font-size:17px}
+.prof-top .prof-id{display:contents!important}
+.prof-top .prof-name{
+  grid-column:1 / -1!important;grid-row:1!important;width:100%;min-width:0;
+  font-size:20px;line-height:1.14;padding-right:24px;
+}
+.prof-top .prof-name.oneline{white-space:nowrap!important;overflow:hidden!important;padding-right:0}
+.prof-top .prof-name.oneline .pn-text{display:inline!important;white-space:nowrap!important}
+.prof-top .prof-name.oneline .vcheck{position:static!important;vertical-align:-2px!important;margin-left:5px!important}
+.prof-top .prof-name.wrap2 .vcheck{position:absolute!important;top:1px!important;right:0!important;margin-left:0!important}
+.prof-top .prof-id > .badges{grid-column:2;grid-row:2;margin-top:0}
+.prof-top .prof-id > .pf-album-entry{grid-column:2;grid-row:3;margin:0!important}
+.prof-top .prof-id > .hint{grid-column:2;grid-row:4;margin:0;font-size:11.5px;line-height:1.35}
+.prof-top .prof-id > #photoBadBox{grid-column:2;grid-row:5;margin:0}
+
+/* --- I tuoi progressi: un po' più grande --- */
+.prof-link{padding:15px 14px!important;gap:12px!important;border-radius:18px!important;margin:12px 0 16px!important}
+.prof-link .pf-emoji{width:42px!important;height:42px!important;font-size:20px!important}
+.prof-link .pf-t b{font-size:15px!important}
+.prof-link .pf-t span{font-size:12px!important}
+
+/* --- Album in sovraimpressione: griglia con tutte le foto, niente scorrimento una alla volta --- */
+.photo-album-sheet .album-stage{
+  justify-content:flex-start!important;overflow-y:auto!important;
+  padding:10px 16px calc(16px + var(--safe))!important;-webkit-overflow-scrolling:touch;
+}
+.photo-album-sheet .pf-photos-grid{
+  --album-card-w:auto;
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important;
+  align-items:stretch;width:100%;overflow:visible!important;padding:0!important;
+  scroll-snap-type:none!important;touch-action:auto;
+}
+.photo-album-sheet .pf-photos-grid .pf-photo-wrap{
+  width:auto!important;min-width:0!important;flex:none!important;scroll-snap-align:none!important;
+}
+.photo-album-sheet .pf-photos-grid .pf-photo{
+  width:100%!important;height:auto!important;aspect-ratio:1/1!important;border-radius:16px!important;
+  touch-action:manipulation!important;cursor:pointer;
+}
+.photo-album-sheet .pf-photos-grid .pf-photo::after{display:none}
+.photo-album-sheet .pf-photos-grid .pf-photo-add{
+  flex:none!important;width:100%!important;min-width:0!important;height:auto!important;aspect-ratio:1/1!important;
+  gap:6px!important;padding:10px!important;border-radius:16px!important;font-size:12px;
+}
+.photo-album-sheet .pf-photo-add span{width:42px;height:42px;font-size:26px}
+.photo-album-sheet .album-pager{display:none!important}
+.photo-album-sheet .album-hint{max-width:360px}
+.pf-photo-drag{
+  position:absolute;top:6px;left:6px;z-index:3;width:26px;height:26px;border-radius:8px;
+  display:grid;place-items:center;background:rgba(8,10,7,.74);border:1px solid rgba(215,255,62,.36);
+  color:#eaff9a;font-size:15px;font-weight:800;line-height:1;cursor:grab;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+}
+.photo-album-sheet .pf-photo-wrap.dragging{opacity:.45}
+.photo-album-sheet .pf-photo-wrap.dragging .pf-photo{border-color:var(--lime)!important}
+.photo-album-sheet .pf-photo-wrap.drag-over .pf-photo{
+  border-color:var(--lime)!important;box-shadow:0 0 0 2px var(--lime),0 0 22px rgba(215,255,62,.32)!important;
+}
+body.pf-reordering{user-select:none;-webkit-user-select:none}
+body.pf-reordering .album-stage{overflow-y:hidden!important}
+
+/* --- Suggerimenti del profilo: sempre verso il basso, scorrevoli, anche senza risultati --- */
+.auto-field .prof-sugg{
+  top:calc(100% + 4px)!important;bottom:auto!important;
+  max-height:min(46vh,320px)!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;
+}
+.auto-field .prof-sugg.up{top:calc(100% + 4px)!important;bottom:auto!important}
+.prof-sugg .sugg-none{padding:11px 12px;font-size:12.5px;line-height:1.35;color:#aeb89a}

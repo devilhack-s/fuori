@@ -19,38 +19,33 @@ function renderProfileBadges() {
     (typeof clubBadgeHtml === "function" ? clubBadgeHtml() : "");
 }
 
-// il nome si legge tutto: su una riga se è nome e cognome, su due righe se è più lungo.
-// la spunta blu resta attaccata all'ultima parola.
+// il nome sta su un solo rigo se ci entra, anche rimpicciolendolo un po'.
+// Solo i nomi molto lunghi vanno su due righe. La spunta resta allineata al primo rigo.
 function fitProfileName() {
   const el = $("#profileName");
   if (!el) return;
   const txt = el.querySelector(".pn-text");
   if (!txt || !el.offsetParent) return;
-  const full = (txt.textContent || "").trim();
-  const words = full.split(/\s+/).filter(Boolean);
   el.classList.remove("oneline", "wrap2");
   el.style.fontSize = "20px";
   const lineCount = () => {
     const rects = [...txt.getClientRects()].filter((r) => r.width > 1);
     return new Set(rects.map((r) => Math.round(r.top))).size || 1;
   };
-  if (words.length <= 2) {
-    el.classList.add("oneline");
-    let size = 20;
-    while (size > 13.5 && el.scrollWidth > el.clientWidth + 1) {
-      size -= 0.5;
-      el.style.fontSize = size + "px";
-    }
-    if (el.scrollWidth <= el.clientWidth + 1) {
-      el.classList.remove("oneline");
-      return;
-    }
-    el.classList.remove("oneline");
+  // prima prova: tutto su un rigo
+  el.classList.add("oneline");
+  let size = 20;
+  while (size > 14 && el.scrollWidth > el.clientWidth + 1) {
+    size -= 0.5;
+    el.style.fontSize = size + "px";
   }
+  if (el.scrollWidth <= el.clientWidth + 1) return;
+  // nome molto lungo: fino a due righe
+  el.classList.remove("oneline");
   el.classList.add("wrap2");
-  let size = words.length > 2 ? 17 : 16;
+  size = 17;
   el.style.fontSize = size + "px";
-  while (lineCount() > 2 && size > 11) {
+  while ((lineCount() > 2 || el.scrollWidth > el.clientWidth + 1) && size > 11) {
     size -= 0.5;
     el.style.fontSize = size + "px";
   }
@@ -65,7 +60,7 @@ function openProfile() {
   const primeParole = paroleNome.map(esc).join(" ");
   const spuntaBlu = person.verified ? '<span class="vcheck" title="Utente verificato">✓</span>' : "";
   $("#profileName").innerHTML =
-    `<span class="pn-text">${primeParole ? primeParole + " " : ""}<span class="pn-last">${esc(ultimaParola)}${spuntaBlu}</span></span>`;
+    `<span class="pn-text">${primeParole ? primeParole + " " : ""}<span class="pn-last">${esc(ultimaParola)}</span></span>${spuntaBlu}`;
   set("#profileBio", person.bio);
   set("#profileLooking", person.lookingFor);
   set("#profileDone", person.done);
@@ -170,6 +165,8 @@ function openPhotoAlbum() {
 
 let photoEditIdx = -1;
 let albumIndex = 0;
+let pfDragDa = -1;
+let pfDragSu = -1;
 let pfLongTimer = null;
 let pfLongFired = false;
 let pfSavingPhoto = false;
@@ -248,6 +245,7 @@ function renderProfilePhotos() {
     parts.push(`<div class="pf-photo-wrap${picked ? " picked" : ""}">
       <button type="button" class="pf-photo${i === 0 ? " main" : ""}${picked ? " picked" : ""}" data-photo="${esc(u)}" data-photo-index="${i}" aria-label="${i === 0 ? "Foto principale" : "Foto del profilo"} ${i + 1} di ${lista.length}">
         <img src="${esc(u)}" alt="${i === 0 ? "Foto principale" : "Foto del profilo"}" loading="lazy" decoding="async">
+        ${lista.length > 1 ? `<span class="pf-photo-drag" data-drag-index="${i}" aria-hidden="true">≡</span>` : ""}
         ${i === 0 ? '<span class="pf-photo-tag">Principale</span>' : ""}
         ${picked ? '<span class="pf-photo-picked" aria-hidden="true">✎</span>' : ""}
       </button>
@@ -268,6 +266,9 @@ function renderProfilePhotos() {
       if (img) vediFoto(b.dataset.photo, img.alt || "", img);
     };
     b.addEventListener("pointerdown", (e) => iniziaPressioneFoto(e, idx));
+  });
+  grid.querySelectorAll(".pf-photo-drag").forEach((h) => {
+    h.addEventListener("pointerdown", (e) => iniziaTrascinaFoto(e, Number(h.dataset.dragIndex)));
   });
   if (!grid.dataset.albumScroll) {
     grid.dataset.albumScroll = "1";
@@ -361,6 +362,93 @@ async function muoviFoto(dir) {
     toastErr(err.data?.error || t("toast.error"));
   }
 }
+
+// riordino trascinando le due linee ≡: la foto prende il posto di quella su cui la lasci
+async function riordinaFoto(da, su) {
+  if (!person || pfSavingPhoto) return;
+  const lista = profilePhotoList();
+  if (da < 0 || su < 0 || da >= lista.length || su >= lista.length || da === su) return;
+  const nuova = lista.slice();
+  const [spostata] = nuova.splice(da, 1);
+  nuova.splice(su, 0, spostata);
+  pfSavingPhoto = true;
+  try {
+    const r = await api("/profile/photos/order", { method: "POST", body: JSON.stringify({ email: person.email, device, order: nuova }) });
+    pfSavingPhoto = false;
+    applyProfilePhotos(r);
+    const dopo = profilePhotoList();
+    if (dopo.join("|") !== nuova.join("|")) {
+      person.photo = nuova[0] || "";
+      person.photos = nuova.slice(1);
+      save(K.person, person);
+      const img = $("#profilePhoto");
+      if (img) {
+        if (person.photo) { img.src = person.photo; img.style.display = "block"; }
+        else { img.removeAttribute("src"); img.style.display = "none"; }
+      }
+    }
+    albumIndex = Math.max(0, Math.min(su, profilePhotoList().length - 1));
+    photoEditIdx = -1;
+    renderProfilePhotos();
+    toast("Ordine delle foto salvato.");
+  } catch (err) {
+    pfSavingPhoto = false;
+    renderProfilePhotos();
+    toastErr(err.data?.error || t("toast.error"));
+  }
+}
+
+function fineTrascinaFoto() {
+  document.querySelectorAll(".pf-photo-wrap.dragging,.pf-photo-wrap.drag-over").forEach((w) => w.classList.remove("dragging", "drag-over"));
+  document.body.classList.remove("pf-reordering");
+}
+
+function iniziaTrascinaFoto(e, idx) {
+  if (!person || pfSavingPhoto) return;
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  if (profilePhotoList().length < 2) return;
+  e.preventDefault();
+  e.stopPropagation();
+  window.__pfPhotoNoClick = true;
+  pfDragDa = idx;
+  pfDragSu = idx;
+  const wrap = e.currentTarget && e.currentTarget.closest ? e.currentTarget.closest(".pf-photo-wrap") : null;
+  if (wrap) wrap.classList.add("dragging");
+  document.body.classList.add("pf-reordering");
+  try { if (navigator.vibrate) navigator.vibrate(8); } catch {}
+}
+
+document.addEventListener("pointermove", (e) => {
+  if (pfDragDa < 0) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  const wrap = el && el.closest ? el.closest("#profilePhotosGrid .pf-photo-wrap") : null;
+  document.querySelectorAll("#profilePhotosGrid .pf-photo-wrap.drag-over").forEach((w) => { if (w !== wrap) w.classList.remove("drag-over"); });
+  if (!wrap) return;
+  const b = wrap.querySelector("[data-photo-index]");
+  if (!b) return;
+  const i = Number(b.dataset.photoIndex);
+  if (!Number.isFinite(i)) return;
+  pfDragSu = i;
+  wrap.classList.toggle("drag-over", i !== pfDragDa);
+}, { passive: true });
+
+document.addEventListener("pointerup", () => {
+  if (pfDragDa < 0) return;
+  const da = pfDragDa, su = pfDragSu;
+  pfDragDa = -1;
+  pfDragSu = -1;
+  fineTrascinaFoto();
+  setTimeout(() => { window.__pfPhotoNoClick = false; }, 320);
+  if (da !== su) riordinaFoto(da, su);
+});
+
+document.addEventListener("pointercancel", () => {
+  if (pfDragDa < 0) return;
+  pfDragDa = -1;
+  pfDragSu = -1;
+  fineTrascinaFoto();
+  setTimeout(() => { window.__pfPhotoNoClick = false; }, 320);
+});
 
 // pressione prolungata su una foto: si entra in modifica per spostarla o toglierla
 function iniziaPressioneFoto(e, idx) {

@@ -5,7 +5,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "745";
+const VERSION = "746";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -4626,38 +4626,33 @@ function renderProfileBadges() {
     (typeof clubBadgeHtml === "function" ? clubBadgeHtml() : "");
 }
 
-// il nome si legge tutto: su una riga se è nome e cognome, su due righe se è più lungo.
-// la spunta blu resta attaccata all'ultima parola.
+// il nome sta su un solo rigo se ci entra, anche rimpicciolendolo un po'.
+// Solo i nomi molto lunghi vanno su due righe. La spunta resta allineata al primo rigo.
 function fitProfileName() {
   const el = $("#profileName");
   if (!el) return;
   const txt = el.querySelector(".pn-text");
   if (!txt || !el.offsetParent) return;
-  const full = (txt.textContent || "").trim();
-  const words = full.split(/\s+/).filter(Boolean);
   el.classList.remove("oneline", "wrap2");
   el.style.fontSize = "20px";
   const lineCount = () => {
     const rects = [...txt.getClientRects()].filter((r) => r.width > 1);
     return new Set(rects.map((r) => Math.round(r.top))).size || 1;
   };
-  if (words.length <= 2) {
-    el.classList.add("oneline");
-    let size = 20;
-    while (size > 13.5 && el.scrollWidth > el.clientWidth + 1) {
-      size -= 0.5;
-      el.style.fontSize = size + "px";
-    }
-    if (el.scrollWidth <= el.clientWidth + 1) {
-      el.classList.remove("oneline");
-      return;
-    }
-    el.classList.remove("oneline");
+  // prima prova: tutto su un rigo
+  el.classList.add("oneline");
+  let size = 20;
+  while (size > 14 && el.scrollWidth > el.clientWidth + 1) {
+    size -= 0.5;
+    el.style.fontSize = size + "px";
   }
+  if (el.scrollWidth <= el.clientWidth + 1) return;
+  // nome molto lungo: fino a due righe
+  el.classList.remove("oneline");
   el.classList.add("wrap2");
-  let size = words.length > 2 ? 17 : 16;
+  size = 17;
   el.style.fontSize = size + "px";
-  while (lineCount() > 2 && size > 11) {
+  while ((lineCount() > 2 || el.scrollWidth > el.clientWidth + 1) && size > 11) {
     size -= 0.5;
     el.style.fontSize = size + "px";
   }
@@ -4672,7 +4667,7 @@ function openProfile() {
   const primeParole = paroleNome.map(esc).join(" ");
   const spuntaBlu = person.verified ? '<span class="vcheck" title="Utente verificato">✓</span>' : "";
   $("#profileName").innerHTML =
-    `<span class="pn-text">${primeParole ? primeParole + " " : ""}<span class="pn-last">${esc(ultimaParola)}${spuntaBlu}</span></span>`;
+    `<span class="pn-text">${primeParole ? primeParole + " " : ""}<span class="pn-last">${esc(ultimaParola)}</span></span>${spuntaBlu}`;
   set("#profileBio", person.bio);
   set("#profileLooking", person.lookingFor);
   set("#profileDone", person.done);
@@ -4777,6 +4772,8 @@ function openPhotoAlbum() {
 
 let photoEditIdx = -1;
 let albumIndex = 0;
+let pfDragDa = -1;
+let pfDragSu = -1;
 let pfLongTimer = null;
 let pfLongFired = false;
 let pfSavingPhoto = false;
@@ -4855,6 +4852,7 @@ function renderProfilePhotos() {
     parts.push(`<div class="pf-photo-wrap${picked ? " picked" : ""}">
       <button type="button" class="pf-photo${i === 0 ? " main" : ""}${picked ? " picked" : ""}" data-photo="${esc(u)}" data-photo-index="${i}" aria-label="${i === 0 ? "Foto principale" : "Foto del profilo"} ${i + 1} di ${lista.length}">
         <img src="${esc(u)}" alt="${i === 0 ? "Foto principale" : "Foto del profilo"}" loading="lazy" decoding="async">
+        ${lista.length > 1 ? `<span class="pf-photo-drag" data-drag-index="${i}" aria-hidden="true">≡</span>` : ""}
         ${i === 0 ? '<span class="pf-photo-tag">Principale</span>' : ""}
         ${picked ? '<span class="pf-photo-picked" aria-hidden="true">✎</span>' : ""}
       </button>
@@ -4875,6 +4873,9 @@ function renderProfilePhotos() {
       if (img) vediFoto(b.dataset.photo, img.alt || "", img);
     };
     b.addEventListener("pointerdown", (e) => iniziaPressioneFoto(e, idx));
+  });
+  grid.querySelectorAll(".pf-photo-drag").forEach((h) => {
+    h.addEventListener("pointerdown", (e) => iniziaTrascinaFoto(e, Number(h.dataset.dragIndex)));
   });
   if (!grid.dataset.albumScroll) {
     grid.dataset.albumScroll = "1";
@@ -4968,6 +4969,93 @@ async function muoviFoto(dir) {
     toastErr(err.data?.error || t("toast.error"));
   }
 }
+
+// riordino trascinando le due linee ≡: la foto prende il posto di quella su cui la lasci
+async function riordinaFoto(da, su) {
+  if (!person || pfSavingPhoto) return;
+  const lista = profilePhotoList();
+  if (da < 0 || su < 0 || da >= lista.length || su >= lista.length || da === su) return;
+  const nuova = lista.slice();
+  const [spostata] = nuova.splice(da, 1);
+  nuova.splice(su, 0, spostata);
+  pfSavingPhoto = true;
+  try {
+    const r = await api("/profile/photos/order", { method: "POST", body: JSON.stringify({ email: person.email, device, order: nuova }) });
+    pfSavingPhoto = false;
+    applyProfilePhotos(r);
+    const dopo = profilePhotoList();
+    if (dopo.join("|") !== nuova.join("|")) {
+      person.photo = nuova[0] || "";
+      person.photos = nuova.slice(1);
+      save(K.person, person);
+      const img = $("#profilePhoto");
+      if (img) {
+        if (person.photo) { img.src = person.photo; img.style.display = "block"; }
+        else { img.removeAttribute("src"); img.style.display = "none"; }
+      }
+    }
+    albumIndex = Math.max(0, Math.min(su, profilePhotoList().length - 1));
+    photoEditIdx = -1;
+    renderProfilePhotos();
+    toast("Ordine delle foto salvato.");
+  } catch (err) {
+    pfSavingPhoto = false;
+    renderProfilePhotos();
+    toastErr(err.data?.error || t("toast.error"));
+  }
+}
+
+function fineTrascinaFoto() {
+  document.querySelectorAll(".pf-photo-wrap.dragging,.pf-photo-wrap.drag-over").forEach((w) => w.classList.remove("dragging", "drag-over"));
+  document.body.classList.remove("pf-reordering");
+}
+
+function iniziaTrascinaFoto(e, idx) {
+  if (!person || pfSavingPhoto) return;
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  if (profilePhotoList().length < 2) return;
+  e.preventDefault();
+  e.stopPropagation();
+  window.__pfPhotoNoClick = true;
+  pfDragDa = idx;
+  pfDragSu = idx;
+  const wrap = e.currentTarget && e.currentTarget.closest ? e.currentTarget.closest(".pf-photo-wrap") : null;
+  if (wrap) wrap.classList.add("dragging");
+  document.body.classList.add("pf-reordering");
+  try { if (navigator.vibrate) navigator.vibrate(8); } catch {}
+}
+
+document.addEventListener("pointermove", (e) => {
+  if (pfDragDa < 0) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  const wrap = el && el.closest ? el.closest("#profilePhotosGrid .pf-photo-wrap") : null;
+  document.querySelectorAll("#profilePhotosGrid .pf-photo-wrap.drag-over").forEach((w) => { if (w !== wrap) w.classList.remove("drag-over"); });
+  if (!wrap) return;
+  const b = wrap.querySelector("[data-photo-index]");
+  if (!b) return;
+  const i = Number(b.dataset.photoIndex);
+  if (!Number.isFinite(i)) return;
+  pfDragSu = i;
+  wrap.classList.toggle("drag-over", i !== pfDragDa);
+}, { passive: true });
+
+document.addEventListener("pointerup", () => {
+  if (pfDragDa < 0) return;
+  const da = pfDragDa, su = pfDragSu;
+  pfDragDa = -1;
+  pfDragSu = -1;
+  fineTrascinaFoto();
+  setTimeout(() => { window.__pfPhotoNoClick = false; }, 320);
+  if (da !== su) riordinaFoto(da, su);
+});
+
+document.addEventListener("pointercancel", () => {
+  if (pfDragDa < 0) return;
+  pfDragDa = -1;
+  pfDragSu = -1;
+  fineTrascinaFoto();
+  setTimeout(() => { window.__pfPhotoNoClick = false; }, 320);
+});
 
 // pressione prolungata su una foto: si entra in modifica per spostarla o toglierla
 function iniziaPressioneFoto(e, idx) {
@@ -5375,7 +5463,7 @@ const HELP = {
   preferiti: { t: "♡ Preferiti", g: "preferiti", s: "Ritrova tutti gli eventi che hai salvato per consultarli o partecipare in un secondo momento." },
 
   profilo: { t: "👤 Profilo", g: "profilo", s: "Completa il tuo profilo con le tue foto (fino a 9), età, genere e i campi che vuoi: lavoro, formazione, città natale, abitudini, bio e interessi. La verifica del viso conferma che la foto è davvero tua." },
-  "profilo.foto": { t: "Le tue foto", g: "profilo", s: "Nel profilo tocchi Anteprima per aprire l'album in sovraimpressione: le foto scorrono in formato 9:16 e in fondo c'è Aggiungi fino a 9. Tocca una foto per vederla per intero; tienila premuta per spostarla o eliminarla." },
+  "profilo.foto": { t: "Le tue foto", g: "profilo", s: "Nel profilo tocchi Album per aprire tutte le tue foto in sovraimpressione, in griglia. Tocca una foto per vederla per intero; trascina le due linee ≡ per riordinare, oppure tieni premuta una foto per spostarla o eliminarla." },
   "profilo.eta": { t: "Età", g: "profilo", s: "Completa il tuo profilo con la tua età, insieme a fotografia, genere e una breve descrizione di te." },
   "profilo.genere": { t: "Genere", g: "profilo", s: "Completa il tuo profilo con il tuo genere, insieme a fotografia, età e una breve descrizione di te." },
   "profilo.descrizione": { t: "Descrizione di te", g: "profilo", s: "Scrivi una breve descrizione di te, delle tue passioni e dei tuoi interessi." },
@@ -17174,14 +17262,21 @@ const T710 = {
   "Apri l'album": ["Open album","Abrir el álbum","Abrir o álbum"],
   "Aggiungi la prima foto": ["Add your first photo","Añade tu primera foto","Adicione sua primeira foto"],
   // v740: "Anteprima >" e tocco sulla foto per vederla per intero
-  "Anteprima": ["Preview","Vista previa","Prévia"],
+  "Anteprima": ["Album","Álbum","Álbum"],
+  // v746: il pulsante nel profilo si chiama Album, l'album è una griglia di tutte le foto
+  "Album": ["Album","Álbum","Álbum"],
+  "Album foto": ["Photo album","Álbum de fotos","Álbum de fotos"],
   "Guarda tutte le foto": ["See all your photos","Mira todas tus fotos","Veja todas as suas fotos"],
   "Aggiungi le tue foto": ["Add your photos","Añade tus fotos","Adicione suas fotos"],
   "Apri le tue foto": ["Open your photos","Abre tus fotos","Abra suas fotos"],
   "Scorri per vedere tutte le tue foto. Tocca una foto per vederla per intero; tienila premuta per spostarla o eliminarla.": ["Scroll to see all your photos. Tap a photo to see it in full; press and hold a photo to move or delete it.","Desliza para ver todas tus fotos. Toca una foto para verla entera; mantén pulsada una foto para moverla o eliminarla.","Deslize para ver todas as suas fotos. Toque em uma foto para vê-la inteira; mantenha pressionada uma foto para movê-la ou excluí-la."],
+  // v746: album in griglia, riordino trascinando le due linee
+  "Tocca una foto per vederla per intero. Trascina le due linee ≡ per riordinare; tieni premuta una foto per spostarla o eliminarla.": ["Tap a photo to see it in full. Drag the two lines ≡ to reorder; press and hold a photo to move or delete it.","Toca una foto para verla entera. Arrastra las dos líneas ≡ para ordenar; mantén pulsada una foto para moverla o eliminarla.","Toque em uma foto para vê-la inteira. Arraste as duas linhas ≡ para reordenar; mantenha pressionada uma foto para movê-la ou excluí-la."],
   ": toccalo per aprire l'album in sovraimpressione. Le foto scorrono in formato 9:16; in fondo trovi": [": tap it to open the album as an overlay. The photos scroll in 9:16 format; at the end you find",": tócalo para abrir el álbum en superposición. Las fotos se deslizan en formato 9:16; al final encuentras",": toque nele para abrir o álbum em sobreposição. As fotos deslizam em formato 9:16; no final você encontra"],
+  ": toccalo per aprire tutte le tue foto in sovraimpressione, in griglia. Tocca una foto per vederla per intero; trascina le due linee ≡ per riordinare, oppure tieni premuta una foto per spostarla o eliminarla.": [": tap it to open all your photos as an overlay, in a grid. Tap a photo to see it in full; drag the two lines ≡ to reorder, or press and hold a photo to move or delete it.",": tócalo para abrir todas tus fotos en superposición, en cuadrícula. Toca una foto para verla entera; arrastra las dos líneas ≡ para ordenar, o mantén pulsada una foto para moverla o eliminarla.",": toque nele para abrir todas as suas fotos em sobreposição, em grade. Toque em uma foto para vê-la inteira; arraste as duas linhas ≡ para reordenar, ou mantenha pressionada uma foto para movê-la ou excluí-la."],
   " finché non arrivi a 9. Tocca una foto per vederla per intero; tienila premuta per spostarla o eliminarla.": [" until you reach 9. Tap a photo to see it in full; press and hold a photo to move or delete it."," hasta llegar a 9. Toca una foto para verla entera; mantén pulsada una foto para moverla o eliminarla."," até chegar a 9. Toque em uma foto para vê-la inteira; mantenha pressionada uma foto para movê-la ou excluí-la."],
   "Nel profilo tocchi Anteprima per aprire l'album in sovraimpressione: le foto scorrono in formato 9:16 e in fondo c'è Aggiungi fino a 9. Tocca una foto per vederla per intero; tienila premuta per spostarla o eliminarla.": ["In your profile, tap Preview to open the album as an overlay: the photos scroll in 9:16 format and at the end there is Add up to 9. Tap a photo to see it in full; press and hold a photo to move or delete it.","En tu perfil, toca Vista previa para abrir el álbum en superposición: las fotos se deslizan en formato 9:16 y al final está Añadir hasta 9. Toca una foto para verla entera; mantén pulsada una foto para moverla o eliminarla.","No seu perfil, toque em Prévia para abrir o álbum em sobreposição: as fotos deslizam em formato 9:16 e no final está Adicionar até 9. Toque em uma foto para vê-la inteira; mantenha pressionada uma foto para movê-la ou excluí-la."],
+  "Nel profilo tocchi Album per aprire tutte le tue foto in sovraimpressione, in griglia. Tocca una foto per vederla per intero; trascina le due linee ≡ per riordinare, oppure tieni premuta una foto per spostarla o eliminarla.": ["In your profile, tap Album to open all your photos as an overlay, in a grid. Tap a photo to see it in full; drag the two lines ≡ to reorder, or press and hold a photo to move or delete it.","En tu perfil, toca Álbum para abrir todas tus fotos en superposición, en cuadrícula. Toca una foto para verla entera; arrastra las dos líneas ≡ para ordenar, o mantén pulsada una foto para moverla o eliminarla.","No seu perfil, toque em Álbum para abrir todas as suas fotos em sobreposição, em grade. Toque em uma foto para vê-la inteira; arraste as duas linhas ≡ para reordenar, ou mantenha pressionada uma foto para movê-la ou excluí-la."],
 };
 if (typeof T702 === "object" && T702) Object.assign(T702, T710);
 /* ---------- v731: suggerimenti di autocompletamento nel profilo ---------- */
@@ -17320,7 +17415,7 @@ if (typeof T702 === "object" && T702) Object.assign(T702, T710);
       if (!n || k.startsWith(n)) { visti.add(k); inizio.push(v); }
       else if (k.includes(n)) { visti.add(k); dentro.push(v); }
     }
-    return [...inizio, ...dentro].slice(0, 9);
+    return [...inizio, ...dentro];
   }
 
   const tutti = [];
@@ -17347,9 +17442,8 @@ if (typeof T702 === "object" && T702) Object.assign(T702, T710);
     }
 
     function posiziona() {
-      const r = input.getBoundingClientRect();
-      const sotto = window.innerHeight - r.bottom;
-      box.classList.toggle("up", sotto < 230 && r.top > sotto);
+      // la tendina si apre sempre verso il basso ed è scorrevole
+      box.classList.remove("up");
     }
 
     function segna() {
@@ -17370,7 +17464,15 @@ if (typeof T702 === "object" && T702) Object.assign(T702, T710);
       const uniti = remoto.length ? [...loc, ...filtrati(remoto, q)] : loc;
       items = filtrati(uniti, q);
       idx = -1;
-      if (!items.length) { chiudi(); return; }
+      if (!items.length) {
+        // nessun suggerimento: la tendina resta aperta e si scrive quello che si vuole
+        box.innerHTML = `<div class="sugg-none">Nessun risultato: scrivilo tu.</div>`;
+        box.hidden = false;
+        input.setAttribute("aria-expanded", "true");
+        input.removeAttribute("aria-activedescendant");
+        posiziona();
+        return;
+      }
       box.innerHTML = items
         .map((v, i) => `<button type="button" class="sugg-i" role="option" aria-selected="false" id="${idInput}Sug${i}" data-sugg="${i}"><b>${esc(v)}</b></button>`)
         .join("");
