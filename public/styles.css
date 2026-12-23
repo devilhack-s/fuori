@@ -4325,3 +4325,178 @@ body.pf-reordering .album-stage{overflow-y:hidden!important}
 }
 .auto-field .prof-sugg.up{top:calc(100% + 4px)!important;bottom:auto!important}
 .prof-sugg .sugg-none{padding:11px 12px;font-size:12.5px;line-height:1.35;color:#aeb89a}
+
+/* ================= v747: home solo verde e nero con texture eleganti, scheda profilo più larga e piatta ================= */
+
+/* --- Condividi con un amico: righe diagonali verdi --- */
+.hero-social #heroShareBtn{
+  border-color:rgba(215,255,62,.26)!important;
+  background:
+    repeating-linear-gradient(135deg,rgba(215,255,62,.075) 0 1px,transparent 1px 8px),
+    linear-gradient(160deg,#11150c 0%,#0a0c08 60%,#070806 100%)!important;
+  color:#eef8d8!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 6px 16px rgba(0,0,0,.28)!important;
+}
+.hero-social #heroShareBtn svg{color:#d7ff3e!important}
+.hero-social #heroShareBtn:active{background:repeating-linear-gradient(135deg,rgba(215,255,62,.14) 0 1px,transparent 1px 8px),linear-gradient(160deg,#182010,#0c0f09)!important;border-color:rgba(215,255,62,.42)!important}
+
+/* --- Lascia un parere: puntini verdi --- */
+.hero-social #feedbackBtn{
+  border-color:rgba(215,255,62,.26)!important;
+  background:
+    radial-gradient(rgba(215,255,62,.13) 1px,transparent 1.3px) 0 0/10px 10px,
+    linear-gradient(160deg,#11150c 0%,#0a0c08 60%,#070806 100%)!important;
+  color:#eef8d8!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 6px 16px rgba(0,0,0,.28)!important;
+}
+.hero-social #feedbackBtn svg{color:#d7ff3e!important}
+.hero-social #feedbackBtn:active{background:radial-gradient(rgba(215,255,62,.22) 1px,transparent 1.3px) 0 0/10px 10px,linear-gradient(160deg,#182010,#0c0f09)!important;border-color:rgba(215,255,62,.42)!important}
+
+/* --- Incontri: trama a righe sottili, verde e nero --- */
+.meet-entry{
+  border:1px solid rgba(215,255,62,.24)!important;
+  background:
+    repeating-linear-gradient(0deg,rgba(215,255,62,.055) 0 1px,transparent 1px 7px),
+    radial-gradient(120% 150% at 0% 0%,rgba(215,255,62,.15) 0%,transparent 58%),
+    linear-gradient(160deg,#10140b 0%,#0a0c08 55%,#070806 100%)!important;
+  box-shadow:0 10px 30px rgba(0,0,0,.44),inset 0 1px 0 rgba(255,255,255,.06)!important;
+}
+.meet-entry .me-txt b{color:#f2ffd0!important}
+.meet-entry .me-txt span{color:#a9b495!important}
+.meet-entry .me-go{color:var(--lime)!important}
+.meet-entry .me-badge{background:var(--lime)!important;color:#0b0f00!important}
+
+/* --- Ricerca: nero con griglia verticale verde tenue --- */
+.search-row .esearch{
+  background:
+    linear-gradient(90deg,rgba(215,255,62,.05) 1px,transparent 1px) 0 0/14px 100%,
+    linear-gradient(160deg,#0d110a 0%,#080a07 100%)!important;
+  border:1.5px solid rgba(215,255,62,.32)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 8px 20px rgba(0,0,0,.3)!important;
+}
+.search-row .esearch:focus-within{border-color:#d7ff3e!important;box-shadow:0 0 0 3px rgba(215,255,62,.14),0 0 22px rgba(215,255,62,.16)!important}
+.search-row .esearch-ico{color:#d7ff3e!important}
+.search-row .esearch-in::placeholder{color:#9aa68a!important}
+
+/* --- Filtri: verde scuro con righe diagonali, elegante --- */
+.filter-btn{
+  border:1px solid rgba(215,255,62,.4)!important;
+  background:
+    repeating-linear-gradient(135deg,rgba(215,255,62,.13) 0 1px,transparent 1px 7px),
+    linear-gradient(180deg,#1a220c 0%,#10150a 100%)!important;
+  color:#eaffb0!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 6px 14px rgba(0,0,0,.34)!important;
+}
+.filter-btn svg{color:#d7ff3e!important}
+.filter-btn:active{filter:brightness(1.12)}
+.filter-btn .filter-count{background:#d7ff3e!important;color:#0b0f00!important}
+
+/* --- Quanto lontano vuoi cercare: righe orizzontali verdi --- */
+.tools-radius .radius-box{
+  border:1px solid rgba(215,255,62,.24)!important;
+  background:
+    repeating-linear-gradient(0deg,rgba(215,255,62,.05) 0 1px,transparent 1px 7px),
+    linear-gradient(160deg,#0e120a 0%,#090b07 55%,#070806 100%)!important;
+  box-shadow:0 7px 18px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.05)!important;
+}
+.tools-radius .radius-lbl{color:#e9f7c8!important}
+.tools-radius .radius-val{
+  color:#d7ff3e!important;background:rgba(215,255,62,.1)!important;border:1px solid rgba(215,255,62,.38)!important;box-shadow:none!important;
+}
+.tools-radius .range::-webkit-slider-runnable-track{background:linear-gradient(90deg,#d7ff3e var(--fill,0%),rgba(255,255,255,.12) var(--fill,0%))!important}
+.tools-radius .range::-webkit-slider-thumb{background:radial-gradient(circle at 35% 30%,#f4ffd0,#d7ff3e 65%,#7ea80f)!important;box-shadow:0 0 0 3px rgba(215,255,62,.2),0 0 10px rgba(215,255,62,.5)!important}
+.tools-radius .range::-moz-range-track{background:rgba(255,255,255,.12)!important}
+.tools-radius .range::-moz-range-progress{background:#d7ff3e!important}
+.tools-radius .range::-moz-range-thumb{background:#d7ff3e!important;box-shadow:0 0 0 3px rgba(215,255,62,.2)!important}
+
+/* --- Esplora la mappa: griglia da mappa, verde e nero --- */
+.matrix-wrap .map-btn.big{
+  border:1px solid rgba(215,255,62,.26)!important;
+  background:
+    repeating-linear-gradient(90deg,rgba(215,255,62,.055) 0 1px,transparent 1px 18px),
+    repeating-linear-gradient(0deg,rgba(215,255,62,.055) 0 1px,transparent 1px 18px),
+    radial-gradient(120% 140% at 0% 0%,rgba(215,255,62,.12) 0%,transparent 55%),
+    linear-gradient(135deg,#0e120a 0%,#080a07 100%)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 22px rgba(0,0,0,.32)!important;
+}
+.matrix-wrap .map-btn.big .map-ico{
+  background:rgba(215,255,62,.1)!important;border:1px solid rgba(215,255,62,.34)!important;color:#d7ff3e!important;
+}
+.matrix-wrap .map-btn.big .map-txt i{color:#9aa68a!important}
+.matrix-wrap .map-btn.big .map-go{background:rgba(215,255,62,.12)!important;color:#d7ff3e!important}
+.matrix-wrap .map-btn.big:active{filter:brightness(1.12)}
+
+/* --- Categorie: stesso verde e nero, una trama diversa per ogni tessera --- */
+.matrix.cat-rail .mcat{
+  --cat-h:90;
+  border:1px solid rgba(215,255,62,.22)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 24px rgba(0,0,0,.42)!important;
+}
+.matrix.cat-rail .mcat:nth-child(5n+1){
+  background:
+    repeating-linear-gradient(135deg,rgba(215,255,62,.07) 0 1px,transparent 1px 8px),
+    linear-gradient(160deg,#141a0b 0%,#0d110a 52%,#080a07 100%)!important;
+}
+.matrix.cat-rail .mcat:nth-child(5n+2){
+  background:
+    radial-gradient(rgba(215,255,62,.12) 1px,transparent 1.3px) 0 0/11px 11px,
+    linear-gradient(160deg,#141a0b 0%,#0d110a 52%,#080a07 100%)!important;
+}
+.matrix.cat-rail .mcat:nth-child(5n+3){
+  background:
+    repeating-linear-gradient(0deg,rgba(215,255,62,.07) 0 1px,transparent 1px 8px),
+    linear-gradient(160deg,#141a0b 0%,#0d110a 52%,#080a07 100%)!important;
+}
+.matrix.cat-rail .mcat:nth-child(5n+4){
+  background:
+    repeating-linear-gradient(90deg,rgba(215,255,62,.06) 0 1px,transparent 1px 12px),
+    repeating-linear-gradient(0deg,rgba(215,255,62,.06) 0 1px,transparent 1px 12px),
+    linear-gradient(160deg,#141a0b 0%,#0d110a 52%,#080a07 100%)!important;
+}
+.matrix.cat-rail .mcat:nth-child(5n+5){
+  background:
+    radial-gradient(circle at 100% 100%,rgba(215,255,62,.1) 0%,transparent 52%),
+    repeating-linear-gradient(45deg,rgba(215,255,62,.05) 0 1px,transparent 1px 9px),
+    repeating-linear-gradient(-45deg,rgba(215,255,62,.05) 0 1px,transparent 1px 9px),
+    linear-gradient(160deg,#141a0b 0%,#0d110a 52%,#080a07 100%)!important;
+}
+.matrix.cat-rail .mcat .mc-emoji{
+  background:linear-gradient(145deg,rgba(215,255,62,.14),rgba(8,10,6,.4))!important;
+  border:1px solid rgba(215,255,62,.34)!important;
+  box-shadow:0 4px 12px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.1),0 0 14px rgba(215,255,62,.1)!important;
+}
+.matrix.cat-rail .mcat .mc-n{
+  background:rgba(8,10,6,.62)!important;border:1px solid rgba(215,255,62,.36)!important;color:#d7ff3e!important;
+}
+.matrix.cat-rail .mcat .mc-open{color:#d7ff3e!important}
+.matrix.cat-rail .mcat.on{
+  border-color:#d7ff3e!important;
+  box-shadow:inset 0 0 0 1px #d7ff3e,0 10px 26px rgba(0,0,0,.45),0 0 24px rgba(215,255,62,.24)!important;
+}
+.matrix.cat-rail .matrix-plus{
+  background:
+    repeating-linear-gradient(45deg,rgba(215,255,62,.07) 0 1px,transparent 1px 9px),
+    repeating-linear-gradient(-45deg,rgba(215,255,62,.07) 0 1px,transparent 1px 9px),
+    linear-gradient(160deg,#13190a 0%,#0a0d08 100%)!important;
+  border-color:rgba(215,255,62,.42)!important;
+}
+.matrix.cat-rail .matrix-plus .mc-plus{color:#d7ff3e!important}
+
+/* --- Profilo: scheda più larga, più bassa e più rettangolare --- */
+.prof-top{
+  width:100%!important;max-width:none!important;margin:12px 0 14px!important;
+  padding:10px 14px 11px!important;border-radius:16px!important;
+}
+.prof-top .prof-head{column-gap:14px!important;row-gap:5px!important}
+
+/* ================= v748: anche le icone della home sono verde lime su nero ================= */
+.meet-entry .me-ico{
+  background:linear-gradient(150deg,#1c240d,#0c1008)!important;
+  border:1px solid rgba(215,255,62,.42)!important;
+  box-shadow:0 0 20px rgba(215,255,62,.16),inset 0 1px 0 rgba(255,255,255,.1)!important;
+}
+.meet-entry .me-ico .cuore path{fill:#d7ff3e!important}
+.meet-entry .me-ico .cuore ellipse{fill:#f4ffd0!important;opacity:.55}
+.matrix.cat-rail .mcat .mc-emoji .cat-ic{
+  stroke:#d7ff3e!important;color:#d7ff3e!important;filter:drop-shadow(0 0 6px rgba(215,255,62,.24))!important;
+}
