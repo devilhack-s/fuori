@@ -359,7 +359,7 @@ function bind() {
   $("#toRegister").onclick = () => { hide("login"); openRegister(); };
   $("#toLogin").onclick = () => { hide("register"); openLogin($("#regForm").email.value); };
   $("#logoutBtn").onclick = logout;
-  $("#interestsBtn").onclick = () => { openInterests(); };
+  $("#interestsBtn").onclick = () => { apriHobby(); };
   if ($("#permsBtn")) $("#permsBtn").onclick = () => { openPerms(); };
   if ($("#verifyBtn")) $("#verifyBtn").onclick = () => { openVerify(); };
   if ($("#vOpen")) $("#vOpen").onclick = () => vStart();

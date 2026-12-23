@@ -39,7 +39,7 @@ const SCHEMA_V = 16;
 
 // la versione dell'app: la aggiorna build.sh da sola leggendo src/app.js.
 // I telefoni la chiedono ogni minuto e, se è cambiata, si aggiornano da soli.
-const CLIENT_V = "723";
+const CLIENT_V = "725";
 
 async function initDb(env) {
   if (ready) return;
@@ -1792,10 +1792,10 @@ async function saveProfile(env, request) {
     set("interests", JSON.stringify(body.interests.filter((i) => typeof i === "string").slice(0, 200).map((i) => i.slice(0, 40))));
   }
   if (Array.isArray(body.music)) {
-    set("music", JSON.stringify(body.music.filter((i) => typeof i === "string").slice(0, 40).map((i) => i.slice(0, 40))));
+    set("music", JSON.stringify(body.music.filter((i) => typeof i === "string").slice(0, 200).map((i) => i.slice(0, 40))));
   }
   if (Array.isArray(body.languages)) {
-    set("languages", JSON.stringify(body.languages.filter((i) => typeof i === "string").slice(0, 40).map((i) => i.slice(0, 40))));
+    set("languages", JSON.stringify(body.languages.filter((i) => typeof i === "string").slice(0, 200).map((i) => i.slice(0, 40))));
   }
   if (!sets.length) return json({ ok: true });
   vals.push(email);
@@ -8706,9 +8706,9 @@ function meetPerson(row, km, miei) {
     family: String(row.family || "").slice(0, 40),
     politics: String(row.politics || "").slice(0, 40),
     religion: String(row.religion || "").slice(0, 40),
-    languages: listaSicura(row.languages).slice(0, 16),
-    music: listaSicura(row.music).slice(0, 20),
-    interests: suoi.slice(0, 12),
+    languages: listaSicura(row.languages).slice(0, 60),
+    music: listaSicura(row.music).slice(0, 60),
+    interests: suoi.slice(0, 40),
     shared: comuni.slice(0, 5),
     photos: fotoProfiloUrls(row),
     since: d,

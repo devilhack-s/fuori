@@ -5,7 +5,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "723";
+const VERSION = "725";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -10420,7 +10420,7 @@ function bind() {
   $("#toRegister").onclick = () => { hide("login"); openRegister(); };
   $("#toLogin").onclick = () => { hide("register"); openLogin($("#regForm").email.value); };
   $("#logoutBtn").onclick = logout;
-  $("#interestsBtn").onclick = () => { openInterests(); };
+  $("#interestsBtn").onclick = () => { apriHobby(); };
   if ($("#permsBtn")) $("#permsBtn").onclick = () => { openPerms(); };
   if ($("#verifyBtn")) $("#verifyBtn").onclick = () => { openVerify(); };
   if ($("#vOpen")) $("#vOpen").onclick = () => vStart();
@@ -15256,159 +15256,157 @@ async function likeScartato(id, list, btn) {
     show("progressi");
   };
 })();
-/* ---------- v708: i miei hobby, tanti e tutti da scegliere ---------- */
-// Nel profilo ognuno sceglie fino a 10 hobby, divisi per gruppi, come in una
-// vera scheda di presentazione. Si salvano in "interests": così li vedono anche
-// le persone quando fai match e i gusti in comune funzionano davvero.
-const HOBBY_MAX = 10;
-const HOBBY_GRUPPI = [
+/* ---------- v724: hobby, generi musicali e lingue, tanti e senza limite ---------- */
+// Nel profilo ognuno sceglie quanti hobby vuole, divisi per categorie comode.
+// Si salvano in "interests": così li vedono anche le persone quando fai match
+// e i gusti in comune funzionano davvero.
+function pulisciGruppi(gruppi) {
+  const visti = new Set();
+  return gruppi.map((g) => ({
+    n: g.n,
+    items: g.items.filter(([e, nome]) => {
+      const k = String(nome || "").trim();
+      if (!k || visti.has(k)) return false;
+      visti.add(k);
+      return true;
+    }).map(([e, nome]) => [e, String(nome).trim()]),
+  })).filter((g) => g.items.length);
+}
+
+const HOBBY_GRUPPI = pulisciGruppi([
   { n: "Benessere e lifestyle", items: [
-    ["💖", "Self love"], ["🔮", "Astrologia"], ["🔮", "Tarocchi"], ["🌼", "Cura di sé"],
-    ["🧘", "Meditazione"], ["💄", "Make up"], ["🧘", "Mindfulness"], ["🧖", "Sauna"],
-    ["📈", "Crescita personale"], ["🧴", "Skincare"], ["🕯", "Spa"], ["🦋", "Provare cose nuove"],
-    ["🧘", "Yoga"], ["🏃", "Vita attiva"],
+    ["💖", "Self love"],     ["🔮", "Astrologia"],     ["🔮", "Tarocchi"],     ["🌼", "Cura di sé"],     ["🧘", "Meditazione"],     ["💄", "Make up"],     ["🧘", "Mindfulness"],     ["🧖", "Sauna"],     ["📈", "Crescita personale"],     ["🧴", "Skincare"],     ["🕯", "Spa"],     ["🦋", "Provare cose nuove"],     ["🧘", "Yoga"],     ["🏃", "Vita attiva"]
   ] },
   { n: "Cibo e bevande", items: [
-    ["🍢", "Tour gastronomici"], ["🍴", "Cibo"], ["☕", "Caffè"], ["🥞", "Brunch"],
-    ["🍺", "Birre artigianali"], ["🍵", "Tè"], ["🍷", "Enogastronomia"], ["🍣", "Sushi"],
-    ["🧋", "Bubble tea"], ["🌮", "Street Food"], ["🫐", "Açaí"], ["🍗", "BBQ"],
-    ["🍜", "Pho"], ["🥗", "Dieta vegana"], ["🍦", "Gelato"], ["🍱", "Cibo coreano"],
-    ["🍜", "Ramen"], ["🍹", "Cocktail"], ["🍰", "Dolci"], ["🍸", "Mocktail"],
+    ["🍢", "Tour gastronomici"],     ["🍴", "Cibo"],     ["☕", "Caffè"],     ["🥞", "Brunch"],     ["🍺", "Birre artigianali"],     ["🍵", "Tè"],     ["🍷", "Enogastronomia"],     ["🍣", "Sushi"],     ["🧋", "Bubble tea"],     ["🌮", "Street Food"],     ["🫐", "Açaí"],     ["🍗", "BBQ"],     ["🍜", "Pho"],     ["🥗", "Dieta vegana"],     ["🍦", "Gelato"],     ["🍱", "Cibo coreano"],     ["🍜", "Ramen"],     ["🍹", "Cocktail"],     ["🍰", "Dolci"],     ["🍸", "Mocktail"]
   ] },
   { n: "Creatività", items: [
-    ["💻", "Freelancer"], ["🗿", "Tatuaggi"], ["🖼", "Arte"], ["💃", "Ballare"],
-    ["📝", "Poesia"], ["👟", "Sneakers"], ["♻️", "Upcycling"], ["👗", "Moda vintage"],
-    ["🎤", "A cappella"], ["🎶", "Coro"], ["🪄", "Content Creation"], ["🦸", "Cosplay"],
-    ["🖍", "Disegnare"], ["💼", "Imprenditoria"], ["✈️", "Scambi culturali"], ["📈", "Investimenti"],
-    ["📚", "Letteratura"], ["🎻", "Suonare uno strumento"], ["🎼", "Scrivere musica"],
-    ["🖼", "NFT"], ["🎨", "Pittura"], ["🏠", "Mercato immobiliare"], ["🎤", "Cantare"],
-    ["✍️", "Scrittura"], ["📷", "Fotografia"], ["🛠", "Fai da te"], ["🗣", "Tandem linguistico"],
-    ["👠", "Moda"], ["💻", "Blogging"],
+    ["💻", "Freelancer"],     ["🗿", "Tatuaggi"],     ["🖼", "Arte"],     ["💃", "Ballare"],     ["📝", "Poesia"],     ["👟", "Sneakers"],     ["♻️", "Upcycling"],     ["👗", "Moda vintage"],     ["🎤", "A cappella"],     ["🎶", "Coro"],     ["🪄", "Content Creation"],     ["🦸", "Cosplay"],     ["🖍", "Disegnare"],     ["💼", "Imprenditoria"],     ["✈️", "Scambi culturali"],     ["📈", "Investimenti"],     ["📚", "Letteratura"],     ["🎻", "Suonare uno strumento"],     ["🎼", "Scrivere musica"],     ["🖼", "NFT"],     ["🎨", "Pittura"],     ["🏠", "Mercato immobiliare"],     ["🎤", "Cantare"],     ["✍️", "Scrittura"],     ["📷", "Fotografia"],     ["🛠", "Fai da te"],     ["🗣", "Tandem linguistico"],     ["👠", "Moda"],     ["💻", "Blogging"]
   ] },
   { n: "Fandom", items: [
-    ["📼", "Cresciute negli anni '90"], ["🏀", "NBA"], ["⚾", "MLB"],
-    ["🎲", "Dungeons & Dragons"], ["⚡", "Harry Potter"], ["📖", "Manga"],
-    ["🦸", "Marvel"], ["🏰", "Disney"], ["🦸", "Comic-con"],
+    ["📼", "Cresciute negli anni '90"],     ["🏀", "NBA"],     ["⚾", "MLB"],     ["🎲", "Dungeons & Dragons"],     ["⚡", "Harry Potter"],     ["📖", "Manga"],     ["🦸", "Marvel"],     ["🏰", "Disney"],     ["🦸", "Comic-con"]
   ] },
   { n: "Gaming", items: [
-    ["🎮", "Esport"], ["🎮", "Among Us"], ["🕹", "Atari"], ["🎮", "Fortnite"],
-    ["🏆", "League of Legends"], ["🕹", "Nintendo"], ["🎮", "Playstation"],
-    ["🎮", "Roblox"], ["🎮", "Xbox"],
+    ["🎮", "Esport"],     ["🎮", "Among Us"],     ["🕹", "Atari"],     ["🎮", "Fortnite"],     ["🏆", "League of Legends"],     ["🕹", "Nintendo"],     ["🎮", "Playstation"],     ["🎮", "Roblox"],     ["🎮", "Xbox"]
   ] },
   { n: "Musica", items: [
-    ["🎸", "Band musicali"], ["🙏", "Musica gospel"], ["🎸", "Musica rock"], ["🇯🇵", "J-Pop"],
-    ["🎤", "Hip hop"], ["🤠", "Musica country"], ["🎸", "Musica funk"], ["🎤", "Grime"],
-    ["🇬🇧", "Britpop anni '90"], ["🪘", "Reggaeton"], ["💻", "Musica elettronica"],
-    ["🤘", "Heavy metal"], ["🎤", "Musica trap"], ["🇰🇷", "K-Pop"], ["🎵", "Musica"],
-    ["🎭", "Opera"], ["💃", "Musica latina"], ["🪕", "Musica folk"], ["🔊", "Musica house"],
-    ["⚡", "EDM"], ["🎵", "R&B"], ["🎷", "Jazz"], ["🔊", "Techno"], ["🎤", "Musica indie"],
-    ["🎸", "Musica alternativa"], ["🎤", "Musica pop"], ["🎸", "Punk rock"], ["🎤", "Musica rap"],
-    ["🎵", "Musica soul"],
+    ["🎸", "Band musicali"],     ["🙏", "Musica gospel"],     ["🎸", "Musica rock"],     ["🇯🇵", "J-Pop"],     ["🎤", "Hip hop"],     ["🤠", "Musica country"],     ["🎸", "Musica funk"],     ["🎤", "Grime"],     ["🇬🇧", "Britpop anni '90"],     ["🪘", "Reggaeton"],     ["💻", "Musica elettronica"],     ["🤘", "Heavy metal"],     ["🎤", "Musica trap"],     ["🇰🇷", "K-Pop"],     ["🎵", "Musica"],     ["🎭", "Opera"],     ["💃", "Musica latina"],     ["🪕", "Musica folk"],     ["🔊", "Musica house"],     ["⚡", "EDM"],     ["🎵", "R&B"],     ["🎷", "Jazz"],     ["🔊", "Techno"],     ["🎤", "Musica indie"],     ["🎸", "Musica alternativa"],     ["🎤", "Musica pop"],     ["🎸", "Punk rock"],     ["🎤", "Musica rap"],     ["🎵", "Musica soul"]
   ] },
   { n: "Natura e avventure", items: [
-    ["⛵", "Vela"], ["⛷", "Sci"], ["🏂", "Snowboarding"], ["🍹", "Beach bar"],
-    ["🚤", "Moto d'acqua"], ["🚶", "Passeggiate"], ["🤿", "Tuffi"], ["🚣", "Canottaggio"],
-    ["🌳", "Natura"], ["🏄", "Surf"], ["🐕", "Portare a spasso il cane"], ["🚗", "Viaggi in auto"],
-    ["🛋", "Couchsurfing"], ["🎒", "Backpacking"], ["🤿", "Immersioni in apnea"],
-    ["🏔", "Montagna"], ["🏄", "Paddle Boarding"], ["🪂", "Parapendio"],
-    ["🧗", "Arrampicata su roccia"], ["🧖", "Sauna e terme"], ["🧺", "Picnic"],
-    ["✈️", "Viaggiare"], ["⛺", "Campeggio"], ["🎣", "Pesca"], ["🥾", "Trekking"],
+    ["⛵", "Vela"],     ["⛷", "Sci"],     ["🏂", "Snowboarding"],     ["🍹", "Beach bar"],     ["🚤", "Moto d'acqua"],     ["🚶", "Passeggiate"],     ["🤿", "Tuffi"],     ["🚣", "Canottaggio"],     ["🌳", "Natura"],     ["🏄", "Surf"],     ["🐕", "Portare a spasso il cane"],     ["🚗", "Viaggi in auto"],     ["🛋", "Couchsurfing"],     ["🎒", "Backpacking"],     ["🤿", "Immersioni in apnea"],     ["🏔", "Montagna"],     ["🏄", "Paddle Boarding"],     ["🪂", "Parapendio"],     ["🧗", "Arrampicata su roccia"],     ["🧖", "Sauna e terme"],     ["🧺", "Picnic"],     ["✈️", "Viaggiare"],     ["⛺", "Campeggio"],     ["🎣", "Pesca"],     ["🥾", "Trekking"]
   ] },
   { n: "Passatempi da casa", items: [
-    ["🎲", "Giochi da tavolo"], ["💡", "Quiz"], ["🍳", "Cucina"], ["🪴", "Giardinaggio"],
-    ["📺", "Maratona di serie TV"], ["🏋️", "Allenamento a casa"], ["🎮", "Videogiochi online"],
-    ["🛒", "Shopping online"], ["📚", "Leggere"], ["🧁", "Pasticceria"],
+    ["🎲", "Giochi da tavolo"],     ["💡", "Quiz"],     ["🍳", "Cucina"],     ["🪴", "Giardinaggio"],     ["📺", "Maratona di serie TV"],     ["🏋️", "Allenamento a casa"],     ["🎮", "Videogiochi online"],     ["🛒", "Shopping online"],     ["📚", "Leggere"],     ["🧁", "Pasticceria"]
   ] },
   { n: "Social e contenuti", items: [
-    ["🎙", "Podcast"], ["🎥", "Vlogging"], ["😂", "Meme"], ["🌐", "Metaverso"],
-    ["📌", "Pinterest"], ["📱", "Social media"], ["☁️", "SoundCloud"], ["🎧", "Spotify"],
-    ["📱", "TikTok"], ["📺", "Twitch"], ["🕶", "Realtà virtuale"], ["▶️", "YouTube"],
-    ["📸", "Instagram"], ["🎬", "Netflix"], ["✖️", "X"], ["📝", "Scrivere un blog"],
+    ["🎙", "Podcast"],     ["🎥", "Vlogging"],     ["😂", "Meme"],     ["🌐", "Metaverso"],     ["📌", "Pinterest"],     ["📱", "Social media"],     ["☁️", "SoundCloud"],     ["🎧", "Spotify"],     ["📱", "TikTok"],     ["📺", "Twitch"],     ["🕶", "Realtà virtuale"],     ["▶️", "YouTube"],     ["📸", "Instagram"],     ["🎬", "Netflix"],     ["✖️", "X"],     ["📝", "Scrivere un blog"]
   ] },
   { n: "Sport e fitness", items: [
-    ["🏎", "Motorsport"], ["🏋️", "Crossfit"], ["🏃", "Atletica"], ["🎯", "Tiro sportivo"],
-    ["🏒", "Hockey su ghiaccio"], ["⚽", "Calcio"], ["🏏", "Cricket"], ["🏈", "Football"],
-    ["🏸", "Badminton"], ["🥊", "Boxe"], ["🏉", "Rugby"], ["🏀", "Pallacanestro"],
-    ["🎾", "Tennis"], ["🏹", "Tiro con l'arco"], ["⚾", "Baseball"], ["🏎", "Corse automobilistiche"],
-    ["📣", "Cheerleading"], ["🐎", "Equitazione"], ["🏋️", "Palestra"], ["🤸", "Ginnastica"],
-    ["🏑", "Hockey"], ["🏃", "Jogging"], ["⚽", "Sport"], ["🏃", "Maratona"],
-    ["🥋", "Arti marziali"], ["🎾", "Padel"], ["🧘", "Pilates"], ["💃", "Pole dance"],
-    ["🛹", "Skateboard"], ["🏓", "Ping Pong"], ["🏐", "Pallavolo"], ["🏋️", "Sollevamento pesi"],
-    ["🤼", "Wrestling"], ["🚶", "Passeggiare"], ["🏃", "Corsa"], ["🤸", "Attività fisica"],
-    ["🏊", "Nuoto"], ["🚴", "Ciclismo"], ["🏐", "Sport da spiaggia"], ["🏋️", "Lezioni di fitness"],
-    ["⛸", "Pattinaggio"], ["🧗", "Arrampicata"],
+    ["🏎", "Motorsport"],     ["🏋️", "Crossfit"],     ["🏃", "Atletica"],     ["🎯", "Tiro sportivo"],     ["🏒", "Hockey su ghiaccio"],     ["⚽", "Calcio"],     ["🏏", "Cricket"],     ["🏈", "Football"],     ["🏸", "Badminton"],     ["🥊", "Boxe"],     ["🏉", "Rugby"],     ["🏀", "Pallacanestro"],     ["🎾", "Tennis"],     ["🏹", "Tiro con l'arco"],     ["⚾", "Baseball"],     ["🏎", "Corse automobilistiche"],     ["📣", "Cheerleading"],     ["🐎", "Equitazione"],     ["🏋️", "Palestra"],     ["🤸", "Ginnastica"],     ["🏑", "Hockey"],     ["🏃", "Jogging"],     ["⚽", "Sport"],     ["🏃", "Maratona"],     ["🥋", "Arti marziali"],     ["🎾", "Padel"],     ["🧘", "Pilates"],     ["💃", "Pole dance"],     ["🛹", "Skateboard"],     ["🏓", "Ping Pong"],     ["🏐", "Pallavolo"],     ["🏋️", "Sollevamento pesi"],     ["🤼", "Wrestling"],     ["🚶", "Passeggiare"],     ["🏃", "Corsa"],     ["🤸", "Attività fisica"],     ["🏊", "Nuoto"],     ["🚴", "Ciclismo"],     ["🏐", "Sport da spiaggia"],     ["🏋️", "Lezioni di fitness"],     ["⛸", "Pattinaggio"],     ["🧗", "Arrampicata"]
   ] },
   { n: "TV e film", items: [
-    ["🇮🇳", "Bollywood"], ["👻", "Film Horror"], ["👽", "Sci-Fi"], ["😂", "Commedia"],
-    ["⛩", "Anime"], ["💥", "Film d'azione"], ["🎬", "Film d'animazione"], ["🕵", "Polizieschi"],
-    ["🎥", "Documentari"], ["🎭", "Serie drammatiche"], ["🧙", "Film fantasy"],
-    ["📻", "Film indipendenti"], ["📺", "Reality show"], ["❤️", "Commedie romantiche"],
-    ["🏀", "Programmi sportivi"], ["😱", "Thriller"], ["🇰🇷", "Serie K-drama"], ["🎬", "Film"],
+    ["🇮🇳", "Bollywood"],     ["👻", "Film Horror"],     ["👽", "Sci-Fi"],     ["😂", "Commedia"],     ["⛩", "Anime"],     ["💥", "Film d'azione"],     ["🎬", "Film d'animazione"],     ["🕵", "Polizieschi"],     ["🎥", "Documentari"],     ["🎭", "Serie drammatiche"],     ["🧙", "Film fantasy"],     ["📻", "Film indipendenti"],     ["📺", "Reality show"],     ["❤️", "Commedie romantiche"],     ["🏀", "Programmi sportivi"],     ["😱", "Thriller"],     ["🇰🇷", "Serie K-drama"],     ["🎬", "Film"]
   ] },
   { n: "Uscire la sera", items: [
-    ["🎪", "Festival"], ["🖼", "Mostre"], ["🪩", "Discoteca"], ["🏍", "Moto"],
-    ["🔑", "Escape room"], ["🏛", "Musei"], ["👜", "Acquisti di seconda mano"], ["🍺", "Bar"],
-    ["🚗", "Cinema drive-in"], ["🕺", "Rave"], ["🎉", "Party"], ["🛍", "Shopping"],
-    ["🤣", "Cabaret"], ["🏠", "Feste in casa"], ["🚗", "Macchine"], ["📝", "Serate quiz al pub"],
-    ["🍻", "Pub"], ["🎭", "Teatro"], ["🍹", "Aperitivo"], ["🖼", "Gallerie d'arte"],
-    ["🍺", "Tour dei pub"], ["🎳", "Bowling"], ["🎬", "Festival cinematografici"],
-    ["🎸", "Musica dal vivo"], ["🛼", "Pattinaggio a rotelle"], ["💨", "Shisha"],
-    ["🏘", "Sagre di paese"], ["🎤", "Karaoke"], ["☕", "Bar hopping"], ["🐠", "Acquario"],
-    ["🎭", "Musical"], ["🎸", "Concerti"], ["🌃", "Vita notturna"],
+    ["🎪", "Festival"],     ["🖼", "Mostre"],     ["🪩", "Discoteca"],     ["🏍", "Moto"],     ["🔑", "Escape room"],     ["🏛", "Musei"],     ["👜", "Acquisti di seconda mano"],     ["🍺", "Bar"],     ["🚗", "Cinema drive-in"],     ["🕺", "Rave"],     ["🎉", "Party"],     ["🛍", "Shopping"],     ["🤣", "Cabaret"],     ["🏠", "Feste in casa"],     ["🚗", "Macchine"],     ["📝", "Serate quiz al pub"],     ["🍻", "Pub"],     ["🎭", "Teatro"],     ["🍹", "Aperitivo"],     ["🖼", "Gallerie d'arte"],     ["🍺", "Tour dei pub"],     ["🎳", "Bowling"],     ["🎬", "Festival cinematografici"],     ["🎸", "Musica dal vivo"],     ["🛼", "Pattinaggio a rotelle"],     ["💨", "Shisha"],     ["🏘", "Sagre di paese"],     ["🎤", "Karaoke"],     ["☕", "Bar hopping"],     ["🐠", "Acquario"],     ["🎭", "Musical"],     ["🎸", "Concerti"],     ["🌃", "Vita notturna"]
   ] },
   { n: "Valori e attivismo", items: [
-    ["🤝", "Volontariato"], ["🌿", "Ambientalismo"], ["✊", "Attivismo"], ["⚖️", "Politica"],
-    ["✊", "Black Lives Matter"], ["🗳", "Diritti degli elettori"], ["🌍", "Cambiamento climatico"],
-    ["🧠", "Sensibilizzazione sulla salute mentale"], ["🏳️‍🌈", "Diritti LGBTQIA+"],
-    ["♀️", "Femminismo"], ["♿", "Diritti delle persone con disabilità"],
-    ["⚖️", "Parità dei diritti"], ["⚖️", "Diritti umani"], ["🧩", "Inclusione sociale"],
-    ["👥", "Attivismo sociale"], ["🕊", "Pace nel mondo"], ["🌱", "Attivismo giovanile"], ["🏳️‍🌈", "Pride"],
+    ["🤝", "Volontariato"],     ["🌿", "Ambientalismo"],     ["✊", "Attivismo"],     ["⚖️", "Politica"],     ["✊", "Black Lives Matter"],     ["🗳", "Diritti degli elettori"],     ["🌍", "Cambiamento climatico"],     ["🧠", "Sensibilizzazione sulla salute mentale"],     ["🏳️‍🌈", "Diritti LGBTQIA+"],     ["♀️", "Femminismo"],     ["♿", "Diritti delle persone con disabilità"],     ["⚖️", "Parità dei diritti"],     ["⚖️", "Diritti umani"],     ["🧩", "Inclusione sociale"],     ["👥", "Attivismo sociale"],     ["🕊", "Pace nel mondo"],     ["🌱", "Attivismo giovanile"],     ["🏳️‍🌈", "Pride"]
   ] },
-];
+  { n: "Animali", items: [
+    ["🐶", "Cani"],     ["🐱", "Gatti"],     ["🐴", "Cavalli"],     ["🦎", "Animali esotici"],     ["🐦", "Birdwatching"],     ["🐠", "Acquariofilia"],     ["🐾", "Volontariato al canile"],     ["🐕", "Pet therapy"],     ["🐐", "Fattoria didattica"],     ["🐇", "Conigli e roditori"],     ["🦜", "Pappagalli"],     ["🐢", "Tartarughe"]
+  ] },
+  { n: "Collezionismo", items: [
+    ["📮", "Francobolli"],     ["🪙", "Monete"],     ["🃏", "Carte da collezione"],     ["💿", "Vinili"],     ["📚", "Fumetti"],     ["🧸", "Action figure"],     ["🪨", "Minerali"],     ["✈️", "Modellismo"],     ["📷", "Macchine fotografiche vintage"],     ["⌚", "Orologi"],     ["🎴", "Giochi di carte collezionabili"],     ["🪀", "Oggetti vintage"]
+  ] },
+  { n: "Lettura e scrittura", items: [
+    ["📖", "Romanzi"],     ["🕵️", "Gialli e thriller"],     ["🚀", "Fantascienza"],     ["🐉", "Fantasy"],     ["📝", "Scrittura creativa"],     ["✍️", "Racconti brevi"],     ["📰", "Giornalismo"],     ["🎙️", "Storytelling"],     ["📚", "Libri usati"],     ["🧠", "Saggistica"],     ["💌", "Lettere e diari"],     ["📓", "Bullet journal"]
+  ] },
+  { n: "Mente e spiritualità", items: [
+    ["🧘", "Yoga e meditazione"],     ["🔮", "Cristalli"],     ["🕉️", "Spiritualità orientale"],     ["🌿", "Erboristeria"],     ["🃏", "Tarocchi"],     ["✨", "Manifestazione"],     ["📔", "Diario"],     ["🧠", "Filosofia"],     ["🏛️", "Storia"],     ["🔭", "Astronomia"],     ["🌙", "Rituali e luna"],     ["💫", "Legge dell'attrazione"]
+  ] },
+  { n: "Casa e fai da te", items: [
+    ["🔨", "Falegnameria"],     ["🧵", "Sartoria"],     ["🧶", "Maglia e uncinetto"],     ["🪴", "Piante d'appartamento"],     ["🎨", "Restauro"],     ["💡", "Elettronica fai da te"],     ["🛋️", "Arredamento"],     ["🧹", "Organizzazione casa"],     ["🍳", "Cucina casalinga"],     ["🕯️", "Candele fai da te"],     ["🪟", "Bricolage"],     ["📦", "Riutilizzo creativo"]
+  ] },
+  { n: "Auto, moto e motori", items: [
+    ["🏎️", "Auto sportive"],     ["🏍️", "Moto"],     ["🛵", "Scooter"],     ["🚗", "Auto d'epoca"],     ["🔧", "Meccanica"],     ["🚙", "Fuoristrada"],     ["🏁", "Kart"],     ["🚲", "Cicloturismo"],     ["⛵", "Nautica"],     ["🚤", "Motoscafi"],     ["🛠️", "Tuning"],     ["🚐", "Camper e van"]
+  ] }
+]);
 
-// i generi musicali preferiti: una scelta a parte, con le sue chips
-const MUSICA_GENERI = [
-  ["🎤", "Pop"], ["🎸", "Rock"], ["🎧", "Hip hop"], ["🎤", "Rap"], ["🎤", "Trap"],
-  ["⚡", "EDM"], ["🔊", "House"], ["🎹", "Techno"], ["🎷", "Jazz"], ["🎺", "Blues"],
-  ["🎵", "Soul"], ["🎵", "R&B"], ["🕺", "Funk"], ["🪩", "Disco"], ["🪘", "Reggaeton"],
-  ["💃", "Musica latina"], ["💃", "Salsa"], ["💃", "Bachata"], ["🇰🇷", "K-Pop"],
-  ["🇯🇵", "J-Pop"], ["🤘", "Metal"], ["🎸", "Punk"], ["🎸", "Indie"],
-  ["🎸", "Alternative"], ["🎻", "Classica"], ["🎭", "Opera"], ["🪕", "Folk"],
-  ["🤠", "Country"], ["🙏", "Gospel"], ["🎤", "Grime"], ["🇬🇧", "Britpop"],
-  ["🕹", "Anni 80"], ["📼", "Anni 90"], ["💿", "Anni 2000"], ["🎛", "Elettronica"],
-  ["🌙", "Lo-fi"], ["🌌", "Ambient"], ["🎷", "Swing"], ["💃", "Tango"],
-  ["🎤", "Musica italiana"], ["🎶", "Cantautorato"], ["🎤", "Musica napoletana"],
-  ["🌋", "Musica siciliana"], ["🎼", "Colonne sonore"],
-];
+const MUSICA_GRUPPI = pulisciGruppi([
+  { n: "Pop, indie e rock", items: [
+    ["🎤", "Pop"],     ["🎤", "Musica pop"],     ["🇮🇹", "Musica italiana"],     ["🎶", "Cantautorato"],     ["🎸", "Indie"],     ["🎸", "Alternative"],     ["🎸", "Rock"],     ["🎸", "Classic rock"],     ["🤘", "Hard rock"],     ["🎸", "Punk"],     ["🎸", "Punk rock"],     ["🤘", "Metal"],     ["🤘", "Heavy metal"],     ["🎸", "Grunge"],     ["🌀", "Psichedelia"],     ["🎹", "Prog"],     ["🎺", "Ska"],     ["🖤", "Emo"],     ["🌫️", "Shoegaze"],     ["🎸", "Math rock"],     ["🌃", "Post-punk"],     ["🎹", "New wave"],     ["🚗", "Garage rock"],     ["🏄", "Surf rock"],     ["✨", "Hyperpop"],     ["🇬🇧", "Britpop"]
+  ] },
+  { n: "Urban e black", items: [
+    ["🎧", "Hip hop"],     ["🎤", "Rap"],     ["🎤", "Trap"],     ["🎤", "Drill"],     ["🎵", "R&B"],     ["🎵", "Soul"],     ["🕺", "Funk"],     ["🪩", "Disco"],     ["✨", "Nu-disco"],     ["🙏", "Gospel"],     ["🎤", "Grime"],     ["🇬🇧", "UK garage"],     ["🎛️", "Boom bap"],     ["📼", "Old school hip hop"],     ["✊", "Conscious rap"],     ["🌙", "Neo soul"],     ["🌊", "Quiet storm"],     ["🔊", "Jersey club"]
+  ] },
+  { n: "Elettronica e dance", items: [
+    ["⚡", "EDM"],     ["🔊", "House"],     ["🔊", "Deep house"],     ["🔊", "Tech house"],     ["🎹", "Techno"],     ["🌌", "Trance"],     ["💥", "Dubstep"],     ["🥁", "Drum and bass"],     ["🎛️", "Breakbeat"],     ["🔊", "Bass house"],     ["⚡", "Hardstyle"],     ["🌆", "Synthwave"],     ["📼", "Vaporwave"],     ["🌌", "Ambient"],     ["🌙", "Lo-fi"],     ["🌊", "Chillout"],     ["🌃", "Downtempo"],     ["🎷", "Trip hop"],     ["🧪", "IDM"],     ["🎛️", "Elettronica"],     ["💃", "Electro swing"],     ["🪩", "Rave"]
+  ] },
+  { n: "Latino e caraibico", items: [
+    ["🪘", "Reggaeton"],     ["💃", "Musica latina"],     ["💃", "Salsa"],     ["💃", "Bachata"],     ["🎺", "Merengue"],     ["🪗", "Cumbia"],     ["💃", "Tango"],     ["🥁", "Samba"],     ["🎸", "Bossa nova"],     ["💃", "Mambo"],     ["🪘", "Rumba"],     ["💃", "Flamenco"],     ["🪗", "Regional Mexicano"],     ["🍑", "Perreo"],     ["🪘", "Dembow"],     ["🪗", "Champeta"],     ["🪗", "Vallenato"],     ["❤️", "Bolero"],     ["🪘", "Son cubano"],     ["🌴", "Reggae"],     ["🔊", "Dub"],     ["🪩", "Dancehall"]
+  ] },
+  { n: "Jazz, blues e soul", items: [
+    ["🎷", "Jazz"],     ["🎺", "Swing"],     ["🎹", "Bebop"],     ["🎸", "Jazz fusion"],     ["🎷", "Smooth jazz"],     ["🎺", "Blues"],     ["🎸", "Delta blues"],     ["🎷", "Chicago blues"],     ["🎹", "Boogie woogie"],     ["🎵", "Rhythm and blues"],     ["🙏", "Gospel choir"],     ["🎤", "Doo-wop"]
+  ] },
+  { n: "Classica e teatro", items: [
+    ["🎻", "Classica"],     ["🎭", "Opera"],     ["🎭", "Lirica"],     ["🎼", "Musica sinfonica"],     ["🎻", "Musica da camera"],     ["🎶", "Corale"],     ["🎬", "Colonne sonore"],     ["🎭", "Musical"],     ["🎼", "Avanguardia"],     ["🎹", "Neoclassica"],     ["🎸", "Opera rock"],     ["⛪", "Musica sacra"]
+  ] },
+  { n: "Mondo e tradizionale", items: [
+    ["🪕", "Folk"],     ["🤠", "Country"],     ["🪕", "Bluegrass"],     ["🎸", "Americana"],     ["🌿", "Celtic"],     ["🎵", "Musica popolare"],     ["🌋", "Musica siciliana"],     ["🎤", "Musica napoletana"],     ["💃", "Tarantella"],     ["🏝️", "Musica sarda"],     ["🌍", "World music"],     ["🪘", "Afrobeats"],     ["🌍", "Afropop"],     ["🎸", "Highlife"],     ["🔊", "Amapiano"],     ["🇰🇷", "K-Pop"],     ["🇯🇵", "J-Pop"],     ["🇨🇳", "C-Pop"],     ["🇮🇳", "Bollywood"],     ["🕌", "Musica araba"],     ["🏛️", "Musica greca"],     ["🇹🇷", "Musica turca"],     ["🪗", "Balcanica"]
+  ] },
+  { n: "Anni e revival", items: [
+    ["🎸", "Anni 60"],     ["🕺", "Anni 70"],     ["🕹️", "Anni 80"],     ["📼", "Anni 90"],     ["💿", "Anni 2000"],     ["🎧", "Anni 2010"],     ["💿", "Vinili"],     ["🔁", "Revival"],     ["🎤", "Cover band"]
+  ] }
+]);
+const LINGUE_GRUPPI = pulisciGruppi([
+  { n: "Le più parlate", items: [
+    ["🇮🇹", "Italiano"],     ["🇬🇧", "Inglese"],     ["🇪🇸", "Spagnolo"],     ["🇫🇷", "Francese"],     ["🇩🇪", "Tedesco"],     ["🇵🇹", "Portoghese"],     ["🇷🇺", "Russo"],     ["🇨🇳", "Cinese mandarino"],     ["🇸🇦", "Arabo"],     ["🇮🇳", "Hindi"],     ["🇯🇵", "Giapponese"],     ["🇰🇷", "Coreano"],     ["🇧🇩", "Bengalese"],     ["🇮🇩", "Indonesiano"],     ["🇵🇰", "Urdu"],     ["🇹🇷", "Turco"],     ["🇻🇳", "Vietnamita"],     ["🇹🇭", "Thailandese"],     ["🇮🇷", "Persiano"],     ["🇰🇪", "Swahili"]
+  ] },
+  { n: "Europa", items: [
+    ["🇦🇱", "Albanese"],     ["🇳🇱", "Olandese"],     ["🇵🇱", "Polacco"],     ["🇷🇴", "Rumeno"],     ["🇬🇷", "Greco"],     ["🇺🇦", "Ucraino"],     ["🇨🇿", "Ceco"],     ["🇸🇰", "Slovacco"],     ["🇭🇺", "Ungherese"],     ["🇧🇬", "Bulgaro"],     ["🇭🇷", "Croato"],     ["🇷🇸", "Serbo"],     ["🇧🇦", "Bosniaco"],     ["🇸🇮", "Sloveno"],     ["🇱🇹", "Lituano"],     ["🇱🇻", "Lettone"],     ["🇪🇪", "Estone"],     ["🇫🇮", "Finlandese"],     ["🇸🇪", "Svedese"],     ["🇳🇴", "Norvegese"],     ["🇩🇰", "Danese"],     ["🇮🇸", "Islandese"],     ["🇮🇪", "Irlandese"],     ["🏴", "Gallese"],     ["🏴", "Scozzese gaelico"],     ["🇪🇸", "Catalano"],     ["🇪🇸", "Basco"],     ["🇪🇸", "Galiziano"],     ["🇲🇹", "Maltese"],     ["🇱🇺", "Lussemburghese"],     ["🇧🇾", "Bielorusso"],     ["🇲🇰", "Macedone"],     ["🇲🇩", "Moldavo"],     ["🇲🇪", "Montenegrino"],     ["🇬🇪", "Georgiano"],     ["🇦🇲", "Armeno"],     ["🇦🇿", "Azero"],     ["🇹🇷", "Curdo"],     ["🗣️", "Yiddish"],     ["🗣️", "Romani"],     ["🗣️", "Tedesco svizzero"],     ["🗣️", "Alsaziano"],     ["🗣️", "Bretone"],     ["🗣️", "Corso"],     ["🗣️", "Occitano"]
+  ] },
+  { n: "Regionali italiane", items: [
+    ["🇮🇹", "Sardo"],     ["🇮🇹", "Friulano"],     ["🇮🇹", "Ladino"],     ["🇮🇹", "Napoletano"],     ["🇮🇹", "Siciliano"],     ["🇮🇹", "Veneto"],     ["🇮🇹", "Lombardo"],     ["🇮🇹", "Piemontese"],     ["🇮🇹", "Ligure"],     ["🇮🇹", "Emiliano-romagnolo"],     ["🇮🇹", "Toscano"],     ["🇮🇹", "Calabrese"],     ["🇮🇹", "Pugliese"]
+  ] },
+  { n: "Asia e Pacifico", items: [
+    ["🇨🇳", "Cinese cantonese"],     ["🇹🇼", "Cinese taiwanese"],     ["🇲🇳", "Mongolo"],     ["🇳🇵", "Nepalese"],     ["🇱🇰", "Singalese"],     ["🇮🇳", "Tamil"],     ["🇮🇳", "Telugu"],     ["🇮🇳", "Marathi"],     ["🇮🇳", "Gujarati"],     ["🇮🇳", "Punjabi"],     ["🇮🇳", "Kannada"],     ["🇮🇳", "Malayalam"],     ["🇲🇲", "Birmano"],     ["🇰🇭", "Khmer"],     ["🇱🇦", "Lao"],     ["🇲🇾", "Malese"],     ["🇵🇭", "Tagalog"],     ["🇮🇩", "Giavanese"],     ["🇰🇿", "Kazako"],     ["🇺🇿", "Uzbeco"],     ["🇰🇬", "Kirghiso"],     ["🇹🇯", "Tagico"],     ["🇹🇲", "Turkmeno"],     ["🇦🇫", "Pashto"],     ["🇵🇰", "Sindhi"],     ["🇧🇹", "Dzongkha"],     ["🇸🇬", "Hokkien"]
+  ] },
+  { n: "Africa e Medio Oriente", items: [
+    ["🇮🇱", "Ebraico"],     ["🇪🇹", "Amarico"],     ["🇪🇹", "Tigrino"],     ["🇸🇴", "Somalo"],     ["🇳🇬", "Hausa"],     ["🇳🇬", "Yoruba"],     ["🇳🇬", "Igbo"],     ["🇿🇦", "Zulu"],     ["🇿🇦", "Xhosa"],     ["🇿🇦", "Afrikaans"],     ["🇬🇭", "Twi"],     ["🇸🇳", "Wolof"],     ["🇲🇱", "Bambara"],     ["🇷🇼", "Kinyarwanda"],     ["🇿🇼", "Shona"],     ["🇪🇹", "Oromo"],     ["🇩🇿", "Berbero"],     ["🇲🇦", "Tamazight"],     ["🇪🇬", "Arabo egiziano"],     ["🇱🇧", "Arabo levantino"],     ["🇸🇦", "Arabo del Golfo"],     ["🇮🇶", "Arabo iracheno"],     ["🇲🇦", "Darija"],     ["🇮🇷", "Dari"]
+  ] },
+  { n: "Americhe e Oceania", items: [
+    ["🇵🇪", "Quechua"],     ["🇵🇾", "Guarani"],     ["🇲🇽", "Nahuatl"],     ["🇲🇽", "Maya"],     ["🇭🇹", "Creolo haitiano"],     ["🇦🇼", "Papiamento"],     ["🇳🇿", "Maori"],     ["🇺🇸", "Hawaiano"],     ["🇫🇯", "Figiano"],     ["🇼🇸", "Samoano"],     ["🇹🇴", "Tongano"],     ["🇦🇺", "Aborigeno australiano"],     ["🇺🇸", "Lingua dei segni americana"]
+  ] },
+  { n: "Segni e altre", items: [
+    ["🤟", "Lingua dei segni italiana (LIS)"],     ["🤟", "Lingua dei segni francese"],     ["🤟", "Lingua dei segni spagnola"],     ["🤟", "Lingua dei segni tedesca"],     ["🤟", "Lingua dei segni internazionale"],     ["⠿", "Braille"],     ["🌐", "Esperanto"],     ["🏛️", "Latino"],     ["🏛️", "Greco antico"],     ["🕉️", "Sanscrito"],     ["🌍", "Interlingua"],     ["🧏", "Lingua dei segni"],     ["🤲", "Lingua dei segni tattile"]
+  ] }
+]);
 
-// le lingue che parli
-const LINGUE = [
-  ["🇮🇹", "Italiano"], ["🇬🇧", "Inglese"], ["🇫🇷", "Francese"], ["🇪🇸", "Spagnolo"],
-  ["🇩🇪", "Tedesco"], ["🇵🇹", "Portoghese"], ["🇸🇦", "Arabo"], ["🇨🇳", "Cinese"],
-  ["🇯🇵", "Giapponese"], ["🇰🇷", "Coreano"], ["🇷🇺", "Russo"], ["🇳🇱", "Olandese"],
-  ["🇵🇱", "Polacco"], ["🇷🇴", "Rumeno"], ["🇦🇱", "Albanese"], ["🇹🇷", "Turco"],
-  ["🇬🇷", "Greco"], ["🇮🇳", "Hindi"], ["🇺🇦", "Ucraino"],
-];
-
-// da nome a emoji: serve per mostrare i pallini scelti in cima
-const HOBBY_EMOJI = (() => {
+const MUSICA_GENERI = MUSICA_GRUPPI.flatMap((g) => g.items);
+const LINGUE = LINGUE_GRUPPI.flatMap((g) => g.items);
+function mappaEmoji(gruppi) {
   const m = {};
-  for (const g of HOBBY_GRUPPI) for (const [e, n] of g.items) if (!m[n]) m[n] = e;
+  for (const g of gruppi) for (const [e, n] of g.items) if (!m[n]) m[n] = e;
   return m;
-})();
+}
+const HOBBY_EMOJI = mappaEmoji(HOBBY_GRUPPI);
+const MUSICA_EMOJI = mappaEmoji(MUSICA_GRUPPI);
+const LINGUE_EMOJI = mappaEmoji(LINGUE_GRUPPI);
 
 let hobbySel = [];
 let hobbyTerm = "";
-const hobbyOpen = new Set();
+let hobbyCat = "all";
 let musicSel = [];
 let lingueSel = [];
+const SCELTA_CAT = { music: "all", lingue: "all" };
 
 function paintProfileHobby() {
   const box = $("#profileHobbyChips");
   if (!box) return;
   const list = (person && person.interests) || [];
   const count = $("#profileHobbyCount");
-  if (count) count.textContent = `${list.length} su ${HOBBY_MAX}`;
+  if (count) count.textContent = String(list.length);
   box.innerHTML = list.length
     ? list.map((x) => `<span class="mp-chip">${esc(x)}</span>`).join("")
     : `<p class="pf-hobby-empty">Scegli quello che ti piace: così trovi persone con i tuoi stessi gusti.</p>`;
@@ -15442,19 +15440,21 @@ function paintProfileScelte() {
   paintProfileHobby();
 }
 
+// ---------- hobby: nessun limite, categorie compatte e righe che scorrono di lato ----------
 function apriHobby() {
   if (!person) { openRegister(); return; }
   hobbySel = [...(person.interests || [])];
   hobbyTerm = "";
+  hobbyCat = (HOBBY_GRUPPI[0] && HOBBY_GRUPPI[0].n) || "all";
   const inp = $("#hobbySearch");
   if (inp) inp.value = "";
   disegnaHobby();
   show("hobby");
 }
 
-function disegnaHobby() {
+function paintHobbyScelti() {
   const count = $("#hobbyCount");
-  if (count) count.textContent = `${hobbySel.length} su ${HOBBY_MAX}`;
+  if (count) count.textContent = String(hobbySel.length);
   const chosen = $("#hobbyChosen");
   if (chosen) {
     chosen.innerHTML = hobbySel.length
@@ -15462,30 +15462,41 @@ function disegnaHobby() {
       : `<span class="hb-none">Ancora nessun hobby scelto</span>`;
     chosen.querySelectorAll("[data-hb-rm]").forEach((b) => { b.onclick = () => toggleHobby(b.dataset.hbRm); });
   }
+}
+
+function aggiornaHobbyBottoni() {
+  document.querySelectorAll("#hobbyGroups [data-hb]").forEach((b) => {
+    b.classList.toggle("on", hobbySel.includes(b.dataset.hb));
+  });
+  paintHobbyScelti();
+}
+
+function disegnaHobby() {
+  paintHobbyScelti();
+  const term = piega(hobbyTerm).trim();
+  const attiva = term ? "all" : hobbyCat;
+  const cbox = $("#hobbyCats");
+  if (cbox) {
+    cbox.innerHTML = `<button type="button" class="hb-cat${attiva === "all" ? " on" : ""}" data-hb-cat="all">Tutte</button>` +
+      HOBBY_GRUPPI.map((g) => `<button type="button" class="hb-cat${attiva === g.n ? " on" : ""}" data-hb-cat="${esc(g.n)}">${esc(g.n)}</button>`).join("");
+    cbox.querySelectorAll("[data-hb-cat]").forEach((b) => {
+      b.onclick = () => { hobbyCat = b.dataset.hbCat; disegnaHobby(); };
+    });
+  }
   const box = $("#hobbyGroups");
   if (!box) return;
-  const term = piega(hobbyTerm).trim();
   const parti = [];
   for (const g of HOBBY_GRUPPI) {
+    if (attiva !== "all" && g.n !== attiva) continue;
     const items = g.items.filter(([, nome]) => !term || piega(nome).includes(term));
     if (!items.length) continue;
-    const aperto = hobbyOpen.has(g.n) || Boolean(term);
-    const shown = aperto ? items : items.slice(0, 8);
     parti.push(`<section class="hb-group">
       <h3>${esc(g.n)}</h3>
-      <div class="hb-items">${shown.map(([e, n]) => `<button type="button" class="hb-item${hobbySel.includes(n) ? " on" : ""}" data-hb="${esc(n)}"><span aria-hidden="true">${e}</span>${esc(n)}</button>`).join("")}</div>
-      ${items.length > 8 && !term ? `<button type="button" class="hb-more" data-hb-more="${esc(g.n)}">${aperto ? "Mostra meno" : "Mostra altro"}</button>` : ""}
+      <div class="hb-items hb-rail">${items.map(([e, n]) => `<button type="button" class="hb-item${hobbySel.includes(n) ? " on" : ""}" data-hb="${esc(n)}"><span aria-hidden="true">${e}</span>${esc(n)}</button>`).join("")}</div>
     </section>`);
   }
   box.innerHTML = parti.join("") || `<p class="muted">Nessun hobby trovato. Prova con un'altra parola.</p>`;
   box.querySelectorAll("[data-hb]").forEach((b) => { b.onclick = () => toggleHobby(b.dataset.hb); });
-  box.querySelectorAll("[data-hb-more]").forEach((b) => {
-    b.onclick = () => {
-      const n = b.dataset.hbMore;
-      if (hobbyOpen.has(n)) hobbyOpen.delete(n); else hobbyOpen.add(n);
-      disegnaHobby();
-    };
-  });
 }
 
 let hobbyBusy = false;
@@ -15493,13 +15504,11 @@ async function toggleHobby(nome) {
   if (!nome || !person || hobbyBusy) return;
   const prima = [...hobbySel];
   if (hobbySel.includes(nome)) hobbySel = hobbySel.filter((x) => x !== nome);
-  else if (hobbySel.length >= HOBBY_MAX) { toast(`Puoi scegliere fino a ${HOBBY_MAX} hobby.`); return; }
   else hobbySel = hobbySel.concat(nome);
   hobbyBusy = true;
-  disegnaHobby();
-  // si vede subito anche nel profilo sotto
   person.interests = [...hobbySel];
   save(K.person, person);
+  aggiornaHobbyBottoni();
   paintProfileHobby();
   try {
     await api("/profile", { method: "POST", body: JSON.stringify({ email: person.email, device, interests: hobbySel }) });
@@ -15508,45 +15517,74 @@ async function toggleHobby(nome) {
     person.interests = [...prima];
     save(K.person, person);
     paintProfileHobby();
-    disegnaHobby();
+    aggiornaHobbyBottoni();
     toastErr((err && err.data && err.data.error) || t("toast.error"));
   } finally {
     hobbyBusy = false;
   }
 }
 
-/* ---------- v709: generi musicali e lingue, scelti con le chips ---------- */
+/* ---------- generi musicali e lingue: categorie compatte e righe orizzontali ---------- */
 function sceltaDati(tipo) {
   if (tipo === "music") {
-    return { list: MUSICA_GENERI, sel: musicSel, box: "#musicGroups", chosen: "#musicChosen", count: "#musicCount", key: "music", paint: paintProfileMusica };
+    return { gruppi: MUSICA_GRUPPI, sel: musicSel, box: "#musicGroups", cats: "#musicCats", chosen: "#musicChosen", count: "#musicCount", key: "music", emoji: MUSICA_EMOJI, paint: paintProfileMusica, catKey: "music", tipo: "music" };
   }
-  return { list: LINGUE, sel: lingueSel, box: "#lingueGroups", chosen: "#lingueChosen", count: "#lingueCount", key: "languages", paint: paintProfileLingue };
+  return { gruppi: LINGUE_GRUPPI, sel: lingueSel, box: "#lingueGroups", cats: "#lingueCats", chosen: "#lingueChosen", count: "#lingueCount", key: "languages", emoji: LINGUE_EMOJI, paint: paintProfileLingue, catKey: "lingue", tipo: "lingue" };
 }
 
 function apriScelta(tipo) {
   if (!person) { openRegister(); return; }
   if (tipo === "music") musicSel = [...(person.music || [])];
   else lingueSel = [...(person.languages || [])];
+  const primo = tipo === "music" ? MUSICA_GRUPPI[0] : LINGUE_GRUPPI[0];
+  SCELTA_CAT[tipo === "music" ? "music" : "lingue"] = (primo && primo.n) || "all";
   disegnaScelta(tipo);
   show(tipo === "music" ? "music" : "lingue");
 }
 
-function disegnaScelta(tipo) {
+function paintSceltaScelti(tipo) {
   const d = sceltaDati(tipo);
-  const box = $(d.box);
-  const chosen = $(d.chosen);
   const count = $(d.count);
   if (count) count.textContent = String(d.sel.length);
-  if (chosen) {
-    chosen.innerHTML = d.sel.length
-      ? d.sel.map((x) => `<button type="button" class="hb-ch" data-sc-rm="${esc(x)}" data-sc-tipo="${tipo}"><span aria-hidden="true">${(d.list.find((i) => i[1] === x) || ["✨"])[0]}</span>${esc(x)} <i>×</i></button>`).join("")
-      : `<span class="hb-none">${tipo === "music" ? "Nessun genere scelto" : "Nessuna lingua scelta"}</span>`;
-    chosen.querySelectorAll("[data-sc-rm]").forEach((b) => { b.onclick = () => toggleScelta(tipo, b.dataset.scRm); });
+  const chosen = $(d.chosen);
+  if (!chosen) return;
+  chosen.innerHTML = d.sel.length
+    ? d.sel.map((x) => `<button type="button" class="hb-ch" data-sc-rm="${esc(x)}" data-sc-tipo="${tipo}"><span aria-hidden="true">${d.emoji[x] || "✨"}</span>${esc(x)} <i>×</i></button>`).join("")
+    : `<span class="hb-none">${tipo === "music" ? "Nessun genere scelto" : "Nessuna lingua scelta"}</span>`;
+  chosen.querySelectorAll("[data-sc-rm]").forEach((b) => { b.onclick = () => toggleScelta(tipo, b.dataset.scRm); });
+}
+
+function aggiornaSceltaBottoni(tipo) {
+  const d = sceltaDati(tipo);
+  document.querySelectorAll(`${d.box} [data-sc-item]`).forEach((b) => {
+    b.classList.toggle("on", d.sel.includes(b.dataset.scItem));
+  });
+  paintSceltaScelti(tipo);
+}
+
+function disegnaScelta(tipo) {
+  const d = sceltaDati(tipo);
+  paintSceltaScelti(tipo);
+  const attiva = SCELTA_CAT[d.catKey] || "all";
+  const cbox = $(d.cats);
+  if (cbox) {
+    cbox.innerHTML = `<button type="button" class="hb-cat${attiva === "all" ? " on" : ""}" data-sc-cat="all">Tutte</button>` +
+      d.gruppi.map((g) => `<button type="button" class="hb-cat${attiva === g.n ? " on" : ""}" data-sc-cat="${esc(g.n)}">${esc(g.n)}</button>`).join("");
+    cbox.querySelectorAll("[data-sc-cat]").forEach((b) => {
+      b.onclick = () => { SCELTA_CAT[d.catKey] = b.dataset.scCat; disegnaScelta(tipo); };
+    });
   }
+  const box = $(d.box);
   if (!box) return;
-  box.innerHTML = d.list
-    .map(([e, n]) => `<button type="button" class="hb-item${d.sel.includes(n) ? " on" : ""}" data-sc-item="${esc(n)}" data-sc-tipo="${tipo}"><span aria-hidden="true">${e}</span>${esc(n)}</button>`)
-    .join("");
+  const parti = [];
+  for (const g of d.gruppi) {
+    if (attiva !== "all" && g.n !== attiva) continue;
+    parti.push(`<section class="hb-group">
+      <h3>${esc(g.n)}</h3>
+      <div class="hb-items hb-rail">${g.items.map(([e, n]) => `<button type="button" class="hb-item${d.sel.includes(n) ? " on" : ""}" data-sc-item="${esc(n)}" data-sc-tipo="${tipo}"><span aria-hidden="true">${e}</span>${esc(n)}</button>`).join("")}</div>
+    </section>`);
+  }
+  box.innerHTML = parti.join("");
   box.querySelectorAll("[data-sc-item]").forEach((b) => { b.onclick = () => toggleScelta(tipo, b.dataset.scItem); });
 }
 
@@ -15559,10 +15597,10 @@ async function toggleScelta(tipo, nome) {
   if (i >= 0) d.sel.splice(i, 1); else d.sel.push(nome);
   if (tipo === "music") musicSel = d.sel; else lingueSel = d.sel;
   sceltaBusy = true;
-  disegnaScelta(tipo);
   person[d.key] = [...d.sel];
   save(K.person, person);
   d.paint();
+  aggiornaSceltaBottoni(tipo);
   try {
     await api("/profile", { method: "POST", body: JSON.stringify({ email: person.email, device, music: musicSel, languages: lingueSel }) });
   } catch (err) {
@@ -15570,7 +15608,7 @@ async function toggleScelta(tipo, nome) {
     person[d.key] = [...prima];
     save(K.person, person);
     d.paint();
-    disegnaScelta(tipo);
+    aggiornaSceltaBottoni(tipo);
     toastErr((err && err.data && err.data.error) || t("toast.error"));
   } finally {
     sceltaBusy = false;
@@ -16763,5 +16801,27 @@ const T710 = {
   "Foto non trovata.": ["Photo not found.","Foto no encontrada.","Foto não encontrada."],
   "Mostra tutte le attività": ["Show all activities","Mostrar todas las actividades","Mostrar todas as atividades"],
   "Nessun risultato: scrivilo tu.": ["No results: type it yourself.","Sin resultados: escríbelo tú.","Sem resultados: escreva você mesmo."],
+  "Raccontati": ["Tell us about you","Cuéntanos sobre ti","Conte-nos sobre você"],
+  "Animali": ["Animals","Animales","Animais"],
+  "Collezionismo": ["Collecting","Coleccionismo","Colecionismo"],
+  "Lettura e scrittura": ["Reading and writing","Lectura y escritura","Leitura e escrita"],
+  "Mente e spiritualità": ["Mind and spirituality","Mente y espiritualidad","Mente e espiritualidade"],
+  "Casa e fai da te": ["Home and DIY","Casa y bricolaje","Casa e faça você mesmo"],
+  "Auto, moto e motori": ["Cars, bikes and engines","Coches, motos y motores","Carros, motos e motores"],
+  "Pop, indie e rock": ["Pop, indie and rock","Pop, indie y rock","Pop, indie e rock"],
+  "Urban e black": ["Urban and black","Urbano y black","Urbano e black"],
+  "Elettronica e dance": ["Electronic and dance","Electrónica y dance","Eletrônica e dance"],
+  "Latino e caraibico": ["Latin and Caribbean","Latino y caribeño","Latino e caribenho"],
+  "Jazz, blues e soul": ["Jazz, blues and soul","Jazz, blues y soul","Jazz, blues e soul"],
+  "Classica e teatro": ["Classical and theatre","Clásica y teatro","Clássica e teatro"],
+  "Mondo e tradizionale": ["World and traditional","Mundo y tradicional","Mundo e tradicional"],
+  "Anni e revival": ["Decades and revival","Décadas y revival","Décadas e revival"],
+  "Le più parlate": ["Most spoken","Las más habladas","As mais faladas"],
+  "Europa": ["Europe","Europa","Europa"],
+  "Regionali italiane": ["Italian regional","Regionales italianas","Regionais italianas"],
+  "Asia e Pacifico": ["Asia and Pacific","Asia y Pacífico","Ásia e Pacífico"],
+  "Africa e Medio Oriente": ["Africa and Middle East","África y Oriente Medio","África e Oriente Médio"],
+  "Americhe e Oceania": ["Americas and Oceania","Américas y Oceanía","Américas e Oceania"],
+  "Segni e altre": ["Sign language and others","Lengua de signos y otras","Língua de sinais e outras"],
 };
 if (typeof T702 === "object" && T702) Object.assign(T702, T710);
