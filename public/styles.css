@@ -4052,3 +4052,115 @@ body.has-sheet{overflow:hidden!important;overscroll-behavior:none}
   .hero-social .hero-share{padding:8px 8px!important;gap:6px!important;font-size:11px!important}
   .hero-social .hero-share svg{width:16px!important;height:16px!important;flex-basis:16px!important}
 }
+
+/* ================= v742: ogni blocco della home ha il suo colore ================= */
+
+/* --- Condividi: azzurro --- */
+.hero-social #heroShareBtn{
+  border-color:rgba(56,200,255,.3)!important;
+  background:linear-gradient(160deg,rgba(56,200,255,.15) 0%,rgba(13,23,31,.94) 58%,rgba(8,13,18,.98) 100%)!important;
+  color:#e6f8ff!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 6px 16px rgba(0,0,0,.26),0 0 18px rgba(56,200,255,.08)!important;
+}
+.hero-social #heroShareBtn svg{color:#72d7ff!important}
+.hero-social #heroShareBtn:active{background:linear-gradient(160deg,rgba(56,200,255,.24),rgba(12,24,34,.98))!important;border-color:rgba(56,200,255,.48)!important}
+
+/* --- Lascia un parere: ambra --- */
+.hero-social #feedbackBtn{
+  border-color:rgba(255,193,77,.3)!important;
+  background:linear-gradient(160deg,rgba(255,193,77,.15) 0%,rgba(29,22,12,.94) 58%,rgba(17,13,8,.98) 100%)!important;
+  color:#fff4df!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 6px 16px rgba(0,0,0,.26),0 0 18px rgba(255,193,77,.08)!important;
+}
+.hero-social #feedbackBtn svg{color:#ffc95c!important}
+.hero-social #feedbackBtn:active{background:linear-gradient(160deg,rgba(255,193,77,.24),rgba(30,22,11,.98))!important;border-color:rgba(255,193,77,.48)!important}
+
+/* --- Incontri: rosa --- */
+.meet-entry{
+  border:1px solid rgba(255,92,138,.32)!important;
+  background:radial-gradient(120% 160% at 0% 0%,rgba(255,92,138,.19) 0%,rgba(48,14,26,.62) 42%,#120a0e 100%)!important;
+  box-shadow:0 10px 30px rgba(0,0,0,.44),inset 0 1px 0 rgba(255,255,255,.06)!important;
+}
+.meet-entry .me-txt b{color:#ffe9ef!important}
+.meet-entry .me-txt span{color:#d9afba!important}
+.meet-entry .me-go{color:#ff7ea2!important}
+.meet-entry .me-badge{background:#ff5c8a!important;color:#18070d!important}
+
+/* --- Ricerca: viola --- */
+.search-row .esearch{
+  background:linear-gradient(160deg,rgba(139,124,255,.17),rgba(255,255,255,.015) 48%),#0d0c17!important;
+  border:1.5px solid rgba(150,132,255,.48)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 8px 20px rgba(0,0,0,.28)!important;
+}
+.search-row .esearch:focus-within{border-color:#b3a7ff!important;box-shadow:0 0 0 3px rgba(139,124,255,.16),0 0 22px rgba(139,124,255,.18)!important}
+.search-row .esearch-ico{color:#b3a7ff!important}
+.search-row .esearch-in::placeholder{color:#c9c3e8!important}
+
+/* --- Filtri: arancio --- */
+.filter-btn{
+  border:0!important;
+  background:linear-gradient(180deg,#ffd08a 0%,#ffa63d 55%,#f07a12 100%)!important;
+  color:#241000!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.65),0 0 18px rgba(255,150,40,.26),0 6px 14px rgba(0,0,0,.3)!important;
+}
+.filter-btn svg{color:#241000!important}
+.filter-btn:active{filter:brightness(.95)}
+.filter-btn .filter-count{background:#2a1300!important;color:#ffd08a!important}
+
+/* --- Quanto lontano vuoi cercare: verde acqua --- */
+.tools-radius .radius-box{
+  border:1px solid rgba(45,212,191,.34)!important;
+  background:radial-gradient(120% 140% at 0% 0%,rgba(45,212,191,.16),transparent 55%),linear-gradient(160deg,#0b1917 0%,#0a1211 55%,#070d0c 100%)!important;
+  box-shadow:0 7px 18px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.05)!important;
+}
+.tools-radius .radius-lbl{color:#eafff9!important}
+.tools-radius .radius-val{
+  color:#5ff0db!important;background:rgba(45,212,191,.14)!important;border:1px solid rgba(45,212,191,.4)!important;box-shadow:none!important;
+}
+.tools-radius .range::-webkit-slider-runnable-track{background:linear-gradient(90deg,#2dd4bf var(--fill,0%),rgba(255,255,255,.12) var(--fill,0%))!important}
+.tools-radius .range::-webkit-slider-thumb{background:radial-gradient(circle at 35% 30%,#eafff9,#2dd4bf 65%,#0f766e)!important;box-shadow:0 0 0 3px rgba(45,212,191,.22),0 0 10px rgba(45,212,191,.55)!important}
+.tools-radius .range::-moz-range-track{background:rgba(255,255,255,.12)!important}
+.tools-radius .range::-moz-range-progress{background:#2dd4bf!important}
+.tools-radius .range::-moz-range-thumb{background:#2dd4bf!important;box-shadow:0 0 0 3px rgba(45,212,191,.22)!important}
+
+/* --- Esplora la mappa: blu --- */
+.matrix-wrap .map-btn.big{
+  border:1px solid rgba(79,141,255,.34)!important;
+  background:radial-gradient(120% 140% at 0% 0%,rgba(79,141,255,.2) 0%,transparent 52%),linear-gradient(135deg,#111a2c 0%,#0b1220 55%,#080b12 100%)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 10px 22px rgba(0,0,0,.32),0 0 20px rgba(79,141,255,.08)!important;
+}
+.matrix-wrap .map-btn.big .map-ico{
+  background:rgba(79,141,255,.14)!important;border:1px solid rgba(79,141,255,.36)!important;color:#8fb6ff!important;
+}
+.matrix-wrap .map-btn.big .map-txt i{color:#9db0d0!important}
+.matrix-wrap .map-btn.big .map-go{background:rgba(79,141,255,.15)!important;color:#9cc0ff!important}
+.matrix-wrap .map-btn.big:active{filter:brightness(1.1)}
+
+/* --- Categorie: ogni tessera ha la sua tinta, non tutte verdi --- */
+.matrix.cat-rail .mcat{
+  --cat-h:calc(var(--k,0) * 52 + 8);
+  background:
+    radial-gradient(125% 95% at 0% 0%,hsl(var(--cat-h) 90% 60% / .30) 0%,transparent 60%),
+    radial-gradient(90% 75% at 100% 100%,hsl(var(--cat-h) 80% 60% / .08) 0%,transparent 62%),
+    linear-gradient(160deg,#181b16 0%,#10120e 52%,#090a08 100%)!important;
+  border:1px solid hsl(var(--cat-h) 80% 62% / .36)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 10px 24px rgba(0,0,0,.42),0 0 18px hsl(var(--cat-h) 80% 55% / .1)!important;
+}
+.matrix.cat-rail .mcat .mc-emoji{
+  background:linear-gradient(145deg,hsl(var(--cat-h) 80% 62% / .26),rgba(8,10,6,.35))!important;
+  border:1px solid hsl(var(--cat-h) 80% 66% / .42)!important;
+  box-shadow:0 4px 12px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.14),0 0 14px hsl(var(--cat-h) 80% 58% / .2)!important;
+}
+.matrix.cat-rail .mcat .mc-n{
+  background:rgba(8,10,6,.6)!important;border:1px solid hsl(var(--cat-h) 80% 64% / .42)!important;color:hsl(var(--cat-h) 92% 76%)!important;
+}
+.matrix.cat-rail .mcat .mc-open{color:hsl(var(--cat-h) 92% 68%)!important}
+.matrix.cat-rail .mcat.on{
+  border-color:hsl(var(--cat-h) 92% 68%)!important;
+  box-shadow:inset 0 0 0 1px hsl(var(--cat-h) 92% 68%),0 10px 26px rgba(0,0,0,.45),0 0 26px hsl(var(--cat-h) 88% 58% / .32)!important;
+}
+.matrix.cat-rail .matrix-plus{
+  background:radial-gradient(125% 95% at 0% 0%,rgba(139,124,255,.18) 0%,transparent 58%),linear-gradient(160deg,#15140f 0%,#0c0b09 100%)!important;
+  border-color:rgba(139,124,255,.5)!important;
+}
+.matrix.cat-rail .matrix-plus .mc-plus{color:#b3a7ff!important}
