@@ -2751,3 +2751,8 @@ body.has-sheet #pushAsk{display:none}
 .hero-pill.red .hp-sub,.hero-pill.blue .hp-sub{transform:none;opacity:.94;text-shadow:0 1px 2px rgba(0,0,0,.28);letter-spacing:.06em}
 .hero-pill.red:active,.hero-pill.blue:active{transform:scale(.975)}
 
+
+/* ---------- v700: niente scorrimento di lato ---------- */
+/* su schermi stretti l'intestazione sporgeva di poco: la pagina si poteva spostare di lato */
+html,body{overflow-x:clip}
+@supports not (overflow-x:clip){html,body{overflow-x:hidden}}

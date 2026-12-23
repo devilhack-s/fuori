@@ -5,7 +5,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "699";
+const VERSION = "701";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -13519,6 +13519,7 @@ const MV_CIAO = [
 ];
 
 let mvTocchi = [];
+let mvGen = 0;
 let mvCicloT = 0;
 let mvApriT = 0;
 let mvTrascinata = 0;
@@ -13536,10 +13537,25 @@ function mvPosa(t) {
   if (typeof mascotPosa === "function") mascotPosa(t);
 }
 
+// una reazione alla volta: toglie le altre classi e spegne i timer vecchi
+const MV_CLASSI = ["mv-salto", "mv-balla", "mv-coccola"];
+function mvReazione(classe) {
+  const b = $("#aiBtn");
+  if (!b) return null;
+  mvGen++;
+  if (mvCicloT) { clearTimeout(mvCicloT); mvCicloT = 0; }
+  b.classList.remove(...MV_CLASSI);
+  if (classe) b.classList.add(classe);
+  return b;
+}
+
 // la posa torna al giro normale dopo un po', ma solo se non sta parlando
+// e solo se nel frattempo non è partita un'altra reazione
 function mvFine(ms) {
   if (mvCicloT) clearTimeout(mvCicloT);
+  const g = mvGen;
   mvCicloT = setTimeout(() => {
+    if (g !== mvGen) return;
     mvCicloT = 0;
     if (mvApriT) return;
     if (typeof mascotteUmore === "function") mascotteUmore("");
@@ -13547,11 +13563,13 @@ function mvFine(ms) {
 }
 
 function mvSalto() {
-  const b = $("#aiBtn");
+  const b = mvReazione("mv-salto");
   if (!b) return;
-  b.classList.add("mv-pop", "mv-salto");
+  const g = mvGen;
+  b.classList.add("mv-pop");
   mvPosa({ n: "salto", e: "big", m: "ooh", h: "up", x: "sparkle" });
   setTimeout(() => {
+    if (g !== mvGen) return;
     b.classList.remove("mv-salto");
     mvPosa({ n: "salto2", e: "happy", m: "grin", h: "cheer", x: "sparkle" });
   }, 390);
@@ -13560,13 +13578,13 @@ function mvSalto() {
 }
 
 function mvBalla() {
-  const b = $("#aiBtn");
+  const b = mvReazione("mv-balla");
   if (!b) return;
+  const g = mvGen;
   mvPosa({ n: "balla", e: "happy", m: "laugh", h: "party", x: "music" });
-  b.classList.add("mv-balla");
   if (!mascotChiusaOra && typeof mfDici === "function") mfDici(mvFrase(MV_BALLA), 3000, "info", true);
-  if (mvCicloT) clearTimeout(mvCicloT);
   mvCicloT = setTimeout(() => {
+    if (g !== mvGen) return;
     mvCicloT = 0;
     b.classList.remove("mv-balla");
     if (typeof mascotteUmore === "function") mascotteUmore("");
@@ -13574,13 +13592,13 @@ function mvBalla() {
 }
 
 function mvCoccola() {
-  const b = $("#aiBtn");
+  const b = mvReazione("mv-coccola");
   if (!b) return;
+  const g = mvGen;
   mvPosa({ n: "coccola", e: "love", m: "kiss", h: "cheek", x: "hearts" });
-  b.classList.add("mv-coccola");
   if (!mascotChiusaOra && typeof mfDici === "function") mfDici(mvFrase(MV_COCCOLA), 3200, "info", true);
-  if (mvCicloT) clearTimeout(mvCicloT);
   mvCicloT = setTimeout(() => {
+    if (g !== mvGen) return;
     mvCicloT = 0;
     b.classList.remove("mv-coccola");
     if (typeof mascotteUmore === "function") mascotteUmore("");
