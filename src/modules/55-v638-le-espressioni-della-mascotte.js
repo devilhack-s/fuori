@@ -266,29 +266,28 @@ async function mascotteCerca() {
   // un "qui vicino": guardo tutta la zona che vedi tu, non 10 km inventati.
   // (prima diceva "non c'è niente" perché contava solo 10 km intorno a una
   // posizione vecchia, mentre la lista sotto mostrava gli eventi)
-  const centro = radiusKm > 0 ? myPos : null;
-  if (radiusKm > 0 && !centro) {
-    // raggio scelto ma posizione non ancora disponibile: non affermo niente
+  // v704: senza una posizione VERA non si afferma niente e non si contano gli
+  // eventi di tutta Italia (diceva "ci sono 4 eventi in zona" a Milano).
+  const centro = myPos || null;
+  if (!centro) {
     mascotViciniQuando = Date.now();
     mascotViciniStato = "?";
     return null;
   }
+  const raggio = radiusKm > 0 ? radiusKm : 60;
   try {
     const p = new URLSearchParams({ t: String(Date.now()) });
-    if (centro) { p.set("lat", String(centro.lat)); p.set("lng", String(centro.lng)); p.set("r", String(radiusKm)); }
+    p.set("lat", String(centro.lat)); p.set("lng", String(centro.lng)); p.set("r", String(raggio));
     // gli stessi numeri che vedi sulla matrice
     const d = await api("/counts?" + p.toString());
     const totale = Number(d && d.totale) || 0;
-    // da mostrare: gli eventi della lista, già filtrati come li vedi tu
+    // da mostrare: solo gli eventi davvero nel raggio, già filtrati come li vedi tu
     mascotEventiVicini = (events || []).filter((e) => {
       if (!e || !e.id) return false;
       if (cat && e.category !== cat) return false;
       if (actFilter && String(e.activity || "") !== actFilter) return false;
-      if (centro) {
-        const dd = distKm(centro, eventPos(e));
-        return dd !== null && dd <= radiusKm;
-      }
-      return true;
+      const dd = distKm(centro, eventPos(e));
+      return dd !== null && dd <= raggio;
     }).slice(0, 10);
     mascotViciniQuando = Date.now();
     mascotViciniStato = totale ? "si" : "no";
@@ -305,7 +304,7 @@ function mascotteFrase(n) {
   if (n === null) return "Non so dove sei: attiva la posizione e ti dico cosa c'è intorno.";
   if (n > 0) {
     // "vicino" solo se c'è davvero un raggio: senza filtro la zona è tutta quella che vedi
-    const dove = radiusKm > 0 ? "qui vicino" : "in zona";
+    const dove = "qui vicino";
     return n === 1 ? `C'è un evento ${dove}. Vuoi vederlo?` : `Ci sono ${n} eventi ${dove}. Vuoi vederli?`;
   }
   // con un filtro acceso il vuoto può essere del filtro, non della zona

@@ -5,7 +5,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "701";
+const VERSION = "704";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -88,6 +88,7 @@ function applyStatic() {
   }
   for (const el of $$("[data-ph]")) el.placeholder = t(el.dataset.ph);
   $("#langLabel").textContent = lang.toUpperCase();
+  if (typeof traduci702 === "function") traduci702();
 }
 
 async function setLang(l) {
@@ -105,6 +106,12 @@ async function setLang(l) {
   if (taxonomy) { renderTaxonomy(); fillActivityOptions(); }
   if (onboardingOpen) renderOnboarding();
   if (chatOpen) renderChat();
+  paintFav();
+  if (typeof paintMoodSay === "function") paintMoodSay();
+  if (typeof clubPaint === "function" && clubDati) clubPaint();
+  if (typeof meetPaintCard === "function" && meet.persone && meet.persone.length) meetPaintCard();
+  if (typeof paintNotifList === "function") paintNotifList();
+  if (typeof paintPushBar === "function") paintPushBar();
   aiHistory = [];
   // renderAi non è mai esistita: qui si rompeva tutto e l'app segnalava un errore
   if (aiOpen) { renderAiMode(); renderVoice(); }
@@ -144,15 +151,31 @@ function meteoPerAI() {
   return null;
 }
 
-function contestoAI() {
-  return { meteo: meteoPerAI(), pos: myPos || null, citta: String(cityTerm || "").slice(0, 40) };
+let luogoCache = { k: "", v: "", at: 0 };
+// il nome vero del posto dove sono (quartiere o città): lo chiedo al server una volta ogni mezz'ora
+async function luogoDiPos() {
+  try {
+    if (!myPos) return "";
+    const k = myPos.lat.toFixed(2) + "," + myPos.lng.toFixed(2);
+    if (luogoCache.k === k && Date.now() - luogoCache.at < 30 * 60 * 1000) return luogoCache.v;
+    const r = await fetch(`/api/where?lat=${myPos.lat}&lng=${myPos.lng}`).then((x) => (x.ok ? x.json() : null));
+    const v = String((r && (r.short || r.town || r.label)) || "").slice(0, 60);
+    luogoCache = { k, v, at: Date.now() };
+    return v;
+  } catch { return ""; }
+}
+
+async function contestoAI() {
+  const luogo = await luogoDiPos();
+  return { meteo: meteoPerAI(), pos: myPos || null, citta: String(cityTerm || "").slice(0, 40), luogo };
 }
 
 async function askStreamed(text, history, onDelta) {
+  const ctx = await contestoAI();
   const res = await fetch("/api/askstream", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ text, lang, device, history: history.slice(-10), ...contestoAI() }),
+    body: JSON.stringify({ text, lang, device, history: history.slice(-10), ...ctx }),
   });
   if (!res.ok || !res.body) {
     let data = {};
@@ -198,7 +221,7 @@ async function askStreamed(text, history, onDelta) {
   try {
     const intera = await api("/ask", {
       method: "POST",
-      body: JSON.stringify({ text, lang, device, history: history.slice(-10), ...contestoAI() }),
+      body: JSON.stringify({ text, lang, device, history: history.slice(-10), ...ctx }),
     });
     if (intera.answer && intera.answer.length > testo.length) {
       if (onDelta) onDelta(intera.answer);
@@ -913,6 +936,20 @@ function renderFav() {
   box.innerHTML = list.length ? list.map(card).join("") : `<div class="empty"><b>${esc(t("fav.filterEmpty"))}</b></div>`;
 }
 
+// v702: un evento che non c'è più (annullato o finito) sparisce subito da liste, cache e preferiti
+function eventoNonPiu(id) {
+  if (!id) return;
+  events = events.filter((e) => e.id !== id);
+  if (typeof mapTuttiEv !== "undefined" && Array.isArray(mapTuttiEv)) mapTuttiEv = mapTuttiEv.filter((e) => e.id !== id);
+  try { delete favCache[id]; } catch {}
+  try {
+    const c = load("fuori.eventsCache", null);
+    if (c && Array.isArray(c.list)) { c.list = c.list.filter((e) => e.id !== id); save("fuori.eventsCache", c); }
+  } catch {}
+  events = events.filter((e) => e.id !== id);
+  if (typeof renderList === "function") renderList();
+}
+
 function spotsPill(ev) {
   const left = ev.capacity - ev.joined;
   if (left <= 0) return `<span class="pill done">${esc(t("card.full"))}</span>`;
@@ -1007,6 +1044,13 @@ let ultimaImpronta = "";
 function renderList() {
   paintHero();
   try { ultimaImpronta = JSON.stringify(events); } catch { ultimaImpronta = ""; }
+  // v702: la home non mostra più l'elenco automatico. La lista compare solo
+  // quando la persona cerca, sceglie una categoria/attività, un umore o i preferiti.
+  const wrapEv = $("#eventsWrap");
+  const listaAttiva = Boolean(q.trim() || cat || actFilter || onlyMood || onlySaved || mascotFiltro.length);
+  if (wrapEv) wrapEv.hidden = !listaAttiva;
+  // chi cerca resta in alto: la lista compare subito sotto
+  if (listaAttiva && wrapEv) wrapEv.scrollIntoView && document.activeElement === $("#search") && wrapEv.scrollIntoView({ block: "nearest" });
   const list = $("#list");
   const term = q.trim().toLowerCase();
   const center = filterCenter();
@@ -1081,10 +1125,11 @@ function renderList() {
   } else {
     list.innerHTML = shown.map(card).join("");
   }
-  $("#moreBtn").hidden = !cursor || Boolean(term);
+  const mb = $("#moreBtn");
+  if (mb) mb.hidden = !cursor || Boolean(term);
   paintMoodSay();
   if (typeof paintFiltri === "function") paintFiltri();
-  caricaHomePassati();
+  // v702: "Appena successo" in fondo alla home non c'è più: i ricordi hanno la loro sezione.
 }
 
 // in fondo alla home: quello che è appena successo, senza rubare il posto a quello che arriva
@@ -1858,7 +1903,11 @@ async function openRoster(id) {
       b.onclick = () => openPerson(rosterPeople[Number(b.dataset.rosterPerson)]);
     });
   } catch {
-    $("#rosterBody").innerHTML = `<p class="muted">${esc(t("map.rosterEmpty"))}</p>`;
+    // v702: l'evento non c'è più: lo tolgo dalla mappa, così non ci si torna a sbattere
+    mapTuttiEv = (mapTuttiEv || []).filter((x) => x.id !== id);
+    if (typeof eventoNonPiu === "function") eventoNonPiu(id);
+    $("#rosterSub").textContent = "";
+    $("#rosterBody").innerHTML = `<p class="muted">Questo evento non c'è più: l'ho tolto dalla mappa.</p>`;
   }
 }
 
@@ -2365,11 +2414,18 @@ async function openDetail(id) {
         if (data.event) { segnaVisto(data.event.category, data.event.activity); renderCats(); }
       }
     }
-  } catch {
-    if (!prima)
-      $("#detailBody").innerHTML = `<h2>${esc(t("cancel.gone"))}</h2>
-        <p class="muted">${esc(t("home.emptyTitle"))}</p>
-        <button class="btn ghost wide" data-close type="button">${esc(t("common.close"))}</button>`;
+  } catch (err) {
+    // v702: l'evento non c'è più (annullato o finito). Lo tolgo da liste, cache e preferiti,
+    // così non resta in giro un evento che poi non si può aprire.
+    detailCache.delete(id);
+    detailFirma.delete(id);
+    active = null;
+    if (typeof eventoNonPiu === "function") eventoNonPiu(id);
+    const finito = err && err.status === 404;
+    $("#detailBody").innerHTML = `<button class="x" data-close type="button" aria-label="Chiudi">×</button>
+      <h2>${esc(finito ? "Questo evento non c'è più" : t("cancel.gone"))}</h2>
+      <p class="muted">${esc(finito ? "Chi organizzava l'ha annullato oppure è già finito. L'ho tolto dalla lista: non lo vedrai più." : t("home.emptyTitle"))}</p>
+      <button class="btn ghost wide" data-close type="button">${esc(t("common.close"))}</button>`;
   }
 }
 
@@ -4199,6 +4255,7 @@ function openProfile() {
   if (person.photo) { img.src = person.photo; img.style.display = "block"; } else { img.removeAttribute("src"); img.style.display = "none"; }
   renderProfileBadges();
   caricaMioProfilo();
+  if (typeof clubLoad === "function") clubLoad();
   show("profile");
   // il pannello deve essere visibile per misurare il nome
   requestAnimationFrame(() => fitProfileName());
@@ -6043,7 +6100,12 @@ let moodPerCreare = false;
 function moodDayKey() {
   try { return new Date().toISOString().slice(0, 10); } catch { return ""; }
 }
+function moodDismesso() {
+  try { return localStorage.getItem("fuori.moodOff") === "1"; } catch { return false; }
+}
 function moodDailyPrompt() {
+  // v702: chi l'ha chiuso una volta non se lo vede più chiedere a ogni apertura
+  if (moodDismesso()) return;
   try { if (localStorage.getItem("fuori.moodDay") === moodDayKey()) return; } catch {}
   if (!person && !localStorage.getItem("fuori.onbDone")) return;
   setTimeout(() => {
@@ -9144,11 +9206,12 @@ async function openStats() {
     if (document.hidden) return;
     loadPushStato();
     loadSegnalazioni();
-  }, 20000);
+    loadMoodStats();
+  }, 8000);
   clearInterval(liveTimer);
   // si aggiorna da solo mentre guardi
   liveTimer = setInterval(() => {
-    if (!$("#stats").hidden) {
+    if ($("#stats") && !$("#stats").hidden) {
       loadLive();
       loadPeople();
     }
@@ -9156,7 +9219,7 @@ async function openStats() {
       clearInterval(liveTimer);
       liveTimer = null;
     }
-  }, 5000);
+  }, 2500);
   const nums = $("#statsNums"), charts = $("#statsCharts");
   if (nums) nums.innerHTML = `<p class="muted">Un attimo…</p>`;
   if (charts) charts.innerHTML = "";
@@ -9475,7 +9538,14 @@ const label = (k) => ONB_IT[k] || k;
 function bind() {
   document.addEventListener("click", (e) => {
     const close = e.target.closest("[data-close]");
-    if (close) { const sheet = close.closest(".sheet"); if (sheet) hide(sheet.id); }
+    if (close) {
+      const sheet = close.closest(".sheet");
+      if (sheet) {
+        // v702: chiudere "Come ti senti oggi?" vuol dire "non me lo chiedere più"
+        if (sheet.id === "moodDaily") { try { localStorage.setItem("fuori.moodOff", "1"); } catch {} }
+        hide(sheet.id);
+      }
+    }
   });
 
   $("#installBtn").onclick = onInstall;
@@ -9490,8 +9560,9 @@ function bind() {
   if (heroFind) heroFind.onclick = () => vaiA(document.querySelector(".matrix-wrap"));
   const heroCreate = $("#heroCreate");
   if (heroCreate) heroCreate.onclick = () => {
-    // prima come si sente, una volta al giorno: poi il modulo
-    if (moodPick) { if (possoFareEventi()) openCreate(); return; }
+    // prima come si sente, una volta al giorno: poi il modulo.
+    // v702: se l'ha già chiuso una volta, si va dritti alla creazione.
+    if (moodPick || (typeof moodDismesso === "function" && moodDismesso())) { if (possoFareEventi()) openCreate(); return; }
     moodPerCreare = true;
     openMoodDaily();
   };
@@ -9499,6 +9570,8 @@ function bind() {
   if (moodSkip) moodSkip.onclick = () => {
     try {
       localStorage.setItem("fuori.moodDay", moodDayKey());
+      // v702: non chiederlo più, nemmeno nei prossimi accessi
+      localStorage.setItem("fuori.moodOff", "1");
       // oggi non ho scelto: niente emozione in home e niente filtro
       localStorage.removeItem("fuori.mood");
       localStorage.setItem("fuori.moodOnly", "0");
@@ -9664,7 +9737,12 @@ function bind() {
   // v639: la mascotte viaggia per l'app e dietro le pillole scorre la pioggia di caratteri
   mfAvvia();
   pioggiaPillole();
-  $("#favBtn").onclick = openFav;
+  // v702: in basso il posto dei preferiti è diventato Match; i preferiti si aprono dal profilo
+  const favB = $("#favBtn"); if (favB) favB.onclick = openFav;
+  const matchB = $("#matchBtn");
+  if (matchB) matchB.onclick = () => { if (typeof meetOpen === "function") meetOpen(); else openFav(); };
+  const favProf = $("#favFromProfile");
+  if (favProf) favProf.onclick = () => { hide("profile"); openFav(); };
   wireNav();
   $("#moreBtn").onclick = () => loadEvents(false);
   const pickLang = (e) => {
@@ -10345,11 +10423,15 @@ async function init() {
   // i testi salvati sul telefono: la prima schermata non aspetta la rete
   try { L = load("fuori.langData." + lang, null) || {}; } catch {}
   const caricaLingua = loadLang(lang).catch(async () => { lang = "it"; await loadLang("it").catch(() => {}); });
-  // se i testi sono già sul telefono si dipinge subito: la prima schermata non aspetta la rete
-  if (Object.keys(L).length > 2) applyStatic();
-  // aspetto i testi al massimo 0,7 s: prima erano 1,2 s di schermata ferma
-  await Promise.race([caricaLingua, new Promise((r) => setTimeout(r, 700))]);
-  applyStatic();
+  // v702: se i testi sono già sul telefono si dipinge subito e NON si aspetta la rete.
+  // Solo al primo avvio (nessun testo salvato) si aspetta, al massimo 0,7 s.
+  if (Object.keys(L).length > 2) {
+    applyStatic();
+    caricaLingua.then(() => { applyStatic(); if (typeof renderCats === "function" && taxonomy) renderCats(); }).catch(() => {});
+  } else {
+    await Promise.race([caricaLingua, new Promise((r) => setTimeout(r, 700))]);
+    applyStatic();
+  }
   syncMe();
   paintOwner();
   // i pulsanti si legano dopo gli elementi creati da syncMe/paintOwner:
@@ -10492,7 +10574,10 @@ function avvia() {
 }
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", avvia);
-else avvia();
+// v703: con i testi già salvati init() non ha nessuna attesa: se partisse subito
+// leggerebbe variabili dei moduli successivi non ancora caricate (errore TDZ e
+// metà app senza pulsanti). Un giro di orologio e il file è finito di eseguire.
+else setTimeout(avvia, 0);
 
 
 /* ---------- tre pagine: home, community, profilo ---------- */
@@ -12108,29 +12193,28 @@ async function mascotteCerca() {
   // un "qui vicino": guardo tutta la zona che vedi tu, non 10 km inventati.
   // (prima diceva "non c'è niente" perché contava solo 10 km intorno a una
   // posizione vecchia, mentre la lista sotto mostrava gli eventi)
-  const centro = radiusKm > 0 ? myPos : null;
-  if (radiusKm > 0 && !centro) {
-    // raggio scelto ma posizione non ancora disponibile: non affermo niente
+  // v704: senza una posizione VERA non si afferma niente e non si contano gli
+  // eventi di tutta Italia (diceva "ci sono 4 eventi in zona" a Milano).
+  const centro = myPos || null;
+  if (!centro) {
     mascotViciniQuando = Date.now();
     mascotViciniStato = "?";
     return null;
   }
+  const raggio = radiusKm > 0 ? radiusKm : 60;
   try {
     const p = new URLSearchParams({ t: String(Date.now()) });
-    if (centro) { p.set("lat", String(centro.lat)); p.set("lng", String(centro.lng)); p.set("r", String(radiusKm)); }
+    p.set("lat", String(centro.lat)); p.set("lng", String(centro.lng)); p.set("r", String(raggio));
     // gli stessi numeri che vedi sulla matrice
     const d = await api("/counts?" + p.toString());
     const totale = Number(d && d.totale) || 0;
-    // da mostrare: gli eventi della lista, già filtrati come li vedi tu
+    // da mostrare: solo gli eventi davvero nel raggio, già filtrati come li vedi tu
     mascotEventiVicini = (events || []).filter((e) => {
       if (!e || !e.id) return false;
       if (cat && e.category !== cat) return false;
       if (actFilter && String(e.activity || "") !== actFilter) return false;
-      if (centro) {
-        const dd = distKm(centro, eventPos(e));
-        return dd !== null && dd <= radiusKm;
-      }
-      return true;
+      const dd = distKm(centro, eventPos(e));
+      return dd !== null && dd <= raggio;
     }).slice(0, 10);
     mascotViciniQuando = Date.now();
     mascotViciniStato = totale ? "si" : "no";
@@ -12147,7 +12231,7 @@ function mascotteFrase(n) {
   if (n === null) return "Non so dove sei: attiva la posizione e ti dico cosa c'è intorno.";
   if (n > 0) {
     // "vicino" solo se c'è davvero un raggio: senza filtro la zona è tutta quella che vedi
-    const dove = radiusKm > 0 ? "qui vicino" : "in zona";
+    const dove = "qui vicino";
     return n === 1 ? `C'è un evento ${dove}. Vuoi vederlo?` : `Ci sono ${n} eventi ${dove}. Vuoi vederli?`;
   }
   // con un filtro acceso il vuoto può essere del filtro, non della zona
@@ -12719,7 +12803,7 @@ function startNotif() {
   notifTimer = setInterval(() => {
     if (document.hidden || navigator.onLine === false) return;
     loadNotif(true);
-  }, 60000);
+  }, 25000);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) loadNotif(true);
   });
@@ -13111,7 +13195,10 @@ async function meetLoad() {
     if (badge) badge.textContent = String(meet.match);
     const entry = $("#meetBadge");
     if (entry) { entry.textContent = String(meet.match); entry.hidden = !meet.match; }
+    const tb = $("#matchTabBadge");
+    if (tb) { tb.textContent = String(meet.match); tb.hidden = !meet.match; }
     meetPaintCard();
+    const cta = $("#meetChatsBtn");
     if (pos && !localStorage.getItem("fuori.meetLocated")) {
       localStorage.setItem("fuori.meetLocated", "1");
       api("/meet/where", { method: "POST", body: JSON.stringify({ device, lat: pos.lat, lng: pos.lng }) }).catch(() => {});
@@ -13254,6 +13341,11 @@ function meetWin(p, opt = {}) {
   box.querySelectorAll("[data-idea]").forEach((b) => {
     b.onclick = () => meetChooseIdea(b.dataset.idea, p);
   });
+  // v702: se una scelta c'era già, si vede subito segnata
+  if (opt.mia) {
+    const scelta = box.querySelector(`[data-idea="${opt.mia}"]`);
+    if (scelta) scelta.classList.add("on");
+  }
   const chat = $("#mwChat");
   if (chat) chat.onclick = () => meetChatOpen(p);
   const crea = $("#mwCrea");
@@ -13278,14 +13370,22 @@ function meetPaintWinStato(p, mia, sua, insieme) {
   if (crea) crea.hidden = true;
 }
 
+let meetIdeaBusy = "";
 async function meetChooseIdea(id, p) {
+  if (meetIdeaBusy) return;
+  meetIdeaBusy = id;
+  // segno subito la scelta: si vede che il tocco ha funzionato
+  document.querySelectorAll(".mw-idea").forEach((b) => b.classList.toggle("on", b.dataset.idea === id));
   try {
     const d = await api("/meet/idea", { method: "POST", body: JSON.stringify({ device, target: p.id, idea: id }) });
-    document.querySelectorAll(".mw-idea").forEach((b) => b.classList.toggle("on", b.dataset.idea === id));
+    document.querySelectorAll(".mw-idea").forEach((b) => b.classList.toggle("on", b.dataset.idea === (d.mine || id)));
     meetPaintWinStato(p, d.mine || id, d.theirs || "", d.shared ? id : "");
+    if (d.shared) toast("Avete scelto la stessa cosa! Ora potete organizzarla insieme.");
     clubLoad();
   } catch (err) {
     toastErr(err && err.message ? err.message : "Non riesco a salvare l'idea.");
+  } finally {
+    meetIdeaBusy = "";
   }
 }
 
@@ -13344,7 +13444,7 @@ async function meetListMatches() {
 }
 
 async function meetChatOpen(p) {
-  meet.chat = { target: p.id, timer: null, last: 0, person: p };
+  meet.chat = { target: p.id, timer: null, last: 0, person: p, busy: false, seen: new Set(), sending: false };
   const name = $("#mchatName");
   if (name) name.textContent = p.name || "Chat";
   const sub = $("#mchatSub");
@@ -13364,9 +13464,14 @@ async function meetChatOpen(p) {
 async function meetChatPolla() {
   const c = meet.chat;
   if (!c.target || !$("#meetChat") || $("#meetChat").hidden) { clearInterval(c.timer); return; }
+  // v702: una chiamata alla volta e niente doppioni: ogni messaggio ha il suo id
+  if (c.busy) return;
+  c.busy = true;
   try {
     const d = await api(`/meet/chat?device=${encodeURIComponent(device)}&target=${encodeURIComponent(c.target)}&after=${c.last}`);
-    const nuovi = d.messaggi || [];
+    if (!c.seen) c.seen = new Set();
+    const tutti = d.messaggi || [];
+    const nuovi = tutti.filter((m) => m && m.id && !c.seen.has(String(m.id)));
     const box = $("#mchatBody");
     if (!box) return;
     if (!nuovi.length && !box.querySelector(".mchat-b")) {
@@ -13374,6 +13479,7 @@ async function meetChatPolla() {
     }
     if (nuovi.length) box.querySelectorAll(".hint,.mchat-hint").forEach((x) => x.remove());
     for (const m of nuovi) {
+      c.seen.add(String(m.id));
       c.last = Math.max(c.last, m.at);
       const el = document.createElement("div");
       el.className = "mchat-b " + (m.mine ? "mine" : "theirs");
@@ -13381,7 +13487,7 @@ async function meetChatPolla() {
       box.appendChild(el);
     }
     if (nuovi.length) box.scrollTop = box.scrollHeight;
-  } catch {}
+  } catch {} finally { c.busy = false; }
 }
 
 async function meetSendChat(e) {
@@ -13389,7 +13495,8 @@ async function meetSendChat(e) {
   const inp = $("#mchatInput");
   const c = meet.chat;
   const testo = (inp && inp.value || "").trim();
-  if (!testo || !c.target) return;
+  if (!testo || !c.target || c.sending) return;
+  c.sending = true;
   if (inp) inp.value = "";
   try {
     await api("/meet/chat", { method: "POST", body: JSON.stringify({ device, target: c.target, text: testo }) });
@@ -13397,7 +13504,8 @@ async function meetSendChat(e) {
     clubLoad();
   } catch (err) {
     toastErr(err && err.message ? err.message : "Messaggio non inviato.");
-  }
+    if (inp) inp.value = testo;
+  } finally { c.sending = false; }
 }
 
 /* ---------- il club: punti, livelli, missioni ---------- */
@@ -13439,6 +13547,11 @@ function clubPaint() {
     const mc = $("#meetMatchCount");
     if (mc) mc.textContent = String(meet.match);
   }
+  // v702: il riassunto fuori dalla cartella "I tuoi progressi" e il pallino Match in basso
+  const sum = $("#profFoldSum");
+  if (sum) sum.textContent = `${lv.nome || "Curioso"} · ${c.punti || 0} pt · ${lv.prossimo ? `ti mancano ${lv.mancano} pt per ${lv.prossimo}` : "livello massimo"}`;
+  const tb = $("#matchTabBadge");
+  if (tb && Number.isFinite(Number(c.match))) { const mm = Number(c.match) || 0; tb.textContent = String(mm); tb.hidden = !mm; }
   const mis = $("#clubMissions");
   if (mis) {
     mis.innerHTML = (c.missioni || []).map((m) => `<button class="club-mis ${m.fatto >= m.obiettivo ? "done" : ""}" type="button" data-club-m="${m.id}">
@@ -13460,6 +13573,47 @@ function clubBadgeHtml() {
   return `<span class="badge club-badge">⭐ ${esc(clubDati.livello.nome)} · ${clubDati.punti} pt</span>`;
 }
 
+// v702: la zona Match ha due schede: Persone (le card) e Chat (i match con cui parlare)
+function meetMostraTab(chat) {
+  const deck = $("#meetDeck"), az = $("#meetActions"), ban = $("#meetBanner"), chats = $("#meetChatList");
+  const db = $("#meetDeckBtn"), cb = $("#meetChatsBtn");
+  if (db) db.classList.toggle("on", !chat);
+  if (cb) cb.classList.toggle("on", chat);
+  if (chats) chats.hidden = !chat;
+  if (deck) deck.hidden = chat;
+  if (az) az.hidden = chat || !meet.corrente || !meet.persone.length;
+  if (ban) ban.hidden = chat || !ban.innerHTML;
+  if (chat) meetPaintChats();
+}
+
+async function meetPaintChats() {
+  const box = $("#meetChatList");
+  if (!box || !device) return;
+  box.innerHTML = `<p class="hint">Carico le chat…</p>`;
+  try {
+    const d = await api("/meet/matches?device=" + encodeURIComponent(device));
+    const list = d.matches || [];
+    const n = $("#meetChatN");
+    if (n) n.textContent = String(list.length);
+    if (!list.length) {
+      box.innerHTML = `<div class="meet-empty-ico">💬</div><b>Ancora nessuna chat</b><span>Quando fai match, qui trovi la conversazione con l'altra persona. Tocca Persone per cominciare.</span>`;
+      return;
+    }
+    box.innerHTML = list.map((m) => `<button class="match-row" type="button" data-mchat="${esc(m.id)}">
+      ${meetAvatar(m)}
+      <span class="mr-id"><b>${esc(m.name)}${m.age ? `, ${m.age}` : ""}</b><span>${m.lastText ? esc(m.lastText) : m.insieme ? "Avete scelto la stessa idea" : "Ditevi qualcosa"}</span></span>
+      ${m.insieme ? `<span class="mr-dot">💡</span>` : ""}<span class="mr-go" aria-hidden="true">›</span></button>`).join("");
+    box.querySelectorAll("[data-mchat]").forEach((b) => {
+      b.onclick = () => {
+        const m = list.find((x) => x.id === b.dataset.mchat);
+        if (m) meetChatOpen(m);
+      };
+    });
+  } catch {
+    box.innerHTML = `<p class="hint">Non riesco a caricare le chat. Riprova.</p>`;
+  }
+}
+
 function meetOpen() {
   if (typeof person === "undefined" || !person) {
     openRegister();
@@ -13467,6 +13621,7 @@ function meetOpen() {
     return;
   }
   show("meet");
+  meetMostraTab(false);
   meetChipsInteressi();
   meetPaintKm();
   if (!meet.loaded) meetLoad();
@@ -13486,7 +13641,9 @@ function meetOpen() {
   });
   const like = $("#meetLike"); if (like) like.onclick = meetLike;
   const pass = $("#meetPass"); if (pass) pass.onclick = meetPass;
-  const lista = $("#meetMatchesBtn"); if (lista) lista.onclick = meetListMatches;
+  const lista = $("#meetMatchesBtn"); if (lista) lista.onclick = () => meetMostraTab(true);
+  const deckBtn = $("#meetDeckBtn"); if (deckBtn) deckBtn.onclick = () => meetMostraTab(false);
+  const chatsBtn = $("#meetChatsBtn"); if (chatsBtn) chatsBtn.onclick = () => meetMostraTab(true);
   const form = $("#mchatForm"); if (form) form.onsubmit = meetSendChat;
   // appena l'app è pronta, il club si fa vedere
   setTimeout(clubLoad, 1400);
@@ -13817,4 +13974,97 @@ function meetChiudiFiltri(applica) {
       setTimeout(() => { if (typeof meetOpen === "function") meetOpen(); }, 900);
     }
   } catch {}
+})();
+/* ---------- v702: ritocchi (traduzioni delle scritte nuove, piccoli aiuti) ---------- */
+// Le zone nuove (Incontri, Match, profilo, filtri) hanno molte scritte fisse in
+// italiano dentro il codice. Qui, per le lingue diverse dall'italiano, le
+// traduciamo appena compaiono: così non resta metà italiano e metà tradotto.
+const T702 = {
+  "Incontri": ["Meet", "Encuentros", "Encontros"],
+  "Persone con i tuoi interessi, vicino a te.": ["People with your interests, close to you.", "Personas con tus intereses, cerca de ti.", "Pessoas com os seus interesses, perto de você."],
+  "Chi c'è fuori": ["Who's out there", "Quién hay fuera", "Quem está fora"],
+  "Chi cerco": ["Who I'm looking for", "A quién busco", "Quem procuro"],
+  "I filtri, tutti qui": ["All filters, right here", "Los filtros, todos aquí", "Os filtros, todos aqui"],
+  "Chi": ["Who", "Quién", "Quem"],
+  "Tutti": ["Everyone", "Todos", "Todos"],
+  "Donne": ["Women", "Mujeres", "Mulheres"],
+  "Uomini": ["Men", "Hombres", "Homens"],
+  "Età": ["Age", "Edad", "Idade"],
+  "Da": ["From", "Desde", "De"],
+  "A": ["To", "Hasta", "Até"],
+  "Entro": ["Within", "Hasta", "Até"],
+  "Interessi": ["Interests", "Intereses", "Interesses"],
+  "Tutta la zona": ["Whole area", "Toda la zona", "Toda a zona"],
+  "Puoi scegliere fino a 3 interessi.": ["You can pick up to 3 interests.", "Puedes elegir hasta 3 intereses.", "Pode escolher até 3 interesses."],
+  "Azzera": ["Reset", "Restablecer", "Limpar"],
+  "Mostra le persone": ["Show people", "Mostrar personas", "Mostrar pessoas"],
+  "Cambia": ["Change", "Cambiar", "Mudar"],
+  "Persone": ["People", "Personas", "Pessoas"],
+  "Persone": ["People", "Personas", "Pessoas"],
+  "Cerco le persone giuste…": ["Looking for the right people…", "Buscando a las personas adecuadas…", "Procurando as pessoas certas…"],
+  "Riprova": ["Try again", "Reintentar", "Tentar de novo"],
+  "Allarga la zona o togli un interesse: c'è sempre qualcuno che aspetta un ciao.": ["Widen the area or remove an interest: someone is always waiting for a hello.", "Amplía la zona o quita un interés: siempre hay alguien esperando un saludo.", "Amplie a zona ou tire um interesse: há sempre alguém à espera de um olá."],
+  "Hai conosciuto tutti per ora": ["You've met everyone for now", "Por ahora has conocido a todos", "Por agora conheceu todos"],
+  "Nessuno nuovo con questi filtri": ["Nobody new with these filters", "Nadie nuevo con estos filtros", "Ninguém novo com estes filtros"],
+  "Che cosa vi va?": ["What would you like to do?", "¿Qué os apetece?", "O que vos apetece?"],
+  "Scriviti": ["Message", "Escribir", "Mensagem"],
+  "Scriviti": ["Message", "Escribir", "Mensagem"],
+  "Organizza insieme": ["Organise together", "Organizar juntos", "Organizar juntos"],
+  "È un match": ["It's a match", "Es un match", "É um match"],
+  "Il vostro match": ["Your match", "Vuestro match", "O vosso match"],
+  "Vi siete scelti.": ["You chose each other.", "Os habéis elegido.", "Escolheram-se um ao outro."],
+  "Rompi il ghiaccio: raccontatevi l'ultima cosa bella che avete fatto.": ["Break the ice: tell each other the last nice thing you did.", "Rompe el hielo: contad la última cosa bonita que hicisteis.", "Quebra o gelo: contem a última coisa boa que fizeram."],
+  "Scrivi qualcosa…": ["Write something…", "Escribe algo…", "Escreva algo…"],
+  "Invia": ["Send", "Enviar", "Enviar"],
+  "Carico i messaggi…": ["Loading messages…", "Cargando mensajes…", "A carregar mensagens…"],
+  "Carico le chat…": ["Loading chats…", "Cargando chats…", "A carregar chats…"],
+  "Ancora nessuna chat": ["No chats yet", "Aún no hay chats", "Ainda não há chats"],
+  "Ditevi qualcosa": ["Say something", "Decíos algo", "Digam algo"],
+  "Avete scelto la stessa idea": ["You chose the same idea", "Habéis elegido la misma idea", "Escolheram a mesma ideia"],
+  "I tuoi progressi": ["Your progress", "Tus progresos", "O seu progresso"],
+  "Livello, punti, trofei e statistiche": ["Level, points, trophies and stats", "Nivel, puntos, trofeos y estadísticas", "Nível, pontos, troféus e estatísticas"],
+  "I vostri match": ["Your matches", "Vuestros matches", "Os vossos matches"],
+  "Con chi hai già fatto match": ["People you matched with", "Con quién ya has hecho match", "Com quem já fez match"],
+  "match": ["matches", "matches", "matches"],
+  "Trofei": ["Trophies", "Trofeos", "Troféus"],
+  "Le tue foto": ["Your photos", "Tus fotos", "As suas fotos"],
+  "creati": ["created", "creados", "criados"],
+  "partecipati": ["joined", "participados", "participados"],
+  "foto": ["photos", "fotos", "fotos"],
+  "La tua scelta:": ["Your choice:", "Tu elección:", "A sua escolha:"],
+  "Aspetti la sua.": ["Waiting for theirs.", "Esperas la suya.", "À espera da dele."],
+};
+
+function traduci702(root) {
+  if (typeof lang === "undefined" || lang === "it") return;
+  const i = lang === "en" ? 0 : lang === "es" ? 1 : 2;
+  const map = {};
+  for (const k in T702) map[k] = T702[k][i];
+  const base = root && root.nodeType === 1 ? root : document.body;
+  if (!base) return;
+  const w = document.createTreeWalker(base, NodeFilter.SHOW_TEXT);
+  const nodi = [];
+  while (w.nextNode()) nodi.push(w.currentNode);
+  for (const n of nodi) {
+    const s = n.nodeValue || "";
+    const tr = s.trim();
+    if (!tr || !map[tr] || /^(SCRIPT|STYLE|TEXTAREA)$/.test(n.parentElement?.tagName || "")) continue;
+    const a = s.indexOf(tr);
+    n.nodeValue = s.slice(0, a) + map[tr] + s.slice(a + tr.length);
+  }
+}
+
+(function avviaTraduci702() {
+  if (typeof lang !== "undefined" && lang !== "it") {
+    setTimeout(() => traduci702(), 400);
+    try {
+      new MutationObserver((ms) => {
+        if (lang === "it") return;
+        for (const m of ms) for (const n of m.addedNodes) {
+          if (n.nodeType === 1) traduci702(n);
+          else if (n.nodeType === 3 && n.parentElement) traduci702(n.parentElement);
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+    } catch {}
+  }
 })();

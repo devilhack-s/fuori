@@ -525,11 +525,12 @@ async function openStats() {
     if (document.hidden) return;
     loadPushStato();
     loadSegnalazioni();
-  }, 20000);
+    loadMoodStats();
+  }, 8000);
   clearInterval(liveTimer);
   // si aggiorna da solo mentre guardi
   liveTimer = setInterval(() => {
-    if (!$("#stats").hidden) {
+    if ($("#stats") && !$("#stats").hidden) {
       loadLive();
       loadPeople();
     }
@@ -537,7 +538,7 @@ async function openStats() {
       clearInterval(liveTimer);
       liveTimer = null;
     }
-  }, 5000);
+  }, 2500);
   const nums = $("#statsNums"), charts = $("#statsCharts");
   if (nums) nums.innerHTML = `<p class="muted">Un attimo…</p>`;
   if (charts) charts.innerHTML = "";

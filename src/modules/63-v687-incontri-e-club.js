@@ -104,7 +104,10 @@ async function meetLoad() {
     if (badge) badge.textContent = String(meet.match);
     const entry = $("#meetBadge");
     if (entry) { entry.textContent = String(meet.match); entry.hidden = !meet.match; }
+    const tb = $("#matchTabBadge");
+    if (tb) { tb.textContent = String(meet.match); tb.hidden = !meet.match; }
     meetPaintCard();
+    const cta = $("#meetChatsBtn");
     if (pos && !localStorage.getItem("fuori.meetLocated")) {
       localStorage.setItem("fuori.meetLocated", "1");
       api("/meet/where", { method: "POST", body: JSON.stringify({ device, lat: pos.lat, lng: pos.lng }) }).catch(() => {});
@@ -247,6 +250,11 @@ function meetWin(p, opt = {}) {
   box.querySelectorAll("[data-idea]").forEach((b) => {
     b.onclick = () => meetChooseIdea(b.dataset.idea, p);
   });
+  // v702: se una scelta c'era già, si vede subito segnata
+  if (opt.mia) {
+    const scelta = box.querySelector(`[data-idea="${opt.mia}"]`);
+    if (scelta) scelta.classList.add("on");
+  }
   const chat = $("#mwChat");
   if (chat) chat.onclick = () => meetChatOpen(p);
   const crea = $("#mwCrea");
@@ -271,14 +279,22 @@ function meetPaintWinStato(p, mia, sua, insieme) {
   if (crea) crea.hidden = true;
 }
 
+let meetIdeaBusy = "";
 async function meetChooseIdea(id, p) {
+  if (meetIdeaBusy) return;
+  meetIdeaBusy = id;
+  // segno subito la scelta: si vede che il tocco ha funzionato
+  document.querySelectorAll(".mw-idea").forEach((b) => b.classList.toggle("on", b.dataset.idea === id));
   try {
     const d = await api("/meet/idea", { method: "POST", body: JSON.stringify({ device, target: p.id, idea: id }) });
-    document.querySelectorAll(".mw-idea").forEach((b) => b.classList.toggle("on", b.dataset.idea === id));
+    document.querySelectorAll(".mw-idea").forEach((b) => b.classList.toggle("on", b.dataset.idea === (d.mine || id)));
     meetPaintWinStato(p, d.mine || id, d.theirs || "", d.shared ? id : "");
+    if (d.shared) toast("Avete scelto la stessa cosa! Ora potete organizzarla insieme.");
     clubLoad();
   } catch (err) {
     toastErr(err && err.message ? err.message : "Non riesco a salvare l'idea.");
+  } finally {
+    meetIdeaBusy = "";
   }
 }
 
@@ -337,7 +353,7 @@ async function meetListMatches() {
 }
 
 async function meetChatOpen(p) {
-  meet.chat = { target: p.id, timer: null, last: 0, person: p };
+  meet.chat = { target: p.id, timer: null, last: 0, person: p, busy: false, seen: new Set(), sending: false };
   const name = $("#mchatName");
   if (name) name.textContent = p.name || "Chat";
   const sub = $("#mchatSub");
@@ -357,9 +373,14 @@ async function meetChatOpen(p) {
 async function meetChatPolla() {
   const c = meet.chat;
   if (!c.target || !$("#meetChat") || $("#meetChat").hidden) { clearInterval(c.timer); return; }
+  // v702: una chiamata alla volta e niente doppioni: ogni messaggio ha il suo id
+  if (c.busy) return;
+  c.busy = true;
   try {
     const d = await api(`/meet/chat?device=${encodeURIComponent(device)}&target=${encodeURIComponent(c.target)}&after=${c.last}`);
-    const nuovi = d.messaggi || [];
+    if (!c.seen) c.seen = new Set();
+    const tutti = d.messaggi || [];
+    const nuovi = tutti.filter((m) => m && m.id && !c.seen.has(String(m.id)));
     const box = $("#mchatBody");
     if (!box) return;
     if (!nuovi.length && !box.querySelector(".mchat-b")) {
@@ -367,6 +388,7 @@ async function meetChatPolla() {
     }
     if (nuovi.length) box.querySelectorAll(".hint,.mchat-hint").forEach((x) => x.remove());
     for (const m of nuovi) {
+      c.seen.add(String(m.id));
       c.last = Math.max(c.last, m.at);
       const el = document.createElement("div");
       el.className = "mchat-b " + (m.mine ? "mine" : "theirs");
@@ -374,7 +396,7 @@ async function meetChatPolla() {
       box.appendChild(el);
     }
     if (nuovi.length) box.scrollTop = box.scrollHeight;
-  } catch {}
+  } catch {} finally { c.busy = false; }
 }
 
 async function meetSendChat(e) {
@@ -382,7 +404,8 @@ async function meetSendChat(e) {
   const inp = $("#mchatInput");
   const c = meet.chat;
   const testo = (inp && inp.value || "").trim();
-  if (!testo || !c.target) return;
+  if (!testo || !c.target || c.sending) return;
+  c.sending = true;
   if (inp) inp.value = "";
   try {
     await api("/meet/chat", { method: "POST", body: JSON.stringify({ device, target: c.target, text: testo }) });
@@ -390,7 +413,8 @@ async function meetSendChat(e) {
     clubLoad();
   } catch (err) {
     toastErr(err && err.message ? err.message : "Messaggio non inviato.");
-  }
+    if (inp) inp.value = testo;
+  } finally { c.sending = false; }
 }
 
 /* ---------- il club: punti, livelli, missioni ---------- */
@@ -432,6 +456,11 @@ function clubPaint() {
     const mc = $("#meetMatchCount");
     if (mc) mc.textContent = String(meet.match);
   }
+  // v702: il riassunto fuori dalla cartella "I tuoi progressi" e il pallino Match in basso
+  const sum = $("#profFoldSum");
+  if (sum) sum.textContent = `${lv.nome || "Curioso"} · ${c.punti || 0} pt · ${lv.prossimo ? `ti mancano ${lv.mancano} pt per ${lv.prossimo}` : "livello massimo"}`;
+  const tb = $("#matchTabBadge");
+  if (tb && Number.isFinite(Number(c.match))) { const mm = Number(c.match) || 0; tb.textContent = String(mm); tb.hidden = !mm; }
   const mis = $("#clubMissions");
   if (mis) {
     mis.innerHTML = (c.missioni || []).map((m) => `<button class="club-mis ${m.fatto >= m.obiettivo ? "done" : ""}" type="button" data-club-m="${m.id}">
@@ -453,6 +482,47 @@ function clubBadgeHtml() {
   return `<span class="badge club-badge">⭐ ${esc(clubDati.livello.nome)} · ${clubDati.punti} pt</span>`;
 }
 
+// v702: la zona Match ha due schede: Persone (le card) e Chat (i match con cui parlare)
+function meetMostraTab(chat) {
+  const deck = $("#meetDeck"), az = $("#meetActions"), ban = $("#meetBanner"), chats = $("#meetChatList");
+  const db = $("#meetDeckBtn"), cb = $("#meetChatsBtn");
+  if (db) db.classList.toggle("on", !chat);
+  if (cb) cb.classList.toggle("on", chat);
+  if (chats) chats.hidden = !chat;
+  if (deck) deck.hidden = chat;
+  if (az) az.hidden = chat || !meet.corrente || !meet.persone.length;
+  if (ban) ban.hidden = chat || !ban.innerHTML;
+  if (chat) meetPaintChats();
+}
+
+async function meetPaintChats() {
+  const box = $("#meetChatList");
+  if (!box || !device) return;
+  box.innerHTML = `<p class="hint">Carico le chat…</p>`;
+  try {
+    const d = await api("/meet/matches?device=" + encodeURIComponent(device));
+    const list = d.matches || [];
+    const n = $("#meetChatN");
+    if (n) n.textContent = String(list.length);
+    if (!list.length) {
+      box.innerHTML = `<div class="meet-empty-ico">💬</div><b>Ancora nessuna chat</b><span>Quando fai match, qui trovi la conversazione con l'altra persona. Tocca Persone per cominciare.</span>`;
+      return;
+    }
+    box.innerHTML = list.map((m) => `<button class="match-row" type="button" data-mchat="${esc(m.id)}">
+      ${meetAvatar(m)}
+      <span class="mr-id"><b>${esc(m.name)}${m.age ? `, ${m.age}` : ""}</b><span>${m.lastText ? esc(m.lastText) : m.insieme ? "Avete scelto la stessa idea" : "Ditevi qualcosa"}</span></span>
+      ${m.insieme ? `<span class="mr-dot">💡</span>` : ""}<span class="mr-go" aria-hidden="true">›</span></button>`).join("");
+    box.querySelectorAll("[data-mchat]").forEach((b) => {
+      b.onclick = () => {
+        const m = list.find((x) => x.id === b.dataset.mchat);
+        if (m) meetChatOpen(m);
+      };
+    });
+  } catch {
+    box.innerHTML = `<p class="hint">Non riesco a caricare le chat. Riprova.</p>`;
+  }
+}
+
 function meetOpen() {
   if (typeof person === "undefined" || !person) {
     openRegister();
@@ -460,6 +530,7 @@ function meetOpen() {
     return;
   }
   show("meet");
+  meetMostraTab(false);
   meetChipsInteressi();
   meetPaintKm();
   if (!meet.loaded) meetLoad();
@@ -479,7 +550,9 @@ function meetOpen() {
   });
   const like = $("#meetLike"); if (like) like.onclick = meetLike;
   const pass = $("#meetPass"); if (pass) pass.onclick = meetPass;
-  const lista = $("#meetMatchesBtn"); if (lista) lista.onclick = meetListMatches;
+  const lista = $("#meetMatchesBtn"); if (lista) lista.onclick = () => meetMostraTab(true);
+  const deckBtn = $("#meetDeckBtn"); if (deckBtn) deckBtn.onclick = () => meetMostraTab(false);
+  const chatsBtn = $("#meetChatsBtn"); if (chatsBtn) chatsBtn.onclick = () => meetMostraTab(true);
   const form = $("#mchatForm"); if (form) form.onsubmit = meetSendChat;
   // appena l'app è pronta, il club si fa vedere
   setTimeout(clubLoad, 1400);

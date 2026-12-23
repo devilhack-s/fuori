@@ -555,7 +555,12 @@ let moodPerCreare = false;
 function moodDayKey() {
   try { return new Date().toISOString().slice(0, 10); } catch { return ""; }
 }
+function moodDismesso() {
+  try { return localStorage.getItem("fuori.moodOff") === "1"; } catch { return false; }
+}
 function moodDailyPrompt() {
+  // v702: chi l'ha chiuso una volta non se lo vede più chiedere a ogni apertura
+  if (moodDismesso()) return;
   try { if (localStorage.getItem("fuori.moodDay") === moodDayKey()) return; } catch {}
   if (!person && !localStorage.getItem("fuori.onbDone")) return;
   setTimeout(() => {

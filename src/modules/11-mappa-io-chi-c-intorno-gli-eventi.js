@@ -487,7 +487,11 @@ async function openRoster(id) {
       b.onclick = () => openPerson(rosterPeople[Number(b.dataset.rosterPerson)]);
     });
   } catch {
-    $("#rosterBody").innerHTML = `<p class="muted">${esc(t("map.rosterEmpty"))}</p>`;
+    // v702: l'evento non c'è più: lo tolgo dalla mappa, così non ci si torna a sbattere
+    mapTuttiEv = (mapTuttiEv || []).filter((x) => x.id !== id);
+    if (typeof eventoNonPiu === "function") eventoNonPiu(id);
+    $("#rosterSub").textContent = "";
+    $("#rosterBody").innerHTML = `<p class="muted">Questo evento non c'è più: l'ho tolto dalla mappa.</p>`;
   }
 }
 

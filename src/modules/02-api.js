@@ -32,15 +32,31 @@ function meteoPerAI() {
   return null;
 }
 
-function contestoAI() {
-  return { meteo: meteoPerAI(), pos: myPos || null, citta: String(cityTerm || "").slice(0, 40) };
+let luogoCache = { k: "", v: "", at: 0 };
+// il nome vero del posto dove sono (quartiere o città): lo chiedo al server una volta ogni mezz'ora
+async function luogoDiPos() {
+  try {
+    if (!myPos) return "";
+    const k = myPos.lat.toFixed(2) + "," + myPos.lng.toFixed(2);
+    if (luogoCache.k === k && Date.now() - luogoCache.at < 30 * 60 * 1000) return luogoCache.v;
+    const r = await fetch(`/api/where?lat=${myPos.lat}&lng=${myPos.lng}`).then((x) => (x.ok ? x.json() : null));
+    const v = String((r && (r.short || r.town || r.label)) || "").slice(0, 60);
+    luogoCache = { k, v, at: Date.now() };
+    return v;
+  } catch { return ""; }
+}
+
+async function contestoAI() {
+  const luogo = await luogoDiPos();
+  return { meteo: meteoPerAI(), pos: myPos || null, citta: String(cityTerm || "").slice(0, 40), luogo };
 }
 
 async function askStreamed(text, history, onDelta) {
+  const ctx = await contestoAI();
   const res = await fetch("/api/askstream", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ text, lang, device, history: history.slice(-10), ...contestoAI() }),
+    body: JSON.stringify({ text, lang, device, history: history.slice(-10), ...ctx }),
   });
   if (!res.ok || !res.body) {
     let data = {};
@@ -86,7 +102,7 @@ async function askStreamed(text, history, onDelta) {
   try {
     const intera = await api("/ask", {
       method: "POST",
-      body: JSON.stringify({ text, lang, device, history: history.slice(-10), ...contestoAI() }),
+      body: JSON.stringify({ text, lang, device, history: history.slice(-10), ...ctx }),
     });
     if (intera.answer && intera.answer.length > testo.length) {
       if (onDelta) onDelta(intera.answer);

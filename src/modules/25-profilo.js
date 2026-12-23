@@ -49,6 +49,7 @@ function openProfile() {
   if (person.photo) { img.src = person.photo; img.style.display = "block"; } else { img.removeAttribute("src"); img.style.display = "none"; }
   renderProfileBadges();
   caricaMioProfilo();
+  if (typeof clubLoad === "function") clubLoad();
   show("profile");
   // il pannello deve essere visibile per misurare il nome
   requestAnimationFrame(() => fitProfileName());

@@ -13,11 +13,15 @@ async function init() {
   // i testi salvati sul telefono: la prima schermata non aspetta la rete
   try { L = load("fuori.langData." + lang, null) || {}; } catch {}
   const caricaLingua = loadLang(lang).catch(async () => { lang = "it"; await loadLang("it").catch(() => {}); });
-  // se i testi sono già sul telefono si dipinge subito: la prima schermata non aspetta la rete
-  if (Object.keys(L).length > 2) applyStatic();
-  // aspetto i testi al massimo 0,7 s: prima erano 1,2 s di schermata ferma
-  await Promise.race([caricaLingua, new Promise((r) => setTimeout(r, 700))]);
-  applyStatic();
+  // v702: se i testi sono già sul telefono si dipinge subito e NON si aspetta la rete.
+  // Solo al primo avvio (nessun testo salvato) si aspetta, al massimo 0,7 s.
+  if (Object.keys(L).length > 2) {
+    applyStatic();
+    caricaLingua.then(() => { applyStatic(); if (typeof renderCats === "function" && taxonomy) renderCats(); }).catch(() => {});
+  } else {
+    await Promise.race([caricaLingua, new Promise((r) => setTimeout(r, 700))]);
+    applyStatic();
+  }
   syncMe();
   paintOwner();
   // i pulsanti si legano dopo gli elementi creati da syncMe/paintOwner:
@@ -160,6 +164,9 @@ function avvia() {
 }
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", avvia);
-else avvia();
+// v703: con i testi già salvati init() non ha nessuna attesa: se partisse subito
+// leggerebbe variabili dei moduli successivi non ancora caricate (errore TDZ e
+// metà app senza pulsanti). Un giro di orologio e il file è finito di eseguire.
+else setTimeout(avvia, 0);
 
 

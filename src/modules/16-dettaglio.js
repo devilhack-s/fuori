@@ -40,11 +40,18 @@ async function openDetail(id) {
         if (data.event) { segnaVisto(data.event.category, data.event.activity); renderCats(); }
       }
     }
-  } catch {
-    if (!prima)
-      $("#detailBody").innerHTML = `<h2>${esc(t("cancel.gone"))}</h2>
-        <p class="muted">${esc(t("home.emptyTitle"))}</p>
-        <button class="btn ghost wide" data-close type="button">${esc(t("common.close"))}</button>`;
+  } catch (err) {
+    // v702: l'evento non c'è più (annullato o finito). Lo tolgo da liste, cache e preferiti,
+    // così non resta in giro un evento che poi non si può aprire.
+    detailCache.delete(id);
+    detailFirma.delete(id);
+    active = null;
+    if (typeof eventoNonPiu === "function") eventoNonPiu(id);
+    const finito = err && err.status === 404;
+    $("#detailBody").innerHTML = `<button class="x" data-close type="button" aria-label="Chiudi">×</button>
+      <h2>${esc(finito ? "Questo evento non c'è più" : t("cancel.gone"))}</h2>
+      <p class="muted">${esc(finito ? "Chi organizzava l'ha annullato oppure è già finito. L'ho tolto dalla lista: non lo vedrai più." : t("home.emptyTitle"))}</p>
+      <button class="btn ghost wide" data-close type="button">${esc(t("common.close"))}</button>`;
   }
 }
 

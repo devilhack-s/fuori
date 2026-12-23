@@ -2756,3 +2756,43 @@ body.has-sheet #pushAsk{display:none}
 /* su schermi stretti l'intestazione sporgeva di poco: la pagina si poteva spostare di lato */
 html,body{overflow-x:clip}
 @supports not (overflow-x:clip){html,body{overflow-x:hidden}}
+
+/* ============ v702: pillole vive, profilo con i progressi, zona Match ============ */
+/* CREA e PARTECIPA: colori pieni e accesi fino al bordo, bordo chiaro, luce in alto.
+   Al tocco si schiacciano e passa un riflesso: sembrano due pillole vere. */
+.hero-pill.red,.hero-pill.blue{position:relative;overflow:hidden;filter:saturate(1.14);border-width:1.5px;transition:transform .14s ease,filter .18s ease,box-shadow .2s ease}
+.hero-pill.red{color:#fff;border-color:#ffc7bb;background-image:radial-gradient(ellipse 74% 46% at 50% 0%,rgba(255,255,255,.5) 0%,rgba(255,255,255,.15) 46%,rgba(255,255,255,0) 74%),linear-gradient(180deg,#ff8d7d 0%,#ff3542 45%,#f4061f 100%);box-shadow:inset 0 2px 1px rgba(255,255,255,.62),inset 0 -7px 14px rgba(150,0,18,.22),inset 0 0 0 1px rgba(255,255,255,.2),0 9px 24px rgba(255,44,56,.5),0 0 0 1px rgba(255,112,98,.45)}
+.hero-pill.blue{color:#fff;border-color:#c4e9ff;background-image:radial-gradient(ellipse 74% 46% at 50% 0%,rgba(255,255,255,.5) 0%,rgba(255,255,255,.15) 46%,rgba(255,255,255,0) 74%),linear-gradient(180deg,#74d4ff 0%,#2c8fff 45%,#0c4ee8 100%);box-shadow:inset 0 2px 1px rgba(255,255,255,.62),inset 0 -7px 14px rgba(6,34,120,.22),inset 0 0 0 1px rgba(255,255,255,.2),0 9px 24px rgba(40,140,255,.5),0 0 0 1px rgba(96,184,255,.45)}
+.hero-pill.red::after,.hero-pill.blue::after{display:block!important;content:"";position:absolute;top:-40%;bottom:-40%;width:36%;left:-50%;transform:skewX(-18deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.4),transparent);opacity:0;pointer-events:none}
+.hero-pill.red:hover::after,.hero-pill.blue:hover::after{animation:pillShine .55s ease-out}
+.hero-pill.red:active::after,.hero-pill.blue:active::after{animation:pillShine .45s ease-out}
+@keyframes pillShine{0%{left:-50%;opacity:.95}100%{left:120%;opacity:0}}
+.hero-pill.red:hover,.hero-pill.blue:hover{filter:saturate(1.2) brightness(1.05)}
+.hero-pill.red:active,.hero-pill.blue:active{transform:scale(.955);filter:saturate(1.25) brightness(1.12)}
+@media (prefers-reduced-motion:reduce){.hero-pill.red::after,.hero-pill.blue::after{display:none!important}}
+
+/* nel profilo: la cartella "I tuoi progressi" con dentro livello, punti, missioni, trofei e numeri */
+.prof-fold{margin:10px 0 14px;border:1px solid #262a1c;border-radius:16px;background:#0f100d;overflow:hidden}
+.prof-fold>summary{display:flex;align-items:center;gap:10px;padding:12px;cursor:pointer;list-style:none}
+.prof-fold>summary::-webkit-details-marker{display:none}
+ .pf-emoji{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:#1b2209;border:1px solid #34410f;font-size:17px;flex:0 0 auto}
+.pf-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.pf-t b{font-size:14px;color:#fff}
+.pf-t span{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-go{color:var(--lime);font-size:20px;transition:transform .2s ease}
+.prof-fold[open] .pf-go{transform:rotate(90deg)}
+.prof-fold .club-card{margin:0 10px 10px}
+.prof-fold #myProfileExtra{padding:0 10px 10px}
+
+/* Match: schede Persone / Chat e l'elenco delle conversazioni */
+.meet-tabs{display:flex;gap:8px;margin:8px 0 10px}
+.meet-tabs button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 10px;border-radius:999px;border:1px solid #2a2d22;background:#11120e;color:#c9cdbf;font-weight:750;font-size:12.5px}
+.meet-tabs button.on{background:var(--lime);color:#0a0a0a;border-color:var(--lime)}
+.meet-tabs b{font-variant-numeric:tabular-nums}
+.meet-chatlist{display:flex;flex-direction:column;gap:2px;margin:4px 0 8px}
+.meet-chatlist .match-row{margin-bottom:6px}
+.meet-chatlist .mr-go{color:var(--lime);font-size:20px;flex:0 0 auto}
+.meet-chatlist .mr-unread{display:inline-block;margin-left:6px;min-width:18px;padding:1px 5px;border-radius:999px;background:#ff3b6b;color:#fff;font-size:10px;font-weight:800;text-align:center}
+.mw-idea.on{position:relative;box-shadow:0 0 0 1px var(--lime),0 6px 16px rgba(200,255,61,.18)}
+.mw-idea.on::after{content:"✓";margin-left:auto;font-size:12px}
+.club-mis[data-club-m]{cursor:pointer}

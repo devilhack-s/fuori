@@ -2,7 +2,14 @@
 function bind() {
   document.addEventListener("click", (e) => {
     const close = e.target.closest("[data-close]");
-    if (close) { const sheet = close.closest(".sheet"); if (sheet) hide(sheet.id); }
+    if (close) {
+      const sheet = close.closest(".sheet");
+      if (sheet) {
+        // v702: chiudere "Come ti senti oggi?" vuol dire "non me lo chiedere più"
+        if (sheet.id === "moodDaily") { try { localStorage.setItem("fuori.moodOff", "1"); } catch {} }
+        hide(sheet.id);
+      }
+    }
   });
 
   $("#installBtn").onclick = onInstall;
@@ -17,8 +24,9 @@ function bind() {
   if (heroFind) heroFind.onclick = () => vaiA(document.querySelector(".matrix-wrap"));
   const heroCreate = $("#heroCreate");
   if (heroCreate) heroCreate.onclick = () => {
-    // prima come si sente, una volta al giorno: poi il modulo
-    if (moodPick) { if (possoFareEventi()) openCreate(); return; }
+    // prima come si sente, una volta al giorno: poi il modulo.
+    // v702: se l'ha già chiuso una volta, si va dritti alla creazione.
+    if (moodPick || (typeof moodDismesso === "function" && moodDismesso())) { if (possoFareEventi()) openCreate(); return; }
     moodPerCreare = true;
     openMoodDaily();
   };
@@ -26,6 +34,8 @@ function bind() {
   if (moodSkip) moodSkip.onclick = () => {
     try {
       localStorage.setItem("fuori.moodDay", moodDayKey());
+      // v702: non chiederlo più, nemmeno nei prossimi accessi
+      localStorage.setItem("fuori.moodOff", "1");
       // oggi non ho scelto: niente emozione in home e niente filtro
       localStorage.removeItem("fuori.mood");
       localStorage.setItem("fuori.moodOnly", "0");
@@ -191,7 +201,12 @@ function bind() {
   // v639: la mascotte viaggia per l'app e dietro le pillole scorre la pioggia di caratteri
   mfAvvia();
   pioggiaPillole();
-  $("#favBtn").onclick = openFav;
+  // v702: in basso il posto dei preferiti è diventato Match; i preferiti si aprono dal profilo
+  const favB = $("#favBtn"); if (favB) favB.onclick = openFav;
+  const matchB = $("#matchBtn");
+  if (matchB) matchB.onclick = () => { if (typeof meetOpen === "function") meetOpen(); else openFav(); };
+  const favProf = $("#favFromProfile");
+  if (favProf) favProf.onclick = () => { hide("profile"); openFav(); };
   wireNav();
   $("#moreBtn").onclick = () => loadEvents(false);
   const pickLang = (e) => {

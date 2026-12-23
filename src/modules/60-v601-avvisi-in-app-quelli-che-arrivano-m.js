@@ -91,7 +91,7 @@ function startNotif() {
   notifTimer = setInterval(() => {
     if (document.hidden || navigator.onLine === false) return;
     loadNotif(true);
-  }, 60000);
+  }, 25000);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) loadNotif(true);
   });

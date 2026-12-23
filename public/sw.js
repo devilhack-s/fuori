@@ -1,10 +1,11 @@
 /* FUORI — service worker */
-const CACHE = "fuori-v701";
+const CACHE = "fuori-v704";
 const SHELL = [
   "/",
-  "/app.min.js?v=701",
-  "/styles.css?v=701",
-  "/boot.js?v=701",
+  "/app.min.js?v=704",
+  "/styles.css?v=704",
+  "/boot.js?v=704",
+  "/lang/it.js?v=704",
 ];
 
 // se il telefono ha in cache una pagina rotta, questa la sostituisce e ricarica pulito
@@ -91,16 +92,19 @@ self.addEventListener("fetch", (event) => {
     url.pathname === "/styles.css" ||
     url.pathname === "/boot.js"
   ) {
+    // v702: l'indirizzo porta la versione (?v=702): la copia salvata nel telefono
+    // è sempre quella giusta. Si apre SUBITO, senza aspettare la rete a ogni avvio.
     event.respondWith(
       (async () => {
         const cache = await caches.open(CACHE);
+        const hit = await cache.match(req);
+        if (hit) return hit;
         try {
-          const res = await fetch(req, { cache: "no-cache" });
+          const res = await fetch(req);
           if (res.ok && res.type === "basic") cache.put(req, res.clone()).catch(() => {});
           return res;
         } catch {
-          const hit = await cache.match(req);
-          return hit || Response.error();
+          return Response.error();
         }
       })()
     );

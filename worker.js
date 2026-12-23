@@ -39,7 +39,7 @@ const SCHEMA_V = 14;
 
 // la versione dell'app: la aggiorna build.sh da sola leggendo src/app.js.
 // I telefoni la chiedono ogni minuto e, se è cambiata, si aggiornano da soli.
-const CLIENT_V = "701";
+const CLIENT_V = "704";
 
 async function initDb(env) {
   if (ready) return;
@@ -2817,7 +2817,7 @@ async function pastEvents(env, url) {
      WHERE starts_at < ? AND starts_at > ?
      ORDER BY starts_at DESC LIMIT ?`
   )
-    .bind(ora - EVENT_KEEP_MS, ora - 21 * 864e5, limit)
+    .bind(ora - EVENT_KEEP_MS, ora - 30 * 864e5, limit)
     .all()
     .catch(() => ({ results: [] }));
   return json({
@@ -2956,7 +2956,7 @@ async function pastRated(env, url) {
   const cat = (url.searchParams.get("cat") || "").slice(0, 24);
   const ora = Date.now();
   const padrone = await sonoPadrone(env, device).catch(() => false);
-  const params = [ora, ora, device, device, cat, cat, limit];
+  const params = [ora, ora, device, device, ora - 30 * 864e5, cat, cat, limit];
   const { results } = await env.DB.prepare(
     `WITH passati AS (
        SELECT p.id, p.title, p.activity, p.category, p.place, p.city, p.starts_at, p.people, p.photos, p.host,
@@ -2980,7 +2980,7 @@ async function pastRated(env, url) {
          (SELECT 'host' FROM events e WHERE e.id = p.id AND e.device = ? LIMIT 1)
        ) AS mio_ruolo
      FROM passati p
-     WHERE (? = '' OR p.category = ?)
+     WHERE p.starts_at >= ? AND (? = '' OR p.category = ?)
      ORDER BY p.starts_at DESC
      LIMIT ?`
   )
@@ -3212,19 +3212,40 @@ async function categoryCounts(env, url) {
 
 let aiEvCache = { at: 0, rows: null };
 // l'elenco eventi serve identico a ogni domanda: si tiene mezzo minuto invece di interrogare il database ogni volta
-async function eventiAI(env, now) {
-  if (aiEvCache.rows && Date.now() - aiEvCache.at < 30000) return aiEvCache.rows;
+async function eventiAI(env, now, lat, lng) {
+  // v702: gli eventi si filtrano per dove sta davvero la persona.
+  // Prima l'assistente riceveva i primi 10 eventi di tutta Italia: a Milano diceva "ci sono 4 eventi".
+  const haPos = Number.isFinite(Number(lat)) && Number.isFinite(Number(lng));
+  const chiave = haPos ? `${Number(lat).toFixed(2)},${Number(lng).toFixed(2)}` : "tutti";
+  if (aiEvCache.chiave === chiave && aiEvCache.rows && Date.now() - aiEvCache.at < 30000) return aiEvCache.rows;
   const { results } = await env.DB.prepare(
-    `SELECT e.id, e.title, e.category, e.description, e.activity, e.city, e.starts_at, e.place, e.capacity, COALESCE(e.access, 'open') AS access,
+    `SELECT e.id, e.title, e.category, e.description, e.activity, e.city, e.starts_at, e.place, e.capacity, e.lat, e.lng,
+            COALESCE(e.access, 'open') AS access,
             (SELECT COUNT(*) FROM participants p WHERE p.event_id = e.id AND p.status = 'going') AS joined
      FROM events e
      WHERE e.starts_at > ? OR COALESCE(e.ends_at, e.starts_at) > ? OR (e.weekly_day IS NOT NULL AND (e.repeat_until IS NULL OR e.repeat_until > ?))
-     ORDER BY e.starts_at ASC LIMIT 10`
+     ORDER BY e.starts_at ASC LIMIT 80`
   )
     .bind(now, now, now)
     .all();
-  aiEvCache = { at: Date.now(), rows: results || [] };
-  return aiEvCache.rows;
+  let righe = results || [];
+  if (haPos) {
+    const qui = { lat: Number(lat), lng: Number(lng) };
+    const MAX_KM = 80;
+    righe = righe
+      .map((e) => {
+        const ela = Number(e.lat), elo = Number(e.lng);
+        const d = Number.isFinite(ela) && Number.isFinite(elo) ? kmBetween(qui, { lat: ela, lng: elo }) : null;
+        return { ...e, _km: d };
+      })
+      .filter((e) => e._km === null || e._km <= MAX_KM)
+      .sort((a, b) => (a._km ?? 9999) - (b._km ?? 9999))
+      .slice(0, 10);
+  } else {
+    righe = righe.slice(0, 10);
+  }
+  aiEvCache = { at: Date.now(), rows: righe, chiave };
+  return righe;
 }
 
 // gli eventi appena passati: servono per rispondere a "cosa c'era ieri?"
@@ -3271,13 +3292,17 @@ async function bloccoAI(env, now, body, prontiPromise) {
   });
   const quando = (ms) => fmt.format(new Date(ms)).replace(",", " ");
   const device = String(body?.device || "").slice(0, 64);
+  const pos = body?.pos || {};
+  const haPos = Number.isFinite(Number(pos.lat)) && Number.isFinite(Number(pos.lng));
   const [prossimi, passati, miei] = await Promise.all([
-    prontiPromise || eventiAI(env, now),
+    prontiPromise || eventiAI(env, now, pos.lat, pos.lng),
     eventiPadutiAI(env, now),
     mieiEventiAI(env, device, now),
   ]);
   const righe = [];
-  righe.push("Eventi in programma (questi sono veri, non inventarne altri):");
+  righe.push(haPos
+    ? "Eventi in programma ENTRO 80 KM da dove sta la persona (solo questi sono veri; non inventarne altri):"
+    : "Eventi in programma (solo questi sono veri; non inventarne altri):");
   righe.push(
     prossimi.length
       ? prossimi
@@ -3285,10 +3310,14 @@ async function bloccoAI(env, now, body, prontiPromise) {
             (e) =>
               `- ${e.title} | ${e.category} | ${[e.activity, descrizioneUtile(e.description)].filter(Boolean).join(": ")} | ${quando(e.starts_at)} | ${
                 e.city ? e.city + " · " : ""
-              }${e.access === "invite" ? "indirizzo nascosto, si entra su invito" : e.place} | ${e.joined} iscritti su ${e.capacity} posti`
+              }${e.access === "invite" ? "indirizzo nascosto, si entra su invito" : e.place} | ${e.joined} iscritti su ${e.capacity} posti${
+                e._km != null ? ` | a ${Math.round(e._km)} km` : ""
+              }`
           )
           .join("\n")
-      : "(adesso non c'è niente in programma)"
+      : haPos
+        ? "(NESSUN evento entro 80 km da dove sta la persona: NON dire che ci sono eventi vicino a lei. Puoi dirlo con parole semplici e proporre di creare un evento o allargare la zona.)"
+        : "(adesso non c'è niente in programma)"
   );
   if (passati.length) {
     righe.push("");
@@ -3303,11 +3332,13 @@ async function bloccoAI(env, now, body, prontiPromise) {
   const tempo = [];
   if (Number.isFinite(Number(w.t))) tempo.push(`${Math.round(Number(w.t))} gradi`);
   if (w.sky) tempo.push(String(w.sky).slice(0, 24));
-  const dove = String(body?.citta || "").slice(0, 40);
+  const dove = String(body?.luogo || body?.citta || "").slice(0, 40);
   if (tempo.length) righe.push("", `Meteo adesso dove sta la persona: ${tempo.join(", ")}.`);
   else righe.push("", "Meteo: non disponibile. Non parlare del tempo e non dire caldo, freddo, pioggia, vento o nuvoloso.");
-  if (dove) righe.push(`La persona sta a ${dove} (Sicilia).`);
-  else if (body?.pos) righe.push("La persona ha dato la posizione ma non la città: è in zona Catania.");
+  // v702: il luogo è quello vero (geolocalizzazione), mai "Sicilia" per abitudine
+  if (dove) righe.push(`La persona si trova a ${dove}.`);
+  else if (haPos) righe.push("La persona ha dato la posizione ma non conosco il nome della città: non dire in che città si trova e non dire Catania.");
+  else righe.push("Non conosco la posizione della persona: non dire in che città si trova.");
   if (miei.length) {
     righe.push("");
     righe.push("Eventi creati da questa persona (numeri veri: usali per farle i complimenti se sono andati bene, non inventarne altri):");
@@ -4788,15 +4819,20 @@ async function personExtra(env, url) {
 
   await ensureStoria(env).catch(() => {});
 
+  await ensureMeet(env).catch(() => {});
   const conta = await env.DB.prepare(
     `SELECT
        (SELECT COUNT(*) FROM events WHERE device = ?) AS creati,
        (SELECT COUNT(*) FROM participants WHERE device = ? AND status = 'going') AS dentro,
        (SELECT COUNT(*) FROM posts WHERE device = ?) AS post,
        (SELECT COUNT(*) FROM post_likes k JOIN posts p ON p.id = k.post_id WHERE p.device = ?) AS like_ricevuti,
-       (SELECT COUNT(*) FROM post_comments c JOIN posts p ON p.id = c.post_id WHERE p.device = ?) AS commenti`
+       (SELECT COUNT(*) FROM post_comments c JOIN posts p ON p.id = c.post_id WHERE p.device = ?) AS commenti,
+       (SELECT COUNT(*) FROM meet_ideas WHERE device = ?) AS idee,
+       (SELECT COUNT(*) FROM meet_msgs WHERE from_dev = ?) AS messaggi,
+       (SELECT COUNT(*) FROM post_likes WHERE device = ?) AS like_dati,
+       (SELECT COUNT(*) FROM meet_likes a JOIN meet_likes b ON b.a = a.b AND b.b = a.a WHERE a.a = ?) AS match`
   )
-    .bind(device, device, device, device, device)
+    .bind(device, device, device, device, device, device, device, device, device)
     .first()
     .catch(() => null);
   const counts = {
@@ -4805,6 +4841,10 @@ async function personExtra(env, url) {
     post: Number(conta?.post) || 0,
     like: Number(conta?.like_ricevuti) || 0,
     commenti: Number(conta?.commenti) || 0,
+    idee: Number(conta?.idee) || 0,
+    messaggi: Number(conta?.messaggi) || 0,
+    likeDati: Number(conta?.like_dati) || 0,
+    match: Number(conta?.match) || 0,
   };
 
   // le foto della community: solo l'anteprima, il file si scarica quando serve
@@ -4866,14 +4906,25 @@ async function personExtra(env, url) {
   }
   // un trofeo per cosa: niente doppioni (creare 1/5/10 eventi era sempre lo
   // stesso trofeo raccontato tre volte). La spunta è UNA: la verifica del viso.
+  // v702: più trofei, uno per ogni parte dell'app: creare, partecipare, pubblicare,
+  // incontrare, chattare e farsi conoscere. Ognuno dice anche quanto manca.
   const trophies = [
     { id: "passo", emoji: "🌱", nome: "Il primo passo", che: "Sei su FUORI", got: true, now: 1, need: 1 },
     { id: "creatore", emoji: "🎪", nome: "Chi crea", che: "Crea il tuo primo evento", got: counts.creati >= 1, now: counts.creati, need: 1 },
+    { id: "festaiolo", emoji: "🎉", nome: "Festaiolo", che: "Crea 3 eventi", got: counts.creati >= 3, now: counts.creati, need: 3 },
     { id: "fuori", emoji: "🚶", nome: "Fuori casa", che: "Partecipa a un evento", got: counts.dentro >= 1, now: counts.dentro, need: 1 },
+    { id: "giramondo", emoji: "🚲", nome: "Giro largo", che: "Partecipa a 5 eventi", got: counts.dentro >= 5, now: counts.dentro, need: 5 },
     { id: "fotografo", emoji: "📸", nome: "Fotografo", che: "Pubblica una foto", got: counts.post >= 1, now: counts.post, need: 1 },
+    { id: "storyteller", emoji: "🖼️", nome: "Storyteller", che: "Pubblica 5 foto", got: counts.post >= 5, now: counts.post, need: 5 },
     { id: "occhio", emoji: "❤️", nome: "Occhio buono", che: "20 cuori alle tue foto", got: counts.like >= 20, now: counts.like, need: 20 },
+    { id: "popolare", emoji: "🌟", nome: "Popolare", che: "100 cuori alle tue foto", got: counts.like >= 100, now: counts.like, need: 100 },
+    { id: "tifoso", emoji: "👏", nome: "Tifoso", che: "Metti 10 like alle foto degli altri", got: counts.likeDati >= 10, now: counts.likeDati, need: 10 },
     { id: "voce", emoji: "💬", nome: "Voce del gruppo", che: "10 commenti alle tue foto", got: counts.commenti >= 10, now: counts.commenti, need: 10 },
     { id: "spunta", emoji: "✅", nome: "Spunta vera", che: "Verifica il viso e prendi la spunta accanto al nome", got: viso, now: viso ? 1 : 0, need: 1 },
+    { id: "conoscenza", emoji: "💛", nome: "Primo incontro", che: "Fai il tuo primo match", got: counts.match >= 1, now: counts.match, need: 1 },
+    { id: "idea", emoji: "💡", nome: "Che idea", che: "Scegli un'idea con il tuo match", got: counts.idee >= 1, now: counts.idee, need: 1 },
+    { id: "chiacchiera", emoji: "🗨️", nome: "Chiacchiera", che: "Scrivi al tuo match", got: counts.messaggi >= 1, now: counts.messaggi, need: 1 },
+    { id: "amico", emoji: "🤝", nome: "In sintonia", che: "Fai 3 match", got: counts.match >= 3, now: counts.match, need: 3 },
   ];
 
   return json({ counts, posts, trophies, storie, since: row.created_at || null });
@@ -6941,7 +6992,7 @@ async function askGeminiStream(env, request) {
   // l'altra: si risparmiano un paio di giri e la prima parola arriva prima
   // eventi, quota, conteggio, sesso e blocco partono insieme: la prima parola
   // non aspetta una query dopo l'altra
-  const prontiP = eventiAI(env, now);
+  const prontiP = eventiAI(env, now, body?.pos?.lat, body?.pos?.lng);
   const [, recent, , io, blocco] = await Promise.all([
     quotaAI(env, device, "testo"),
     env.DB.prepare(`SELECT COUNT(*) AS n FROM ask_log WHERE device = ? AND created_at > ?`)
@@ -7078,7 +7129,8 @@ async function askGemini(env, request) {
     .first();
   if ((recent?.n || 0) > 40) return json({ error: "Troppe domande di fila. Riprova tra un po'." }, 429);
 
-  const results = await eventiAI(env, now);
+  const _p0 = body?.pos || {};
+  const results = await eventiAI(env, now, _p0.lat, _p0.lng);
 
   const fmt = new Intl.DateTimeFormat("it-IT", {
     timeZone: "Europe/Rome", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
@@ -7730,6 +7782,8 @@ async function appNotif(env, url) {
     )) {
       if (n.kind === "match") {
         aggiungi(`mt:${n.id}`, `È un match con ${n.first_name || "una persona"}`, "Vi siete scelti: ditevi qualcosa o scegliete cosa fare insieme.");
+      } else if (n.kind === "msg") {
+        aggiungi(`mt:${n.id}`, `Messaggio da ${n.first_name || "il tuo match"}`, "Apri la chat del match e rispondi.");
       } else {
         aggiungi(`mt:${n.id}`, "Qualcuno è interessato a te", "Continua a dire ciao: quando è reciproco diventa un match.");
       }
@@ -8720,6 +8774,9 @@ async function meetChat(env, request, url) {
     const at = Date.now();
     await env.DB.prepare(`INSERT INTO meet_msgs (pair, from_dev, to_dev, text, at) VALUES (?, ?, ?, ?, ?)`).bind(pair, device, target, testo, at).run();
     await clubAward(env, device, "msg");
+    // v702: chi riceve il messaggio ha un avviso in app e una notifica sul telefono
+    const ioNome = String((await personFor(env, device).catch(() => null))?.first_name || "").trim().slice(0, 24) || "Il tuo match";
+    await meetAvvisa(env, request, target, device, "msg", `Messaggio da ${ioNome}`, testo.slice(0, 120), true).catch(() => {});
     return json({ ok: true, at });
   }
   const dopo = Number(url.searchParams.get("after")) || 0;
@@ -8780,18 +8837,22 @@ async function clubGet(env, url) {
   const punti = Number(row?.points) || 0;
   const inizio = new Date(); inizio.setHours(0, 0, 0, 0);
   const da = inizio.getTime();
-  const [like, msg, presi, match, totaleMatch] = await Promise.all([
+  const [like, msg, presi, match, totaleMatch, idee, foto] = await Promise.all([
     env.DB.prepare(`SELECT COUNT(*) AS n FROM meet_likes WHERE a = ? AND at >= ?`).bind(device, da).first().catch(() => null),
     env.DB.prepare(`SELECT COUNT(*) AS n FROM meet_msgs WHERE from_dev = ? AND at >= ?`).bind(device, da).first().catch(() => null),
     env.DB.prepare(`SELECT COUNT(*) AS n FROM participants WHERE device = ? AND created_at >= ?`).bind(device, da).first().catch(() => null),
     env.DB.prepare(`SELECT COUNT(*) AS n FROM meet_likes a JOIN meet_likes b ON b.a = a.b AND b.b = a.a WHERE a.a = ? AND a.at >= ?`).bind(device, da).first().catch(() => null),
     env.DB.prepare(`SELECT COUNT(*) AS n FROM meet_likes a JOIN meet_likes b ON b.a = a.b AND b.b = a.a WHERE a.a = ?`).bind(device).first().catch(() => null),
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM meet_ideas WHERE device = ? AND at >= ?`).bind(device, da).first().catch(() => null),
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM posts WHERE device = ? AND created_at >= ?`).bind(device, da).first().catch(() => null),
   ]);
   const missioni = [
     { id: "ciao", testo: "Di' ciao a 3 persone", fatto: Math.min(3, Number(like?.n) || 0), obiettivo: 3, punti: 6 },
     { id: "match", testo: "Fai un match", fatto: Math.min(1, Number(match?.n) || 0), obiettivo: 1, punti: 15 },
     { id: "chat", testo: "Scrivi al tuo match", fatto: Math.min(1, Number(msg?.n) || 0), obiettivo: 1, punti: 5 },
+    { id: "idea", testo: "Scegli un'idea insieme al match", fatto: Math.min(1, Number(idee?.n) || 0), obiettivo: 1, punti: 5 },
     { id: "evento", testo: "Partecipa a un evento", fatto: Math.min(1, Number(presi?.n) || 0), obiettivo: 1, punti: 10 },
+    { id: "foto", testo: "Pubblica una foto nella Community", fatto: Math.min(1, Number(foto?.n) || 0), obiettivo: 1, punti: 8 },
   ];
   return json({
     punti,

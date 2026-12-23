@@ -1,0 +1,5 @@
+# v702: chiavi nuove per la barra in basso, il profilo e la zona Match
+tab.match|Match|Match|Match|Match
+prof.fav|Preferiti|Saved|Guardados|Salvos
+meet.tabDeck|Persone|People|Personas|Pessoas
+meet.tabChats|Chat|Chat|Chat|Chat

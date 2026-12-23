@@ -120,6 +120,20 @@ function renderFav() {
   box.innerHTML = list.length ? list.map(card).join("") : `<div class="empty"><b>${esc(t("fav.filterEmpty"))}</b></div>`;
 }
 
+// v702: un evento che non c'è più (annullato o finito) sparisce subito da liste, cache e preferiti
+function eventoNonPiu(id) {
+  if (!id) return;
+  events = events.filter((e) => e.id !== id);
+  if (typeof mapTuttiEv !== "undefined" && Array.isArray(mapTuttiEv)) mapTuttiEv = mapTuttiEv.filter((e) => e.id !== id);
+  try { delete favCache[id]; } catch {}
+  try {
+    const c = load("fuori.eventsCache", null);
+    if (c && Array.isArray(c.list)) { c.list = c.list.filter((e) => e.id !== id); save("fuori.eventsCache", c); }
+  } catch {}
+  events = events.filter((e) => e.id !== id);
+  if (typeof renderList === "function") renderList();
+}
+
 function spotsPill(ev) {
   const left = ev.capacity - ev.joined;
   if (left <= 0) return `<span class="pill done">${esc(t("card.full"))}</span>`;
@@ -214,6 +228,13 @@ let ultimaImpronta = "";
 function renderList() {
   paintHero();
   try { ultimaImpronta = JSON.stringify(events); } catch { ultimaImpronta = ""; }
+  // v702: la home non mostra più l'elenco automatico. La lista compare solo
+  // quando la persona cerca, sceglie una categoria/attività, un umore o i preferiti.
+  const wrapEv = $("#eventsWrap");
+  const listaAttiva = Boolean(q.trim() || cat || actFilter || onlyMood || onlySaved || mascotFiltro.length);
+  if (wrapEv) wrapEv.hidden = !listaAttiva;
+  // chi cerca resta in alto: la lista compare subito sotto
+  if (listaAttiva && wrapEv) wrapEv.scrollIntoView && document.activeElement === $("#search") && wrapEv.scrollIntoView({ block: "nearest" });
   const list = $("#list");
   const term = q.trim().toLowerCase();
   const center = filterCenter();
@@ -288,10 +309,11 @@ function renderList() {
   } else {
     list.innerHTML = shown.map(card).join("");
   }
-  $("#moreBtn").hidden = !cursor || Boolean(term);
+  const mb = $("#moreBtn");
+  if (mb) mb.hidden = !cursor || Boolean(term);
   paintMoodSay();
   if (typeof paintFiltri === "function") paintFiltri();
-  caricaHomePassati();
+  // v702: "Appena successo" in fondo alla home non c'è più: i ricordi hanno la loro sezione.
 }
 
 // in fondo alla home: quello che è appena successo, senza rubare il posto a quello che arriva

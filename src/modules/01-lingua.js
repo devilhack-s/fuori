@@ -32,6 +32,7 @@ function applyStatic() {
   }
   for (const el of $$("[data-ph]")) el.placeholder = t(el.dataset.ph);
   $("#langLabel").textContent = lang.toUpperCase();
+  if (typeof traduci702 === "function") traduci702();
 }
 
 async function setLang(l) {
@@ -49,6 +50,12 @@ async function setLang(l) {
   if (taxonomy) { renderTaxonomy(); fillActivityOptions(); }
   if (onboardingOpen) renderOnboarding();
   if (chatOpen) renderChat();
+  paintFav();
+  if (typeof paintMoodSay === "function") paintMoodSay();
+  if (typeof clubPaint === "function" && clubDati) clubPaint();
+  if (typeof meetPaintCard === "function" && meet.persone && meet.persone.length) meetPaintCard();
+  if (typeof paintNotifList === "function") paintNotifList();
+  if (typeof paintPushBar === "function") paintPushBar();
   aiHistory = [];
   // renderAi non è mai esistita: qui si rompeva tutto e l'app segnalava un errore
   if (aiOpen) { renderAiMode(); renderVoice(); }
