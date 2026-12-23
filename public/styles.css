@@ -545,8 +545,10 @@ body.has-sheet .veil.cookieveil{visibility:hidden}
   padding: 12px 14px; border-radius: 16px;
   background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.09);
 }
-.perm-txt { display: grid; gap: 2px; min-width: 0; }
+.perm-txt { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; column-gap: 6px; row-gap: 2px; min-width: 0; }
 .perm-txt b { font-size: 15px; }
+.perm-txt .why { margin-left: 0; }
+.perm-txt .perm-state { grid-column: 1 / -1; }
 .perm-state { font-size: 12.5px; opacity: .7; }
 .perm-state.granted { color: #7fd6a4; opacity: .95; }
 .perm-state.denied { color: #f2a08c; opacity: .95; }
@@ -1034,8 +1036,9 @@ span.st{cursor:default}
 .pv.on.down{border-color:#ff6b6b;background:rgba(255,107,107,.14)}
 
 /* la matrice delle cose da fare: tre per fila, macro con dentro le micro e i numeri fuori */
-.matrix-wrap{padding:14px 0 2px}
-.matrix-wrap .kicker{margin-bottom:8px}
+.matrix-wrap{padding:10px 0 2px}
+.explore-kicker{margin:18px 0 10px}
+#homeView>.explore-kicker{grid-column:1}
 .matrix{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .mcat{position:relative;display:flex;flex-direction:column;gap:6px;min-width:0;padding:9px 8px;border:1px solid var(--line);border-radius:16px;background:#0d0d0d;text-align:left;cursor:pointer}
 .mcat.on{border-color:var(--lime);background:#141a08;box-shadow:inset 0 0 0 1px var(--lime)}
@@ -1349,12 +1352,15 @@ span.st{cursor:default}
 
 
 /* ---------- guida e punti interrogativi ---------- */
-.q-aiuto{position:absolute;top:12px;right:54px;z-index:6;width:30px;height:30px;border-radius:50%;border:1px solid rgba(198,255,46,.5);background:rgba(24,28,14,.92);color:var(--lime);font-weight:900;font-size:15px;line-height:1;display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+/* i "?" stanno nel posto che gli spetta, accanto al titolo o nella testata: mai sopra scritte, linee o disegni */
+.q-aiuto{display:inline-grid;place-items:center;flex:0 0 auto;vertical-align:middle;width:26px;height:26px;margin-left:7px;padding:0;border-radius:50%;border:1px solid rgba(198,255,46,.5);background:rgba(24,28,14,.92);color:var(--lime);font-weight:900;font-size:14px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .q-aiuto:active{transform:scale(.94)}
-.feed-view{position:relative}
-.feed-view>.q-aiuto{top:10px;right:44px}
-#homeView{position:relative}
-#homeView>.q-aiuto{top:4px;right:0;width:28px;height:28px;font-size:14px}
+.sheet-in>h2{padding-right:44px}
+.sheet-in>h2>.q-aiuto{width:28px;height:28px;margin-left:8px;font-size:15px}
+.q-row{display:flex;justify-content:flex-end;padding-right:44px;margin:0 0 6px}
+.q-row>.q-aiuto{width:30px;height:30px;margin-left:0;font-size:15px}
+.onb-top>.q-aiuto{width:28px;height:28px;margin-left:0;font-size:14px}
+.chat-head>.q-aiuto{width:34px;height:34px;margin-left:0;font-size:15px}
 .guida-nav{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 4px}
 .guida-nav a{font-size:12px;padding:7px 10px;border-radius:999px;border:1px solid #282a22;background:#111310;color:#d8e8a6;text-decoration:none}
 .guida-nav a:active{background:#1a1d13}
@@ -2187,8 +2193,8 @@ h1 .why{vertical-align:middle;margin-left:5px;width:18px;height:18px;font-size:1
 
   /* home in due colonne: a sinistra ricerca e filtri, a destra le categorie */
   #homeView{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);column-gap:32px;align-items:start}
-  #homeView>.top-utility,#homeView>.hero,#homeView>.esearch-wrap,#homeView>.tools-radius,#homeView>#moodSay{grid-column:1}
-  #homeView>.matrix-wrap{grid-column:2;grid-row:1/span 5}
+  #homeView>.top-utility,#homeView>.hero,#homeView>.esearch-wrap,#homeView>.tools-radius,#homeView>#moodSay,#homeView>.explore-kicker{grid-column:1}
+  #homeView>.matrix-wrap{grid-column:2;grid-row:1/span 6}
   #homeView>footer{grid-column:1/-1}
 
   /* il menu da telefono diventa una barra in alto, orizzontale */

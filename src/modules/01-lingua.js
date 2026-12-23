@@ -26,9 +26,9 @@ function t(key, vars) {
 function applyStatic() {
   document.documentElement.lang = lang === "pt" ? "pt-BR" : lang;
   for (const el of $$("[data-i]")) {
-    const why = el.querySelector(":scope > .why");
+    const tieni = [...el.querySelectorAll(":scope > .why, :scope > .q-aiuto")];
     el.textContent = t(el.dataset.i);
-    if (why) el.appendChild(why);
+    for (const k of tieni) el.appendChild(k);
   }
   for (const el of $$("[data-ph]")) el.placeholder = t(el.dataset.ph);
   $("#langLabel").textContent = lang.toUpperCase();

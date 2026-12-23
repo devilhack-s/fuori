@@ -24,7 +24,11 @@ function setBtnText(btn, testo) {
 function paintCreateMode() {
   const ttl = $("#createTitle"), sub = $("#createSub"), btn = $("#publishBtn");
   const edit = Boolean(editingId);
-  if (ttl) ttl.textContent = t(edit ? t("edit.title") : t("create.title"));
+  if (ttl) {
+    const q = ttl.querySelector(":scope > .q-aiuto");
+    ttl.textContent = t(edit ? t("edit.title") : t("create.title"));
+    if (q) ttl.appendChild(q);
+  }
   if (sub) sub.textContent = t(edit ? t("edit.sub") : t("create.sub"));
   if (btn) setBtnText(btn, t(edit ? t("edit.save") : t("create.publish")));
 }
