@@ -3251,3 +3251,21 @@ body.has-sheet{overflow:hidden!important;overscroll-behavior:none}
   background:linear-gradient(160deg,rgba(198,255,46,.25) 0%,rgba(198,255,46,.07) 40%,#0f1307 100%)!important;
   border-color:rgba(198,255,46,.72)!important;
 }
+
+/* ================= v717: più foto nel profilo, fino a 9 ================= */
+.pf-photos{margin:10px 0 14px;padding:11px 12px 12px;border:1px solid rgba(215,255,62,.2);border-radius:18px;background:linear-gradient(160deg,#10130c,#0a0b08)}
+.pf-photos-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 9px}
+.pf-photos-top b{font-size:13px;color:#eaff9a;letter-spacing:.01em}
+.pf-photos-top span{font-size:11px;font-weight:700;color:var(--dim);font-variant-numeric:tabular-nums}
+.pf-photos-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pf-photo-wrap{position:relative;min-width:0}
+.pf-photo{position:relative;display:flex;width:100%;aspect-ratio:1/1;padding:0;margin:0;border-radius:14px;overflow:hidden;border:1px solid rgba(215,255,62,.28);background:#141414;cursor:pointer}
+.pf-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.pf-photo.main{border-color:var(--lime);box-shadow:0 0 0 1px rgba(215,255,62,.32),0 0 16px rgba(215,255,62,.14)}
+.pf-photo-tag{position:absolute;left:5px;bottom:5px;padding:2px 6px;border-radius:999px;background:rgba(0,0,0,.74);color:var(--lime);font-size:8px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;line-height:1.1}
+.pf-photo-x{position:absolute;top:-6px;right:-6px;z-index:2;width:24px;height:24px;padding:0;border-radius:50%;border:2px solid #0b0c09;background:#ff3b5c;color:#fff;font-size:15px;font-weight:700;line-height:1;display:grid;place-items:center;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.pf-photo-x:active{transform:scale(.92)}
+.pf-photo-add{flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px;border:1.5px dashed rgba(215,255,62,.55);background:rgba(215,255,62,.07);color:var(--lime);font-size:10px;font-weight:700;line-height:1.15;text-align:center}
+.pf-photo-add span{font-size:24px;font-weight:500;line-height:1}
+.pf-photo-add b{font-weight:700}
+.pf-photo-add:active{background:rgba(215,255,62,.16)}

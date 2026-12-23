@@ -35,11 +35,11 @@ const VAPID_PUBLIC =
 
 let ready = false;
 
-const SCHEMA_V = 15;
+const SCHEMA_V = 16;
 
 // la versione dell'app: la aggiorna build.sh da sola leggendo src/app.js.
 // I telefoni la chiedono ogni minuto e, se è cambiata, si aggiornano da soli.
-const CLIENT_V = "716";
+const CLIENT_V = "718";
 
 async function initDb(env) {
   if (ready) return;
@@ -420,6 +420,8 @@ async function initDb(env) {
     ["languages", "TEXT"],
     ["music", "TEXT"],
     ["photo", "TEXT"],
+    // v717: altre foto del profilo (fino a 8, più quella principale): il match le scorre
+    ["photos", "TEXT"],
     ["email_verified", "INTEGER NOT NULL DEFAULT 0"],
     ["phone_verified", "INTEGER NOT NULL DEFAULT 0"],
     ["age", "INTEGER"],
@@ -1626,6 +1628,21 @@ function safeList(value) {
   try { const v = JSON.parse(value || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
 }
 
+function fotoProfiloKeys(value) {
+  let arr = [];
+  if (Array.isArray(value)) arr = value;
+  else { try { const v = JSON.parse(value || "[]"); arr = Array.isArray(v) ? v : []; } catch { arr = []; } }
+  const viste = new Set();
+  return arr
+    .map((k) => String(k || ""))
+    .filter((k) => /^[a-zA-Z0-9-]{8,64}\.(jpe?g|png|webp)$/i.test(k))
+    .filter((k) => (viste.has(k) ? false : (viste.add(k), true)))
+    .slice(0, 8);
+}
+function fotoProfiloUrls(row) {
+  return fotoProfiloKeys(row && row.photos).map((k) => `/api/photo/${k}`);
+}
+
 function publicProfile(row, counts) {
   const first = row.first_name || "";
   const last = row.last_name || "";
@@ -1639,6 +1656,7 @@ function publicProfile(row, counts) {
     done: row.done || "",
     zodiac: row.zodiac || "",
     photo: row.photo ? `/api/photo/${row.photo}` : "",
+    photos: fotoProfiloUrls(row),
     // la spunta è quella accanto al nome: la verifica del viso. Così profilo,
     // scheda e trofei dicono tutti la stessa cosa.
     verified: Boolean(row.verified_face),
@@ -1679,6 +1697,7 @@ function personOf(row) {
     languages: safeList(row.languages),
     music: safeList(row.music),
     photo: row.photo ? `/api/photo/${row.photo}` : "",
+    photos: fotoProfiloUrls(row),
     interests: safeList(row.interests),
     locale: row.locale || "it",
     verified: !!row.verified_face,
@@ -2150,6 +2169,10 @@ async function uploadPhoto(env, request, origin, ctx) {
   const me = await personFor(env, device);
   if (!me) return json({ error: "Prima entra: ci vuole un attimo." }, 403);
   const email = String(me.email).toLowerCase();
+  const extra = Boolean(body.extra);
+  const fotoPrima = fotoProfiloKeys(me.photos);
+  if (extra && !me.photo) return json({ error: "Prima metti la foto principale del profilo." }, 400);
+  if (extra && fotoPrima.length >= 8) return json({ error: "Puoi mettere al massimo 9 foto nel profilo." }, 400);
 
   const dataUrl = String(body.data || "");
   const match = /^data:(image\/(jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
@@ -2160,7 +2183,7 @@ async function uploadPhoto(env, request, origin, ctx) {
 
   const umana = await personaVera(env, bytes, match[1]);
   if (umana === false) {
-    await env.DB.prepare(`UPDATE leads SET photo_bad = 1 WHERE email = ?`).bind(email).run().catch(() => {});
+    if (!extra) await env.DB.prepare(`UPDATE leads SET photo_bad = 1 WHERE email = ?`).bind(email).run().catch(() => {});
     return json(
       {
         error:
@@ -2168,6 +2191,17 @@ async function uploadPhoto(env, request, origin, ctx) {
       },
       400
     );
+  }
+
+  // le altre foto del profilo: stesso controllo sulla persona vera, ma non
+  // toccano la foto principale né la verifica del viso
+  if (extra) {
+    const key = `${crypto.randomUUID()}.${match[2]}`;
+    await putBlob(env, key, bytes, match[1], match[3]);
+    const nuove = [...fotoPrima, key].slice(0, 8);
+    await env.DB.prepare(`UPDATE leads SET photos = ? WHERE email = ?`).bind(JSON.stringify(nuove), email).run();
+    await logActivity(env, "photo", email, "Ha aggiunto una foto al profilo", null);
+    return json({ ok: true, photo: `/api/photo/${key}`, photos: nuove.map((k) => `/api/photo/${k}`), needsVerify: false });
   }
 
   // faccia e impronta si calcolano insieme: si risparmia metà del tempo
@@ -2230,6 +2264,26 @@ async function uploadPhoto(env, request, origin, ctx) {
     );
   }
   return json({ ok: true, photo: `/api/photo/${key}`, needsVerify: true });
+}
+
+// toglie una delle foto extra del profilo (quella principale si cambia col più)
+async function removeProfilePhoto(env, request) {
+  const body = await request.json().catch(() => null);
+  if (!body) return bad("body");
+  const device = text(body.device, 8, 64);
+  if (!device) return bad("device");
+  const me = await personFor(env, device);
+  if (!me) return json({ error: "Prima entra: ci vuole un attimo." }, 403);
+  const email = String(me.email).toLowerCase();
+  const chiavi = fotoProfiloKeys(me.photos);
+  let key = String(body.key || "").trim();
+  if (!key && body.photo) key = String(body.photo).split("/").pop().split("?")[0];
+  if (!chiavi.includes(key)) return json({ error: "Foto non trovata." }, 404);
+  const nuove = chiavi.filter((k) => k !== key);
+  await env.DB.prepare(`UPDATE leads SET photos = ? WHERE email = ?`).bind(JSON.stringify(nuove), email).run();
+  await delBlob(env, key).catch(() => {});
+  await logActivity(env, "photo", email, "Ha tolto una foto dal profilo", null);
+  return json({ ok: true, photos: nuove.map((k) => `/api/photo/${k}`) });
 }
 
 // le foto dell'evento: niente verifica del viso, serve solo che chi carica
@@ -8656,10 +8710,19 @@ function meetPerson(row, km, miei) {
     music: listaSicura(row.music).slice(0, 20),
     interests: suoi.slice(0, 12),
     shared: comuni.slice(0, 5),
-    photos: [],
+    photos: fotoProfiloUrls(row),
     since: d,
     km: km === null ? null : km,
   };
+}
+
+// per il carosello: prima le foto del profilo, poi quelle della community, senza doppioni
+function unisciFotoMatch(profilo, post) {
+  const out = [];
+  for (const u of [...(Array.isArray(profilo) ? profilo : []), ...(Array.isArray(post) ? post : [])]) {
+    if (u && !out.includes(u)) out.push(u);
+  }
+  return out.slice(0, 8);
 }
 
 // le foto della community di una persona: servono per il carosello dei match
@@ -8755,7 +8818,7 @@ async function meetList(env, url) {
   const scartati = await env.DB.prepare(`SELECT COUNT(*) AS n FROM meet_pass WHERE a = ?`).bind(device).first().catch(() => null);
   const persone = out.slice(0, 30);
   const foto = await meetPhotos(env, persone.map((p) => p.id));
-  for (const p of persone) p.photos = foto[p.id] || [];
+  for (const p of persone) p.photos = unisciFotoMatch(p.photos, foto[p.id] || []);
   const idsMatch = await meetMatchIds(env, device);
   return json({
     persone,
@@ -8867,7 +8930,7 @@ async function meetMatches(env, url) {
   });
   matches.sort((a, b) => b.lastAt - a.lastAt);
   const fotoMatch = await meetPhotos(env, matches.slice(0, 40).map((p) => p.id));
-  for (const p of matches) p.photos = fotoMatch[p.id] || [];
+  for (const p of matches) p.photos = unisciFotoMatch(p.photos, fotoMatch[p.id] || []);
   return json({ matches });
 }
 
@@ -8897,7 +8960,7 @@ async function meetPasses(env, url) {
   ).bind(device).all().catch(() => ({ results: [] }));
   const out = (results || []).map((r) => meetPerson(r, null, miei));
   const foto = await meetPhotos(env, out.slice(0, 40).map((p) => p.id));
-  for (const p of out) p.photos = foto[p.id] || [];
+  for (const p of out) p.photos = unisciFotoMatch(p.photos, foto[p.id] || []);
   return json({ persone: out });
 }
 
@@ -9200,7 +9263,8 @@ async function api(request, env, url, ctx) {
   }
 
   if (parts[1] === "profile") {
-    if (parts[2] === "photo" && method === "POST") return uploadPhoto(env, request, origin, ctx);
+    if (parts[2] === "photo" && parts[3] === "remove" && method === "POST") return removeProfilePhoto(env, request);
+    if (parts[2] === "photo" && !parts[3] && method === "POST") return uploadPhoto(env, request, origin, ctx);
     if (method === "GET" && !parts[2]) return getProfile(env, url);
     if (method === "POST" && !parts[2]) return saveProfile(env, request);
   }

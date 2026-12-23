@@ -57,6 +57,7 @@ async function refreshMe() {
     save(K.person, person);
     promemoriaVerifica();
     syncMe();
+    if (typeof renderProfilePhotos === "function" && $("#profile") && !$("#profile").hidden) renderProfilePhotos();
   paintOwner();
   } catch (err) {
     if (err.status === 404) { person = null; localStorage.removeItem(K.person); syncMe(); }

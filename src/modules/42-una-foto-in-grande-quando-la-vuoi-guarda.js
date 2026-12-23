@@ -9,7 +9,7 @@ let fotoScorsa = false;
 // le foto dello stesso gruppo: la scheda in home, il dettaglio, la griglia delle verifiche
 function fotoDelGruppo(img) {
   try {
-    const gruppo = img && img.closest && img.closest(".det-photos, .ev-photos, .foto-grid, .pgrid");
+    const gruppo = img && img.closest && img.closest(".det-photos, .ev-photos, .foto-grid, .pgrid, .pf-photos-grid");
     if (gruppo) {
       const imgs = [...gruppo.querySelectorAll("img")].filter((i) => i.getAttribute("src"));
       if (imgs.length > 1) return imgs;

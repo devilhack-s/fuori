@@ -596,23 +596,26 @@ function bind() {
   if (photoPick) {
     photoPick.onclick = (e) => {
       if (e.target.closest("#photoCamBtn")) return;
-      if (person?.photo) vediFoto(person.photo, "La tua foto", $("#profilePhoto"));
+      if (person?.photo) {
+        const first = $("#profilePhotosGrid img");
+        vediFoto(person.photo, "La tua foto", first || $("#profilePhoto"));
+      }
     };
   }
   const camBtn = $("#photoCamBtn");
-  if (camBtn) camBtn.onclick = (e) => { e.stopPropagation(); show("photoAsk"); };
+  if (camBtn) camBtn.onclick = (e) => { e.stopPropagation(); openPhotoAsk("main"); };
   const fromCam = $("#photoFromCam");
   if (fromCam) fromCam.onclick = () => { hide("photoAsk"); $("#photoCamInput").click(); };
   const fromGal = $("#photoFromGallery");
   if (fromGal) fromGal.onclick = () => { hide("photoAsk"); $("#photoInput").click(); };
   const camInp = $("#photoCamInput");
-  if (camInp) camInp.onchange = (e) => { const f = e.target.files?.[0]; if (f) openCrop(f); e.target.value = ""; };
+  if (camInp) camInp.onchange = (e) => { const f = e.target.files?.[0]; if (f) openCrop(f, photoAskPer); e.target.value = ""; };
   // se ruoti o cambi schermo, il nome si riproporziona (un solo ascoltatore)
   if (!window.__fuoriNomeFit) {
     window.__fuoriNomeFit = true;
     window.addEventListener("resize", () => { const p = $("#profile"); if (p && !p.hidden) fitProfileName(); });
   }
-  $("#photoInput").onchange = (e) => { const f = e.target.files?.[0]; if (f) openCrop(f); e.target.value = ""; };
+  $("#photoInput").onchange = (e) => { const f = e.target.files?.[0]; if (f) openCrop(f, typeof photoAskPer !== "undefined" ? photoAskPer : "main"); e.target.value = ""; };
   $("#cropOk").onclick = confirmCrop;
   $("#cropCancel").onclick = () => hide("crop");
   $("#cropZoom").oninput = (e) => { if (!cropState) return; cropState.z = Number(e.target.value); drawCrop(); };

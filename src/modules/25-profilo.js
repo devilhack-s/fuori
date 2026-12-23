@@ -61,6 +61,7 @@ function openProfile() {
   set("#profileReligion", person.religion);
   const img = $("#profilePhoto");
   if (person.photo) { img.src = person.photo; img.style.display = "block"; } else { img.removeAttribute("src"); img.style.display = "none"; }
+  renderProfilePhotos();
   renderProfileBadges();
   if (typeof paintProfileScelte === "function") paintProfileScelte();
   else if (typeof paintProfileHobby === "function") paintProfileHobby();
@@ -109,8 +110,92 @@ async function saveProfile() {
 }
 
 let cropState = null;
+let photoAskPer = "main";
 
-function openCrop(file) {
+// il pannello per la foto: principale (viso) oppure una delle altre del profilo
+function openPhotoAsk(target) {
+  photoAskPer = target === "extra" ? "extra" : "main";
+  const h = $("#photoAskTitle"), p = $("#photoAskSub");
+  const extra = photoAskPer === "extra";
+  if (h) h.textContent = extra || !person?.photo ? "Aggiungi una foto" : "Cambia la foto";
+  if (p) p.textContent = extra
+    ? "Scegli come aggiungere la nuova foto al profilo."
+    : "Scegli come prendere la nuova foto del viso.";
+  hide("crop");
+  show("photoAsk");
+}
+
+// tutte le foto del profilo: prima la principale, poi le altre
+function profilePhotoList() {
+  const out = [];
+  if (person?.photo) out.push(person.photo);
+  for (const u of person?.photos || []) if (u && !out.includes(u)) out.push(u);
+  return out;
+}
+
+function renderProfilePhotos() {
+  const grid = $("#profilePhotosGrid");
+  if (!grid) return;
+  const extra = (person?.photos || []).filter((u) => u && u !== person.photo);
+  const lista = profilePhotoList();
+  const count = $("#profilePhotosCount");
+  if (count) count.textContent = `${lista.length}/9`;
+  const parts = [];
+  if (person?.photo) {
+    parts.push(`<button type="button" class="pf-photo main" data-photo="${esc(person.photo)}"><img src="${esc(person.photo)}" alt="Foto principale" loading="lazy" decoding="async"><span class="pf-photo-tag">Principale</span></button>`);
+  }
+  for (const u of extra) {
+    parts.push(`<div class="pf-photo-wrap"><button type="button" class="pf-photo" data-photo="${esc(u)}"><img src="${esc(u)}" alt="Foto del profilo" loading="lazy" decoding="async"></button><button type="button" class="pf-photo-x" data-remove-photo="${esc(u)}" aria-label="Togli foto">×</button></div>`);
+  }
+  if (lista.length < 9) {
+    parts.push(`<button type="button" class="pf-photo pf-photo-add" id="profileAddPhoto" aria-label="Aggiungi una foto"><span aria-hidden="true">+</span><b>Aggiungi una foto</b></button>`);
+  }
+  grid.innerHTML = parts.join("");
+  grid.querySelectorAll("[data-photo]").forEach((b) => {
+    b.onclick = () => { const img = b.querySelector("img"); vediFoto(b.dataset.photo, "", img); };
+  });
+  grid.querySelectorAll("[data-remove-photo]").forEach((b) => {
+    b.onclick = async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      await removeExtraPhoto(b.dataset.removePhoto);
+    };
+  });
+  const add = $("#profileAddPhoto");
+  if (add) add.onclick = () => {
+    if (!person?.photo) { openPhotoAsk("main"); return; }
+    if (profilePhotoList().length >= 9) { toast("Puoi mettere al massimo 9 foto nel profilo."); return; }
+    openPhotoAsk("extra");
+  };
+}
+
+async function removeExtraPhoto(url) {
+  if (!person) return;
+  try {
+    const r = await api("/profile/photo/remove", { method: "POST", body: JSON.stringify({ email: person.email, photo: url, device }) });
+    person.photos = Array.isArray(r.photos) ? r.photos : (person.photos || []).filter((u) => u !== url);
+    save(K.person, person);
+    renderProfilePhotos();
+    toast("Foto tolta.");
+  } catch (err) {
+    toastErr(err.data?.error || t("toast.error"));
+  }
+}
+
+async function sendExtraPhoto(dataUrl) {
+  if (!person) return;
+  try {
+    const r = await api("/profile/photo", { method: "POST", body: JSON.stringify({ email: person.email, data: dataUrl, device, extra: true }) });
+    person.photos = Array.isArray(r.photos) ? r.photos : [...(person.photos || []), r.photo].filter(Boolean);
+    save(K.person, person);
+    renderProfilePhotos();
+    toast("Foto aggiunta.");
+  } catch (err) {
+    toastErr(err.data?.error || t("prof.photoErr"));
+  }
+}
+
+function openCrop(file, target) {
   if (!person) return;
   const fr = new FileReader();
   fr.onerror = () => toast(t("prof.photoErr"));
@@ -118,7 +203,7 @@ function openCrop(file) {
     const img = new Image();
     img.onerror = () => toast(t("prof.photoErr"));
     img.onload = async () => {
-      cropState = { img, z: 1, ox: 0, oy: 0 };
+      cropState = { img, z: 1, ox: 0, oy: 0, target: target === "extra" ? "extra" : "main" };
       const zoom = $("#cropZoom");
       if (zoom) zoom.value = "1";
       hide("profile");
@@ -197,9 +282,11 @@ async function confirmCrop() {
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(cropState.img, g.x * k, g.y * k, g.w * k, g.h * k);
     const dataUrl = out.toDataURL("image/jpeg", 0.92);
+    const target = cropState.target === "extra" ? "extra" : "main";
     cropState = null;
     hide("crop");
-    await sendPhoto(dataUrl);
+    if (target === "extra") await sendExtraPhoto(dataUrl);
+    else await sendPhoto(dataUrl);
   } catch (err) {
     toastErr(err.data?.error || t("prof.photoErr"));
   } finally {
@@ -237,6 +324,7 @@ async function sendPhoto(dataUrl) {
     const img = $("#profilePhoto");
     img.src = person.photo;
     img.style.display = "block";
+    renderProfilePhotos();
     vShotData = "";
     const vImg = $("#vShot");
     if (vImg) vImg.hidden = true;

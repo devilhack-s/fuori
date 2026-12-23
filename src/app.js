@@ -5,7 +5,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "716";
+const VERSION = "718";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -1424,6 +1424,7 @@ async function refreshMe() {
     save(K.person, person);
     promemoriaVerifica();
     syncMe();
+    if (typeof renderProfilePhotos === "function" && $("#profile") && !$("#profile").hidden) renderProfilePhotos();
   paintOwner();
   } catch (err) {
     if (err.status === 404) { person = null; localStorage.removeItem(K.person); syncMe(); }
@@ -4358,6 +4359,7 @@ function openProfile() {
   set("#profileReligion", person.religion);
   const img = $("#profilePhoto");
   if (person.photo) { img.src = person.photo; img.style.display = "block"; } else { img.removeAttribute("src"); img.style.display = "none"; }
+  renderProfilePhotos();
   renderProfileBadges();
   if (typeof paintProfileScelte === "function") paintProfileScelte();
   else if (typeof paintProfileHobby === "function") paintProfileHobby();
@@ -4406,8 +4408,92 @@ async function saveProfile() {
 }
 
 let cropState = null;
+let photoAskPer = "main";
 
-function openCrop(file) {
+// il pannello per la foto: principale (viso) oppure una delle altre del profilo
+function openPhotoAsk(target) {
+  photoAskPer = target === "extra" ? "extra" : "main";
+  const h = $("#photoAskTitle"), p = $("#photoAskSub");
+  const extra = photoAskPer === "extra";
+  if (h) h.textContent = extra || !person?.photo ? "Aggiungi una foto" : "Cambia la foto";
+  if (p) p.textContent = extra
+    ? "Scegli come aggiungere la nuova foto al profilo."
+    : "Scegli come prendere la nuova foto del viso.";
+  hide("crop");
+  show("photoAsk");
+}
+
+// tutte le foto del profilo: prima la principale, poi le altre
+function profilePhotoList() {
+  const out = [];
+  if (person?.photo) out.push(person.photo);
+  for (const u of person?.photos || []) if (u && !out.includes(u)) out.push(u);
+  return out;
+}
+
+function renderProfilePhotos() {
+  const grid = $("#profilePhotosGrid");
+  if (!grid) return;
+  const extra = (person?.photos || []).filter((u) => u && u !== person.photo);
+  const lista = profilePhotoList();
+  const count = $("#profilePhotosCount");
+  if (count) count.textContent = `${lista.length}/9`;
+  const parts = [];
+  if (person?.photo) {
+    parts.push(`<button type="button" class="pf-photo main" data-photo="${esc(person.photo)}"><img src="${esc(person.photo)}" alt="Foto principale" loading="lazy" decoding="async"><span class="pf-photo-tag">Principale</span></button>`);
+  }
+  for (const u of extra) {
+    parts.push(`<div class="pf-photo-wrap"><button type="button" class="pf-photo" data-photo="${esc(u)}"><img src="${esc(u)}" alt="Foto del profilo" loading="lazy" decoding="async"></button><button type="button" class="pf-photo-x" data-remove-photo="${esc(u)}" aria-label="Togli foto">×</button></div>`);
+  }
+  if (lista.length < 9) {
+    parts.push(`<button type="button" class="pf-photo pf-photo-add" id="profileAddPhoto" aria-label="Aggiungi una foto"><span aria-hidden="true">+</span><b>Aggiungi una foto</b></button>`);
+  }
+  grid.innerHTML = parts.join("");
+  grid.querySelectorAll("[data-photo]").forEach((b) => {
+    b.onclick = () => { const img = b.querySelector("img"); vediFoto(b.dataset.photo, "", img); };
+  });
+  grid.querySelectorAll("[data-remove-photo]").forEach((b) => {
+    b.onclick = async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      await removeExtraPhoto(b.dataset.removePhoto);
+    };
+  });
+  const add = $("#profileAddPhoto");
+  if (add) add.onclick = () => {
+    if (!person?.photo) { openPhotoAsk("main"); return; }
+    if (profilePhotoList().length >= 9) { toast("Puoi mettere al massimo 9 foto nel profilo."); return; }
+    openPhotoAsk("extra");
+  };
+}
+
+async function removeExtraPhoto(url) {
+  if (!person) return;
+  try {
+    const r = await api("/profile/photo/remove", { method: "POST", body: JSON.stringify({ email: person.email, photo: url, device }) });
+    person.photos = Array.isArray(r.photos) ? r.photos : (person.photos || []).filter((u) => u !== url);
+    save(K.person, person);
+    renderProfilePhotos();
+    toast("Foto tolta.");
+  } catch (err) {
+    toastErr(err.data?.error || t("toast.error"));
+  }
+}
+
+async function sendExtraPhoto(dataUrl) {
+  if (!person) return;
+  try {
+    const r = await api("/profile/photo", { method: "POST", body: JSON.stringify({ email: person.email, data: dataUrl, device, extra: true }) });
+    person.photos = Array.isArray(r.photos) ? r.photos : [...(person.photos || []), r.photo].filter(Boolean);
+    save(K.person, person);
+    renderProfilePhotos();
+    toast("Foto aggiunta.");
+  } catch (err) {
+    toastErr(err.data?.error || t("prof.photoErr"));
+  }
+}
+
+function openCrop(file, target) {
   if (!person) return;
   const fr = new FileReader();
   fr.onerror = () => toast(t("prof.photoErr"));
@@ -4415,7 +4501,7 @@ function openCrop(file) {
     const img = new Image();
     img.onerror = () => toast(t("prof.photoErr"));
     img.onload = async () => {
-      cropState = { img, z: 1, ox: 0, oy: 0 };
+      cropState = { img, z: 1, ox: 0, oy: 0, target: target === "extra" ? "extra" : "main" };
       const zoom = $("#cropZoom");
       if (zoom) zoom.value = "1";
       hide("profile");
@@ -4494,9 +4580,11 @@ async function confirmCrop() {
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(cropState.img, g.x * k, g.y * k, g.w * k, g.h * k);
     const dataUrl = out.toDataURL("image/jpeg", 0.92);
+    const target = cropState.target === "extra" ? "extra" : "main";
     cropState = null;
     hide("crop");
-    await sendPhoto(dataUrl);
+    if (target === "extra") await sendExtraPhoto(dataUrl);
+    else await sendPhoto(dataUrl);
   } catch (err) {
     toastErr(err.data?.error || t("prof.photoErr"));
   } finally {
@@ -4534,6 +4622,7 @@ async function sendPhoto(dataUrl) {
     const img = $("#profilePhoto");
     img.src = person.photo;
     img.style.display = "block";
+    renderProfilePhotos();
     vShotData = "";
     const vImg = $("#vShot");
     if (vImg) vImg.hidden = true;
@@ -8639,7 +8728,7 @@ let fotoScorsa = false;
 // le foto dello stesso gruppo: la scheda in home, il dettaglio, la griglia delle verifiche
 function fotoDelGruppo(img) {
   try {
-    const gruppo = img && img.closest && img.closest(".det-photos, .ev-photos, .foto-grid, .pgrid");
+    const gruppo = img && img.closest && img.closest(".det-photos, .ev-photos, .foto-grid, .pgrid, .pf-photos-grid");
     if (gruppo) {
       const imgs = [...gruppo.querySelectorAll("img")].filter((i) => i.getAttribute("src"));
       if (imgs.length > 1) return imgs;
@@ -10275,23 +10364,26 @@ function bind() {
   if (photoPick) {
     photoPick.onclick = (e) => {
       if (e.target.closest("#photoCamBtn")) return;
-      if (person?.photo) vediFoto(person.photo, "La tua foto", $("#profilePhoto"));
+      if (person?.photo) {
+        const first = $("#profilePhotosGrid img");
+        vediFoto(person.photo, "La tua foto", first || $("#profilePhoto"));
+      }
     };
   }
   const camBtn = $("#photoCamBtn");
-  if (camBtn) camBtn.onclick = (e) => { e.stopPropagation(); show("photoAsk"); };
+  if (camBtn) camBtn.onclick = (e) => { e.stopPropagation(); openPhotoAsk("main"); };
   const fromCam = $("#photoFromCam");
   if (fromCam) fromCam.onclick = () => { hide("photoAsk"); $("#photoCamInput").click(); };
   const fromGal = $("#photoFromGallery");
   if (fromGal) fromGal.onclick = () => { hide("photoAsk"); $("#photoInput").click(); };
   const camInp = $("#photoCamInput");
-  if (camInp) camInp.onchange = (e) => { const f = e.target.files?.[0]; if (f) openCrop(f); e.target.value = ""; };
+  if (camInp) camInp.onchange = (e) => { const f = e.target.files?.[0]; if (f) openCrop(f, photoAskPer); e.target.value = ""; };
   // se ruoti o cambi schermo, il nome si riproporziona (un solo ascoltatore)
   if (!window.__fuoriNomeFit) {
     window.__fuoriNomeFit = true;
     window.addEventListener("resize", () => { const p = $("#profile"); if (p && !p.hidden) fitProfileName(); });
   }
-  $("#photoInput").onchange = (e) => { const f = e.target.files?.[0]; if (f) openCrop(f); e.target.value = ""; };
+  $("#photoInput").onchange = (e) => { const f = e.target.files?.[0]; if (f) openCrop(f, typeof photoAskPer !== "undefined" ? photoAskPer : "main"); e.target.value = ""; };
   $("#cropOk").onclick = confirmCrop;
   $("#cropCancel").onclick = () => hide("crop");
   $("#cropZoom").oninput = (e) => { if (!cropState) return; cropState.z = Number(e.target.value); drawCrop(); };
@@ -15391,8 +15483,8 @@ const T710 = {
   "Curioso": ["Curious","Curioso","Curioso"],
   "🔥 0 giorni di fila": ["🔥 0 days in a row","🔥 0 días seguidos","🔥 0 dias seguidos"],
   "0 pt": ["0 pts","0 puntos","0 pontos"],
-  "Cambia la foto": ["Change the photo","Cambiar la foto","Mude a foto"],
-  "Scegli come prendere la nuova foto del viso.": ["Choose how to take the new face photo.","Elija cómo tomar la nueva foto de la cara.","Escolha como tirar a nova foto do rosto."],
+  "Cambia la foto": ["Change your photo","Cambia la foto","Alterar a foto"],
+  "Scegli come prendere la nuova foto del viso.": ["Choose how to take your new face photo.","Elige cómo tomar la nueva foto de tu cara.","Escolha como tirar a nova foto do seu rosto."],
   "📸 Scatta una foto": ["📸 Take a photo","📸 Toma una foto","📸 Tire uma foto"],
   "🖼 Scegli dalla galleria": ["🖼 Choose from the gallery","🖼 Elige de la galería","🖼 Escolha na galeria"],
   "Foto da verificare": ["Photos to check","Fotos para comprobar","Fotos para conferir"],
@@ -15565,7 +15657,7 @@ const T710 = {
   "Foto prima": ["Photo before","Foto antes","Foto antes"],
   "Gli piace": ["He likes it","A él le gusta","Ele gosta disso"],
   "Invia per la verifica": ["Submit for verification","Enviar para verificación","Enviar para verificação"],
-  "La tua foto": ["Your photo","Tu foto","Sua foto"],
+  "La tua foto": ["Your photo","Tu foto","A sua foto"],
   "Nessun evento con questi filtri": ["No events with these filters","No hay eventos con estos filtros","Nenhum evento com esses filtros"],
   "Non ha ancora pubblicato foto nella community.": ["He hasn't posted any photos in the community yet.","Aún no ha publicado ninguna foto en la comunidad.","Ele ainda não postou nenhuma foto na comunidade."],
   "Non hai ancora pubblicato foto: dalla Community puoi aggiungerne una.": ["You haven't published any photos yet: you can add one from the Community.","Aún no has publicado ninguna foto: puedes añadir una desde la Comunidad.","Você ainda não publicou nenhuma foto: você pode adicionar uma da Comunidade."],
@@ -15631,12 +15723,12 @@ const T710 = {
   "Aggiungi almeno un altro giorno, oppure scegli un giorno solo.": ["Add at least one more day, or choose just one day.","Añade al menos un día más o elige solo un día.","Adicione pelo menos mais um dia ou escolha apenas um dia."],
   "L'ultima data deve venire dopo la prima.": ["The last date must come after the first.","La última fecha debe ser posterior a la primera.","A última data deve vir depois da primeira."],
   "Link scaduto o già usato. Chiedine un altro.": ["Link expired or already used. Ask for another.","Enlace caducado o ya utilizado. Pide otro.","O link expirou ou já está em uso. Peça outro."],
-  "Sto caricando la foto…": ["I'm uploading the photo...","Estoy subiendo la foto...","Estou enviando a foto..."],
+  "Sto caricando la foto…": ["Uploading the photo…","Subiendo la foto…","A carregar a foto…"],
   "Foto caricata. Ora verifica il viso: due minuti e sei a posto.": ["Photo uploaded. Now check your face: two minutes and you're good to go.","Foto subida. Ahora revisa tu cara: dos minutos y listo.","Foto enviada. Agora verifique seu rosto: dois minutos e você está pronto para ir."],
   "Foto caricata, manca la verifica": ["Photo uploaded, verification missing","Foto cargada, falta verificación.","Foto enviada, verificação faltando"],
   "Adesso fai la verifica del viso: è un selfie veloce. Senza la verifica non puoi creare eventi né partecipare.": ["Now do the face check: it's a quick selfie. Without verification you cannot create events or participate.","Ahora haz la revisión de la cara: es una selfie rápida. Sin verificación no puedes crear eventos ni participar.","Agora faça a verificação facial: é uma selfie rápida. Sem verificação você não pode criar eventos ou participar."],
   "Fai la verifica": ["Do the check","Hacer el cheque","Faça a verificação"],
-  "Non sono riuscito a caricarla: riprova.": ["I couldn't load it: try again.","No pude cargarlo: inténtalo de nuevo.","Não consegui carregar: tente novamente."],
+  "Non sono riuscito a caricarla: riprova.": ["I could not upload it: try again.","No he podido subirla: inténtalo de nuevo.","Não consegui carregá-la: tente novamente."],
   "La foto non va bene": ["The photo is not good","La foto no es buena","A foto não está boa"],
   "Quella che hai messo non è una foto vera: disegni, anime e avatar non valgono. Serve una foto del tuo viso, scattata a te, con la verifica. Poi puoi creare e partecipare agli eventi.": ["What you posted is not a real photo: drawings, anime and avatars are not valid. You need a photo of your face, taken of you, with verification. Then you can create and participate in events.","Lo que publicaste no es una foto real: dibujos, animes y avatares no son válidos. Necesitas una foto de tu cara, tomada de ti, con verificación. Luego podrás crear y participar en eventos.","O que você postou não é uma foto real: desenhos, animes e avatares não são válidos. Você precisa de uma foto do seu rosto, tirada de você, com verificação. Depois você pode criar e participar de eventos."],
   "Metti una foto vera": ["Post a real photo","Publica una foto real","Poste uma foto real"],
@@ -16364,5 +16456,17 @@ const T710 = {
   "Greco": ["Greek","Griego","Grego"],
   "Hindi": ["Hindi","Hindi","Hindi"],
   "Ucraino": ["Ukrainian","Ucraniano","Ucraniano"],
+  "Le tue foto": ["Your photos","Tus fotos","As suas fotos"],
+  "Aggiungi una foto": ["Add a photo","Añadir una foto","Adicionar uma foto"],
+  "Togli foto": ["Remove photo","Quitar foto","Remover foto"],
+  "Principale": ["Main","Principal","Principal"],
+  "Foto principale": ["Main photo","Foto principal","Foto principal"],
+  "Foto del profilo": ["Profile photo","Foto del perfil","Foto do perfil"],
+  "Scegli come aggiungere la nuova foto al profilo.": ["Choose how to add the new photo to your profile.","Elige cómo añadir la nueva foto a tu perfil.","Escolha como adicionar a nova foto ao seu perfil."],
+  "Foto aggiunta.": ["Photo added.","Foto añadida.","Foto adicionada."],
+  "Foto tolta.": ["Photo removed.","Foto quitada.","Foto removida."],
+  "Puoi mettere al massimo 9 foto nel profilo.": ["You can add up to 9 photos to your profile.","Puedes poner como máximo 9 fotos en tu perfil.","Pode colocar no máximo 9 fotos no seu perfil."],
+  "Prima metti la foto principale del profilo.": ["First add your main profile photo.","Primero pon la foto principal de tu perfil.","Primeiro coloque a foto principal do seu perfil."],
+  "Foto non trovata.": ["Photo not found.","Foto no encontrada.","Foto não encontrada."],
 };
 if (typeof T702 === "object" && T702) Object.assign(T702, T710);
