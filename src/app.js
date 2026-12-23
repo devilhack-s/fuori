@@ -5,7 +5,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "719";
+const VERSION = "721";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -3481,12 +3481,51 @@ let placeCity = "";
 let editingId = null; // se stai modificando un evento che esiste già
 let placeTimer = null;
 
-function fillActivityOptions() {
-  const list = $("#activityList");
+let activityChoices = [];
+function actNorm(s) {
+  return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+// tutte le attività, divise per categoria: la categoria scelta viene prima
+function renderActivityDrop(q) {
+  const drop = $("#activityDrop");
+  if (!drop) return;
+  const inp = $("#activityInput");
+  const selCat = $("#catSelect")?.value || "";
+  const qn = actNorm(q || "");
+  const cats = (taxonomy?.categories || []).slice().sort((a, b) => (a.id === selCat ? 0 : 1) - (b.id === selCat ? 0 : 1));
+  let html = "";
+  let found = 0;
+  for (const c of cats) {
+    const list = activityChoices.filter((a) => a.cat === c.id && (!qn || actNorm(a.it).includes(qn) || actNorm(actName(a)).includes(qn)));
+    if (!list.length) continue;
+    found += list.length;
+    html += `<div class="act-grp">${esc(catName(c.id))}</div>` + list.map((a) =>
+      `<button type="button" class="act-opt${inp && inp.value.trim().toLowerCase() === String(a.it).toLowerCase() ? " on" : ""}" data-act="${esc(a.it)}" data-cat="${esc(a.cat)}">${esc(actName(a))}</button>`
+    ).join("");
+  }
+  if (!found) html = `<p class="act-none">Nessun risultato: scrivilo tu.</p>`;
+  drop.innerHTML = html;
+}
+
+function scegliAttivita(it, cat) {
+  const inp = $("#activityInput");
+  const drop = $("#activityDrop");
+  const arrow = $("#activityArrow");
   const sel = $("#catSelect");
-  if (!list || !sel || !taxonomy) return;
-  const items = rankActivities(taxonomy.activities.filter((a) => !sel.value || a.cat === sel.value));
-  list.innerHTML = items.map((a) => `<option value="${esc(actName(a))}"></option>`).join("");
+  if (inp) inp.value = it;
+  if (cat && sel && sel.value !== cat) sel.value = cat;
+  fillActivityOptions();
+  if (drop) drop.hidden = true;
+  if (arrow) arrow.setAttribute("aria-expanded", "false");
+  if (inp) inp.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+function fillActivityOptions() {
+  const sel = $("#catSelect");
+  if (!sel || !taxonomy) return;
+  activityChoices = rankActivities(taxonomy.activities.filter((a) => a && a.it));
+  renderActivityDrop($("#activityInput")?.value || "");
 }
 
 // il pannello serve sia per creare sia per modificare: cambia solo il testo
@@ -3641,13 +3680,19 @@ async function openCreate() {
   const form = $("#createForm");
   // il modulo riparte davvero vuoto: niente testi, date o luoghi rimasti da prima
   form.reset();
+  const ad = $("#activityDrop");
+  if (ad) ad.hidden = true;
+  const aa = $("#activityArrow");
+  if (aa) aa.setAttribute("aria-expanded", "false");
   placeGeo = null;
   dayList = [];
   weekdaysList = [];
   fotoEvento = [];
   disegnaFotoEvento();
   impostaChip("vibePick", "");
+  const vv = $("#vibeValue"); if (vv) vv.value = "";
   impostaChip("comfortPick", "");
+  const cv = $("#comfortValue"); if (cv) cv.value = "";
   if (form.short) form.short.value = "";
   aggiornaShort();
   impostaPrezzo("gratis");
@@ -3844,6 +3889,206 @@ function giornoConOra(dateStr, oraScelta) {
   return d.getTime();
 }
 
+// ---------- v720: se i campi restano vuoti, li riempiamo con qualcosa di coerente ----------
+const VIBE_TXT = { calmo: "Calmo", sociale: "Sociale", vivace: "Vivace", avventura: "Avventuroso" };
+const VIBE_AGG = { calmo: "calma", sociale: "sociale", vivace: "vivace", avventura: "avventurosa" };
+const COMFORT_TXT = { comodo: "Facile", medio: "Medio", osa: "Impegnativo" };
+const PREZZO_TXT = { gratis: "Ingresso gratuito", pagamento: "Ingresso a pagamento", offerta: "Offerta libera", consumo: "Consumo obbligatorio", arci: "Richiede tessera ARCI" };
+const ATT_PREDEF = { sport: "Camminate in città", sociale: "Aperitivo", cinema: "Cinema", musica: "Musica dal vivo", serate: "Serata in un pub", giochi: "Serata giochi da tavolo", creativita: "Cucinare insieme", natura: "Escursioni", benessere: "Yoga e meditazione", lingue: "Scambio linguistico", tech: "Programmazione", animali: "Passeggiata con cani", volontariato: "Volontariato", viaggi: "Weekend fuori porta" };
+const ATT_ALIAS = {
+  alba: ["Escursione all'alba", "Falò e tramonti", "Osservare le stelle"],
+  etna: ["Volcano trekking", "Escursione all'alba", "Trekking", "Escursioni"],
+  vulcano: ["Volcano trekking", "Escursione all'alba"],
+  montagna: ["Trekking", "Escursioni", "Gita in montagna"],
+  mare: ["Gita al mare", "Mare e snorkeling", "Barca a vela"],
+  spiaggia: ["Pulizia di spiagge", "Gita al mare"],
+  cena: ["Cena fuori", "Cena tra sconosciuti"],
+  pranzo: ["Brunch", "Cena fuori"],
+  aperitivo: ["Aperitivo", "Afterwork"],
+  concerto: ["Concerto", "Musica dal vivo"],
+  musica: ["Musica dal vivo", "Concerto"],
+  cinema: ["Cinema", "Cinema all'aperto"],
+  festa: ["Festa a tema", "Festa in piazza", "Big party"],
+  ballo: ["Danza", "Salsa", "Bachata"],
+  corsa: ["Corsa", "Corsa al parco"],
+  bici: ["Ciclismo", "Tour in bici", "Mountain bike"],
+  bicicletta: ["Ciclismo", "Tour in bici"],
+  yoga: ["Yoga e meditazione", "Yoga all'aperto"],
+  lettura: ["Book club", "Fiera del libro"],
+  libro: ["Book club", "Fiera del libro"],
+  cucina: ["Cucinare insieme", "Corso di cucina"],
+  cucinare: ["Cucinare insieme"],
+  picnic: ["Picnic"],
+  trekking: ["Trekking", "Escursioni"],
+  arrampicata: ["Arrampicata", "Boulder", "Palestra di roccia"],
+  arrampicare: ["Arrampicata", "Boulder"],
+  gioco: ["Serata giochi da tavolo", "Giochi di carte"],
+  giochi: ["Serata giochi da tavolo", "Giochi di carte"],
+  calcio: ["Calcio", "Calcetto"],
+  pizza: ["Pizza in compagnia", "Pizza fatta in casa"],
+  vino: ["Vino e degustazione"],
+  birra: ["Birra artigianale"],
+  volontariato: ["Volontariato", "Pulizia di spiagge"],
+  cane: ["Passeggiata con cani", "Cani"],
+  cani: ["Passeggiata con cani", "Cani"],
+  animali: ["Passeggiata con cani", "Cani"],
+  viaggio: ["Viaggio di gruppo", "Weekend fuori porta"],
+  gita: ["Gita al mare", "Gita in montagna"],
+  stelle: ["Osservare le stelle", "Astronomia"],
+  camminata: ["Camminate in città", "Passeggiata consapevole"],
+  natura: ["Escursioni", "Trekking", "Falò e tramonti"],
+};
+
+function tagliaTesto(s, max) {
+  s = String(s || "").replace(/\s+/g, " ").trim();
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max - 1);
+  const sp = cut.lastIndexOf(" ");
+  return (sp > max * 0.6 ? cut.slice(0, sp) : cut).replace(/[.,;: ]+$/, "") + "…";
+}
+
+function quandoParole(ms) {
+  if (!Number.isFinite(ms)) return "";
+  try {
+    return new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
+  } catch { return ""; }
+}
+
+function doveFrase(place, online) {
+  if (online) return place && !/^online$/i.test(place) ? `online (${place})` : "online";
+  if (/^sicilia$/i.test(place)) return "in Sicilia";
+  return `a ${place}`;
+}
+
+function inferisciAttivita(testo, categoria) {
+  const att = (taxonomy && taxonomy.activities) || [];
+  if (!att.length) return null;
+  const tn = actNorm(testo);
+  const words = new Set(tn.split(" ").filter(Boolean));
+  const aliases = [];
+  for (const [k, list] of Object.entries(ATT_ALIAS)) if (words.has(k)) for (const nome of list) aliases.push(actNorm(nome));
+  let best = null, bestScore = 0;
+  for (const a of att) {
+    const nome = actNorm(a.it);
+    if (!nome) continue;
+    let score = 0;
+    const toks = nome.split(" ").filter((w) => w.length >= 4);
+    if (words.has(nome) || tn.includes(" " + nome + " ")) score += toks.length === 1 ? 16 : 24;
+    const hits = toks.filter((w) => words.has(w)).length;
+    if (toks.length >= 2 && hits === toks.length) score += 10;
+    score += hits * 6;
+    if (aliases.includes(nome)) score += 18;
+    if (categoria && a.cat === categoria) score += 6;
+    if (a.extra) score -= 20;
+    if (score > bestScore) { bestScore = score; best = a; }
+  }
+  if (best && bestScore >= 10) return best;
+  const lista = att.filter((a) => a.cat === categoria);
+  const pref = ATT_PREDEF[categoria] ? att.find((a) => a.cat === categoria && actNorm(a.it) === actNorm(ATT_PREDEF[categoria])) : null;
+  return pref || lista[0] || att[0] || null;
+}
+
+function inferisciVibe(testo, categoria) {
+  const wl = actNorm(testo).split(" ").filter(Boolean);
+  const ha = (...ks) => ks.some((k) => wl.some((w) => w === k || (k.length >= 4 && (w.startsWith(k) || w.includes(k)))));
+  if (ha("yoga", "medita", "respira", "spa", "terme", "sauna", "relax", "lettura", "leggere", "libro", "cinema", "film", "teatro", "museo", "mostra", "dipin", "disegn", "ceramica", "giardin", "orto", "picnic", "tramonto", "stelle", "astronomia", "birdwatching", "fotografia", "cucin", "pasticceria", "colazione", "pomeridiano", "tranquill", "calma", "silenzio", "benessere")) return "calmo";
+  if (ha("festa", "discoteca", "ballo", "ballare", "salsa", "bachata", "tango", "concerto", "live", "musica", "karaoke", "rave", "carnevale", "halloween", "capodanno", "compleanno", "party", "aperitivo", "afterwork", "birra", "cocktail", "streetfood", "street", "sagra", "stadio", "partita", "torneo", "gara", "competizione", "vivace")) return "vivace";
+  if (ha("arrampic", "trekking", "escursion", "cammino", "sentiero", "montagna", "etna", "vulcano", "alba", "avventura", "rafting", "kayak", "canoa", "surf", "vela", "barca", "immersione", "snorkeling", "speleologia", "grotta", "campeggio", "tenda", "viaggio", "roadtrip", "interrail", "ciclismo", "mountain", "bici", "parapendio", "bungee", "zipline", "orienteering", "snowboard", "gita", "natura")) return "avventura";
+  const base = { sport: "vivace", sociale: "sociale", cinema: "calmo", musica: "vivace", serate: "vivace", giochi: "sociale", creativita: "calmo", natura: "avventura", benessere: "calmo", lingue: "calmo", tech: "calmo", animali: "calmo", volontariato: "sociale", viaggi: "avventura" };
+  return base[categoria] || "sociale";
+}
+
+function inferisciComfort(testo, categoria) {
+  const wl = actNorm(testo).split(" ").filter(Boolean);
+  const ha = (...ks) => ks.some((k) => wl.some((w) => w === k || (k.length >= 4 && (w.startsWith(k) || w.includes(k)))));
+  if (ha("arrampic", "trekking", "escursion", "cammino", "alpinismo", "rafting", "speleologia", "grotta", "immersione", "snorkeling", "apnea", "surf", "windsurf", "kitesurf", "parapendio", "bungee", "paracadute", "zipline", "parkour", "crossfit", "trail", "maratona", "mountain", "downhill", "snowboard", "ciaspole", "equitazione", "cavallo", "campeggio", "volcano", "etna", "avventura", "marziali", "boxe", "kickboxing", "judo", "karate", "functional", "calisthenics", "kayak", "canoa", "vela")) return "osa";
+  if (ha("aperitivo", "cena", "brunch", "pizza", "colazione", "caffe", "picnic", "cinema", "film", "teatro", "museo", "mostra", "lettura", "libro", "bookclub", "yoga", "medita", "respira", "spa", "terme", "massaggi", "sauna", "bagno", "relax", "gioco", "giochi", "carte", "scacchi", "dama", "burraco", "concerto", "musica", "karaoke", "streetfood", "mercato", "sagra", "degustazione", "vino", "birra", "cocktail", "giardinaggio", "orto", "pittura", "disegno", "ceramica", "fotografia", "animali", "cane", "cani", "gatto", "gatti", "volontariato")) return "comodo";
+  const base = { sport: "medio", sociale: "comodo", cinema: "comodo", musica: "comodo", serate: "comodo", giochi: "comodo", creativita: "comodo", natura: "medio", benessere: "comodo", lingue: "comodo", tech: "medio", animali: "comodo", volontariato: "comodo", viaggi: "medio" };
+  return base[categoria] || "medio";
+}
+
+function autocompletaEvento(form, when) {
+  const online = Number($("#onlineValue")?.value) || 0;
+  let place = form.place.value.trim();
+  if (!place) {
+    place = online ? "Online" : (placeCity || person?.city || "Sicilia");
+    form.place.value = place;
+    if (!online && !placeCity) placeCity = person?.city || "";
+  }
+  let category = form.category.value || "sport";
+  let title = form.title.value.trim();
+  const activityIn = form.activity ? form.activity.value.trim() : "";
+  let activity = activityIn;
+  if (!activity) {
+    const scelta = inferisciAttivita([title, form.short?.value || "", form.description?.value || "", place].join(" "), category);
+    if (scelta && scelta.it) {
+      activity = scelta.it;
+      form.activity.value = activity;
+      if (scelta.cat && scelta.cat !== category) {
+        category = scelta.cat;
+        if (form.category) form.category.value = category;
+      }
+      fillActivityOptions();
+    }
+  }
+  if (!title) {
+    const dove = online ? "online" : (/^sicilia$/i.test(place) ? "in Sicilia" : `a ${place}`);
+    title = activity ? `${activity} ${dove}` : `${catName(category)} ${dove}`;
+    title = tagliaTesto(title, 80);
+    form.title.value = title;
+  }
+  const testo = [title, activity, form.short?.value || "", form.description?.value || "", place].join(" ");
+  let vibe = $("#vibeValue")?.value || "";
+  if (!vibe) {
+    vibe = inferisciVibe(testo, category);
+    const el = $("#vibeValue"); if (el) el.value = vibe;
+    scegliChip("vibePick", vibe);
+  }
+  let comfort = $("#comfortValue")?.value || "";
+  if (!comfort) {
+    comfort = inferisciComfort(testo, category);
+    const el = $("#comfortValue"); if (el) el.value = comfort;
+    scegliChip("comfortPick", comfort);
+  }
+  if (form.host && !form.host.value.trim()) form.host.value = person?.firstName || "FUORI";
+  if (!Number(form.capacity.value)) form.capacity.value = 12;
+  if (!when) return;
+  const prezzo = $("#priceValue")?.value || "gratis";
+  const priceTxt = PREZZO_TXT[prezzo] || PREZZO_TXT.gratis;
+  const vibeAgg = VIBE_AGG[vibe] || "sociale";
+  const comfortTxt = COMFORT_TXT[comfort] || "Medio";
+  const q = quandoParole(when);
+  const dove = doveFrase(place, online);
+  const actLower = (activity || catName(category)).toLowerCase();
+  if (form.short && !form.short.value.trim()) {
+    const tit = title.toLowerCase();
+    const ripete = tit.includes(actLower) || tit.includes(place.toLowerCase());
+    const s = ripete
+      ? `${title}. ${q ? `Ci vediamo ${q}. ` : ""}${priceTxt}. Livello ${comfortTxt.toLowerCase()}.`
+      : `${title}: ${actLower} ${dove}${q ? `, ${q}` : ""}. ${priceTxt}. Livello ${comfortTxt.toLowerCase()}.`;
+    form.short.value = tagliaTesto(s, 140);
+    aggiornaShort();
+  }
+  if (form.description && !form.description.value.trim()) {
+    const cap = Math.max(2, Math.min(500, Number(form.capacity.value) || 12));
+    const amin = Number($("#ageMin")?.value) || 18, amax = Number($("#ageMax")?.value) || 90;
+    let eta = "";
+    if (amin > 18 && amax < 90) eta = ` Età: ${amin}-${amax} anni.`;
+    else if (amin > 18) eta = ` Età: dai ${amin} anni in su.`;
+    else if (amax < 90) eta = ` Età: fino a ${amax} anni.`;
+    const accesso = form.access?.value === "invite" ? "Evento privato: solo su invito, indirizzo nascosto." : "Possono partecipare solo persone verificate.";
+    const approv = form.approval?.value === "1" ? " L'organizzatore approva le richieste." : "";
+    const host = form.host.value.trim() || person?.firstName || "un membro FUORI";
+    const righe = [
+      `Facciamo ${actLower}? Ci ritroviamo per "${title}" ${dove}${q ? `, ${q}` : ""}.`,
+      `In programma: ${actLower}. Atmosfera ${vibeAgg}, livello ${comfortTxt.toLowerCase()}.`,
+      `${priceTxt}. ${accesso}`,
+      `Posti disponibili: ${cap}.${eta} Organizza ${host}.${approv}`,
+    ];
+    form.description.value = tagliaTesto(righe.join(" "), 500);
+  }
+}
+
 async function submitCreate(e) {
   e.preventDefault();
   const form = $("#createForm");
@@ -3852,6 +4097,7 @@ async function submitCreate(e) {
   err.hidden = true;
   const editId = editingId;
   const when = new Date(form.when.value).getTime();
+  if (!editId) autocompletaEvento(form, Number.isFinite(when) ? when : null);
   if (!Number.isFinite(when) || (!editId && when < Date.now() - 60000)) {
     err.textContent = t("create.errDate");
     err.hidden = false;
@@ -4022,6 +4268,48 @@ async function submitCreate(e) {
   if (!inp) return;
   inp.addEventListener("input", aggiornaShort);
   aggiornaShort();
+})();
+
+// la tendina compatta delle attività: si apre col triangolo, con un tocco o scrivendo
+(() => {
+  const inp = $("#activityInput"), drop = $("#activityDrop"), arrow = $("#activityArrow");
+  if (!inp || !drop) return;
+  const chiudi = () => {
+    drop.hidden = true;
+    if (arrow) arrow.setAttribute("aria-expanded", "false");
+  };
+  const apri = () => {
+    if (!activityChoices.length) fillActivityOptions();
+    renderActivityDrop(inp.value);
+    drop.hidden = false;
+    if (arrow) arrow.setAttribute("aria-expanded", "true");
+  };
+  inp.addEventListener("focus", apri);
+  inp.addEventListener("click", apri);
+  inp.addEventListener("input", () => { apri(); renderActivityDrop(inp.value); });
+  inp.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { chiudi(); inp.blur(); }
+    else if (e.key === "Enter" && !drop.hidden) {
+      const first = drop.querySelector(".act-opt");
+      if (first) { e.preventDefault(); scegliAttivita(first.dataset.act, first.dataset.cat); }
+    }
+  });
+  if (arrow) {
+    arrow.addEventListener("mousedown", (e) => e.preventDefault());
+    arrow.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (drop.hidden) apri(); else chiudi();
+    });
+  }
+  drop.addEventListener("mousedown", (e) => {
+    e.preventDefault();
+    const b = e.target.closest("[data-act]");
+    if (b) scegliAttivita(b.dataset.act, b.dataset.cat);
+  });
+  document.addEventListener("click", (e) => {
+    if (!drop.hidden && !e.target.closest("#activityPick")) chiudi();
+  });
 })();
 /* ---------- registrazione ---------- */
 let regCityAuto = "";
@@ -16468,5 +16756,7 @@ const T710 = {
   "Puoi mettere al massimo 9 foto nel profilo.": ["You can add up to 9 photos to your profile.","Puedes poner como máximo 9 fotos en tu perfil.","Pode colocar no máximo 9 fotos no seu perfil."],
   "Prima metti la foto principale del profilo.": ["First add your main profile photo.","Primero pon la foto principal de tu perfil.","Primeiro coloque a foto principal do seu perfil."],
   "Foto non trovata.": ["Photo not found.","Foto no encontrada.","Foto não encontrada."],
+  "Mostra tutte le attività": ["Show all activities","Mostrar todas las actividades","Mostrar todas as atividades"],
+  "Nessun risultato: scrivilo tu.": ["No results: type it yourself.","Sin resultados: escríbelo tú.","Sem resultados: escreva você mesmo."],
 };
 if (typeof T702 === "object" && T702) Object.assign(T702, T710);

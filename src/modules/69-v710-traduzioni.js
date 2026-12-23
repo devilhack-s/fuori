@@ -1171,5 +1171,7 @@ const T710 = {
   "Puoi mettere al massimo 9 foto nel profilo.": ["You can add up to 9 photos to your profile.","Puedes poner como máximo 9 fotos en tu perfil.","Pode colocar no máximo 9 fotos no seu perfil."],
   "Prima metti la foto principale del profilo.": ["First add your main profile photo.","Primero pon la foto principal de tu perfil.","Primeiro coloque a foto principal do seu perfil."],
   "Foto non trovata.": ["Photo not found.","Foto no encontrada.","Foto não encontrada."],
+  "Mostra tutte le attività": ["Show all activities","Mostrar todas las actividades","Mostrar todas as atividades"],
+  "Nessun risultato: scrivilo tu.": ["No results: type it yourself.","Sin resultados: escríbelo tú.","Sem resultados: escreva você mesmo."],
 };
 if (typeof T702 === "object" && T702) Object.assign(T702, T710);

@@ -3275,3 +3275,18 @@ body.has-sheet{overflow:hidden!important;overscroll-behavior:none}
 .mchat-head>div{flex:1;min-width:0;overflow:hidden}
 .mchat-head b,.mchat-head span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mchat-prof{white-space:nowrap}
+
+/* ================= v720: tendina compatta di tutte le attività ================= */
+.act-field{position:relative}
+.act-pick{position:relative}
+.act-field input{padding-right:44px}
+.act-arrow{position:absolute;top:50%;right:6px;transform:translateY(-50%);width:32px;height:32px;padding:0;border:0;border-radius:9px;background:transparent;color:var(--dim);font-size:17px;line-height:1;display:grid;place-items:center;cursor:pointer}
+.act-arrow:active{background:#1d1d1d;color:var(--lime)}
+.act-drop{position:absolute;right:0;top:calc(100% + 5px);z-index:30;width:330px;max-width:calc(100vw - 36px);max-height:228px;overflow-y:auto;-webkit-overflow-scrolling:touch;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:7px;background:#101010;border:1px solid #2d2f26;border-radius:13px;box-shadow:0 14px 34px rgba(0,0,0,.62)}
+.act-drop[hidden]{display:none}
+.act-grp{grid-column:1/-1;margin:7px 2px 3px;font-size:9.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#9aa07e}
+.act-grp:first-child{margin-top:1px}
+.act-opt{display:block;width:100%;text-align:left;padding:7px 8px;border:1px solid #24261d;border-radius:9px;background:#141510;color:#e7eadf;font:inherit;font-size:11.5px;font-weight:600;line-height:1.2;overflow-wrap:anywhere;cursor:pointer}
+.act-opt.on{border-color:var(--lime);background:rgba(215,255,62,.1);color:#eaff9a}
+.act-opt:active{background:#22261a}
+.act-none{grid-column:1/-1;margin:8px 4px 5px;font-size:12px;color:var(--dim)}

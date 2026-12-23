@@ -22,14 +22,14 @@
 <meta name="twitter:image:alt" content="FUORI — eventi in Sicilia">
 <meta name="theme-color" content="#060606">
 <meta name="color-scheme" content="dark">
-<link rel="manifest" href="/manifest.webmanifest?v=719">
+<link rel="manifest" href="/manifest.webmanifest?v=721">
 <link rel="icon" href="/icons/fuori-favicon-32.png" sizes="32x32">
 <link rel="icon" href="/icons/fuori-favicon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="/icons/fuori-app-180.png">
 <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
-<script src="/boot.js?v=719"></script>
-<link rel="stylesheet" href="/styles.css?v=719">
-<link rel="preload" as="script" href="/app.min.js?v=719">
+<script src="/boot.js?v=721"></script>
+<link rel="stylesheet" href="/styles.css?v=721">
+<link rel="preload" as="script" href="/app.min.js?v=721">
 </head>
 <body>
 
@@ -548,11 +548,14 @@
       </div>
       <div class="row">
         <label class="field"><span data-i="create.cat"></span><select name="category" id="catSelect"></select></label>
-        <label class="field"><span data-i="create.activity"></span>
-          <input name="activity" id="activityInput" list="activityList" maxlength="40" autocomplete="off" data-ph="create.activityPh">
-          <datalist id="activityList"></datalist>
+        <div class="field act-field"><span data-i="create.activity"></span>
+          <div class="act-pick" id="activityPick">
+            <input name="activity" id="activityInput" maxlength="40" autocomplete="off" data-ph="create.activityPh">
+            <button type="button" class="act-arrow" id="activityArrow" aria-label="Mostra tutte le attività" aria-expanded="false">▾</button>
+            <div class="act-drop" id="activityDrop" hidden></div>
+          </div>
           <span class="hint" data-i="create.activityHint"></span>
-        </label>
+        </div>
       </div>
       <label class="field"><span data-i="create.when"></span><input name="when" type="datetime-local" required></label>
       <div class="rep-box">
@@ -1762,6 +1765,6 @@
 </div>
 
 <div class="toast" id="toast" hidden></div>
-<script src="/app.min.js?v=719" defer></script>
+<script src="/app.min.js?v=721" defer></script>
 </body>
 </html>
