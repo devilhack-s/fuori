@@ -693,7 +693,9 @@ function setView(name, push) {
   if (home) home.hidden = name !== "home";
   if (feed) feed.hidden = name !== "feed";
   paintNav();
-  if (push) assicuraSegnale();
+  if (push && !(view === name && storiaPila.length && storiaPila[storiaPila.length - 1].fuori === "view" && storiaPila[storiaPila.length - 1].v === name)) {
+    spingiStato({ fuori: "view", v: name, stack: [] });
+  }
   window.scrollTo(0, 0);
   try {
     sendView(name);
@@ -730,24 +732,36 @@ function viewOpened() {
 }
 
 function wireBack() {
-  // il gesto "indietro" del telefono chiude UNA finestra alla volta: prima l'ultima aperta,
-  // poi quella sotto, e solo alla fine si esce
-  window.addEventListener("popstate", () => {
+  // v705: "indietro" riporta esattamente di una schermata. Ogni pannello aperto
+  // ha la sua voce nella storia: si chiude solo quello in cima.
+  window.addEventListener("popstate", (ev) => {
     if (ignoraIndietro > 0) {
       ignoraIndietro--;
-      // ho tolto io il segnale chiudendo col dito: se sotto c'è ancora roba, lo rimetto
-      if (strati.length || view !== "home") assicuraSegnale();
       return;
     }
-    segnaleStoria = false;
-    if (strati.length) {
-      hide(strati[strati.length - 1], true);
-      // sotto c'è ancora qualcosa (o sei in Community): il prossimo indietro deve
-      // chiudere un solo livello alla volta, non uscire dall'app
-      if (strati.length || view !== "home") assicuraSegnale();
+    const st = ev.state || {};
+    // riallinea la pila delle voci nostre a dove siamo tornati
+    if (st.fuori) {
+      let trovata = -1;
+      for (let k = storiaPila.length - 1; k >= 0; k--) {
+        const x = storiaPila[k];
+        if (x.fuori === st.fuori && x.id === st.id && x.v === st.v) { trovata = k; break; }
+      }
+      storiaPila.length = trovata >= 0 ? trovata + 1 : 0;
+    } else {
+      storiaPila.length = 0;
+    }
+    if (st.fuori === "sheet" && Array.isArray(st.stack)) {
+      const tenere = new Set(st.stack);
+      for (let k = strati.length - 1; k >= 0; k--) {
+        if (!tenere.has(strati[k])) hide(strati[k], true);
+      }
       return;
     }
-    if (view !== "home") { setView("home", false); return; }
+    // qui non ci sono pannelli: chiudi quelli rimasti e torna alla vista giusta
+    for (let k = strati.length - 1; k >= 0; k--) hide(strati[k], true);
+    const v = st.fuori === "view" && st.v === "feed" ? "feed" : "home";
+    if (view !== v) setView(v, false);
   });
   // toccare lo spazio vuoto attorno a una scheda la chiude
   document.querySelectorAll(".sheet").forEach((sh) => {

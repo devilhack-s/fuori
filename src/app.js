@@ -5,7 +5,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "704";
+const VERSION = "707";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -482,14 +482,20 @@ function scordaPannello(id) {
   if (statoUI.s.length !== prima) salvaStato();
 }
 
-// lascio un segnale nella storia solo se c'è qualcosa da chiudere
+// v705: una schermata = una voce nella storia. "Indietro" toglie sempre e solo
+// quella in cima: prima una sola voce copriva tutto e si tornava alla home.
+let storiaPila = [];
+function spingiStato(st) {
+  try { history.pushState(st, ""); } catch {}
+  storiaPila.push(st);
+  segnaleStoria = true;
+}
 function assicuraSegnale() {
-  if (segnaleStoria) return;
+  // resta per compatibilità: ora ogni show/vista spinge il suo stato
   if (!strati.length && view === "home") return;
-  try {
-    history.pushState({ fuori: "pannello" }, "");
-    segnaleStoria = true;
-  } catch {}
+  if (storiaPila.length) return;
+  const id = strati[strati.length - 1] || view;
+  spingiStato({ fuori: strati.length ? "sheet" : "view", id, v: view, stack: strati.slice() });
 }
 
 function show(id) {
@@ -505,10 +511,12 @@ function show(id) {
   tuneFields(el);
   sendView(id);
   openSheets.add(id);
-  if (!gia) strati = strati.filter((x) => x !== id).concat(id);
+  if (!gia) {
+    strati = strati.filter((x) => x !== id).concat(id);
+    spingiStato({ fuori: "sheet", id, stack: strati.slice() });
+  }
   document.body.style.overflow = "hidden";
   document.body.classList.add("has-sheet");
-  assicuraSegnale();
   // v639: la mascotte si affaccia sul pannello appena aperto e dice cosa si fa
   mascotteSegui();
   mfHint(id);
@@ -522,17 +530,22 @@ function hide(id, daIndietro) {
   }
   const el = document.getElementById(id);
   if (el) el.hidden = true;
+  const eraInCima = strati.length > 0 && strati[strati.length - 1] === id;
   openSheets.delete(id);
   strati = strati.filter((x) => x !== id);
   scordaPannello(id);
   // v639: chiuso il pannello torna al suo posto (o su quello sotto)
   mascotteSegui();
-  // chiuso col dito l'ultimo pannello: tolgo anche il segnale, così la storia resta pulita
-  if (!strati.length && segnaleStoria && !daIndietro) {
-    segnaleStoria = false;
-    ignoraIndietro++;
-    try { history.back(); } catch { ignoraIndietro--; }
+  // chiuso col dito: tolgo dalla storia solo la voce di QUESTA schermata
+  if (eraInCima && !daIndietro) {
+    const st = storiaPila[storiaPila.length - 1];
+    if (st && st.fuori === "sheet" && st.id === id) {
+      storiaPila.pop();
+      ignoraIndietro++;
+      try { history.back(); } catch { ignoraIndietro--; }
+    }
   }
+  if (!strati.length && view === "home") segnaleStoria = false;
   if (!openSheets.size) {
     document.body.style.overflow = "";
     document.body.classList.remove("has-sheet");
@@ -4251,6 +4264,7 @@ function openProfile() {
   set("#profileDone", person.done);
   set("#profileAge", person.age);
   $("#profileSex").value = person.sex || "n";
+  const pz = $("#profileZodiac"); if (pz) pz.value = person.zodiac || "";
   const img = $("#profilePhoto");
   if (person.photo) { img.src = person.photo; img.style.display = "block"; } else { img.removeAttribute("src"); img.style.display = "none"; }
   renderProfileBadges();
@@ -4271,6 +4285,7 @@ async function saveProfile() {
     done: $("#profileDone").value.trim(),
     age: Number($("#profileAge").value) || null,
     sex: $("#profileSex").value,
+    zodiac: ($("#profileZodiac") && $("#profileZodiac").value) || "",
     device,
   };
   try {
@@ -9742,7 +9757,7 @@ function bind() {
   const matchB = $("#matchBtn");
   if (matchB) matchB.onclick = () => { if (typeof meetOpen === "function") meetOpen(); else openFav(); };
   const favProf = $("#favFromProfile");
-  if (favProf) favProf.onclick = () => { hide("profile"); openFav(); };
+  if (favProf) favProf.onclick = () => { openFav(); };
   wireNav();
   $("#moreBtn").onclick = () => loadEvents(false);
   const pickLang = (e) => {
@@ -9895,9 +9910,9 @@ function bind() {
   $("#toRegister").onclick = () => { hide("login"); openRegister(); };
   $("#toLogin").onclick = () => { hide("register"); openLogin($("#regForm").email.value); };
   $("#logoutBtn").onclick = logout;
-  $("#interestsBtn").onclick = () => { hide("profile"); openInterests(); };
-  if ($("#permsBtn")) $("#permsBtn").onclick = () => { hide("profile"); openPerms(); };
-  if ($("#verifyBtn")) $("#verifyBtn").onclick = () => { hide("profile"); openVerify(); };
+  $("#interestsBtn").onclick = () => { openInterests(); };
+  if ($("#permsBtn")) $("#permsBtn").onclick = () => { openPerms(); };
+  if ($("#verifyBtn")) $("#verifyBtn").onclick = () => { openVerify(); };
   if ($("#vOpen")) $("#vOpen").onclick = () => vStart();
   if ($("#vDone")) $("#vDone").onclick = () => vSend();
   if ($("#vPick"))
@@ -9906,7 +9921,7 @@ function bind() {
       e.target.value = "";
       if (f) vFromFile(f);
     };
-  if ($("#statsBtn")) $("#statsBtn").onclick = () => { hide("profile"); openStats(); };
+  if ($("#statsBtn")) $("#statsBtn").onclick = () => { openStats(); };
   // il tasto "aggiorna" rifaceva tutto il pannello a ogni tocco, senza dire
   // niente: si toccava tre volte perché sembrava non rispondere
   const ric = $("#statsRefresh");
@@ -11317,7 +11332,9 @@ function setView(name, push) {
   if (home) home.hidden = name !== "home";
   if (feed) feed.hidden = name !== "feed";
   paintNav();
-  if (push) assicuraSegnale();
+  if (push && !(view === name && storiaPila.length && storiaPila[storiaPila.length - 1].fuori === "view" && storiaPila[storiaPila.length - 1].v === name)) {
+    spingiStato({ fuori: "view", v: name, stack: [] });
+  }
   window.scrollTo(0, 0);
   try {
     sendView(name);
@@ -11354,24 +11371,36 @@ function viewOpened() {
 }
 
 function wireBack() {
-  // il gesto "indietro" del telefono chiude UNA finestra alla volta: prima l'ultima aperta,
-  // poi quella sotto, e solo alla fine si esce
-  window.addEventListener("popstate", () => {
+  // v705: "indietro" riporta esattamente di una schermata. Ogni pannello aperto
+  // ha la sua voce nella storia: si chiude solo quello in cima.
+  window.addEventListener("popstate", (ev) => {
     if (ignoraIndietro > 0) {
       ignoraIndietro--;
-      // ho tolto io il segnale chiudendo col dito: se sotto c'è ancora roba, lo rimetto
-      if (strati.length || view !== "home") assicuraSegnale();
       return;
     }
-    segnaleStoria = false;
-    if (strati.length) {
-      hide(strati[strati.length - 1], true);
-      // sotto c'è ancora qualcosa (o sei in Community): il prossimo indietro deve
-      // chiudere un solo livello alla volta, non uscire dall'app
-      if (strati.length || view !== "home") assicuraSegnale();
+    const st = ev.state || {};
+    // riallinea la pila delle voci nostre a dove siamo tornati
+    if (st.fuori) {
+      let trovata = -1;
+      for (let k = storiaPila.length - 1; k >= 0; k--) {
+        const x = storiaPila[k];
+        if (x.fuori === st.fuori && x.id === st.id && x.v === st.v) { trovata = k; break; }
+      }
+      storiaPila.length = trovata >= 0 ? trovata + 1 : 0;
+    } else {
+      storiaPila.length = 0;
+    }
+    if (st.fuori === "sheet" && Array.isArray(st.stack)) {
+      const tenere = new Set(st.stack);
+      for (let k = strati.length - 1; k >= 0; k--) {
+        if (!tenere.has(strati[k])) hide(strati[k], true);
+      }
       return;
     }
-    if (view !== "home") { setView("home", false); return; }
+    // qui non ci sono pannelli: chiudi quelli rimasti e torna alla vista giusta
+    for (let k = strati.length - 1; k >= 0; k--) hide(strati[k], true);
+    const v = st.fuori === "view" && st.v === "feed" ? "feed" : "home";
+    if (view !== v) setView(v, false);
   });
   // toccare lo spazio vuoto attorno a una scheda la chiude
   document.querySelectorAll(".sheet").forEach((sh) => {
@@ -12167,7 +12196,7 @@ function mascotteRispondi(si) {
     return;
   }
   if (mascotViciniStato === "no") {
-    toast("Qui non c'è ancora niente in programma. Puoi crearlo tu.");
+    toast(mascotScegliFrase("vuoto"));
   } else {
     toast("Guarda la lista: gli eventi della zona sono lì.");
   }
@@ -12226,18 +12255,51 @@ async function mascotteCerca() {
   }
 }
 
+// v705: frasi brevi e chiare, mai due volte di fila neanche riaprendo l'app
+const MASCOT_GIRO = {
+  uno: [
+    "C'è un evento qui vicino. Vuoi vederlo?",
+    "Ho trovato un evento qui vicino. Lo apriamo?",
+    "Un evento qui vicino: ti va di dare un'occhiata?",
+  ],
+  molti: [
+    "Ci sono {n} eventi qui vicino. Vuoi vederli?",
+    "Ho trovato {n} eventi qui vicino. Te li mostro?",
+    "{n} eventi qui vicino: dai un'occhiata?",
+  ],
+  filtro: [
+    "Con questo filtro non esce niente. Toglielo e guarda tutta la zona.",
+    "Il filtro che hai acceso nasconde tutto. Prova a toglierlo.",
+  ],
+  vuoto: [
+    "Qui non ci sono eventi, per ora. Vuoi crearne uno tu?",
+    "Nessun evento qui intorno adesso. Ti va di crearne uno?",
+    "Ancora niente in programma qui. Lo creiamo insieme?",
+  ],
+  pos: [
+    "Non so dove sei: attiva la posizione e ti dico cosa c'è intorno.",
+    "Accendi la posizione e ti dico cosa c'è qui vicino.",
+    "Mi serve la tua posizione per dirti cosa c'è qui intorno.",
+  ],
+};
+
+function mascotScegliFrase(tipo) {
+  const lista = MASCOT_GIRO[tipo] || [""];
+  let ultima = "";
+  try { ultima = localStorage.getItem("fuori.mascotUltima") || ""; } catch {}
+  const scelte = lista.filter((x) => x !== ultima);
+  const frase = scelte[Math.floor(Math.random() * scelte.length)] || lista[0];
+  try { localStorage.setItem("fuori.mascotUltima", frase); } catch {}
+  return frase;
+}
+
 function mascotteFrase(n) {
   // "?" vuol dire che non lo so: non invento, dico che mi serve la posizione
-  if (n === null) return "Non so dove sei: attiva la posizione e ti dico cosa c'è intorno.";
-  if (n > 0) {
-    // "vicino" solo se c'è davvero un raggio: senza filtro la zona è tutta quella che vedi
-    const dove = "qui vicino";
-    return n === 1 ? `C'è un evento ${dove}. Vuoi vederlo?` : `Ci sono ${n} eventi ${dove}. Vuoi vederli?`;
-  }
+  if (n === null) return mascotScegliFrase("pos");
+  if (n > 0) return mascotScegliFrase(n === 1 ? "uno" : "molti").replace("{n}", String(n));
   // con un filtro acceso il vuoto può essere del filtro, non della zona
-  if (cat || actFilter) return "Con questo filtro non c'è niente. Toglilo e guarda tutta la zona.";
-  // qui non c'è davvero nulla: una frase, non un tema
-  return "Qui non c'è ancora niente in programma. Vuoi crearlo tu?";
+  if (cat || actFilter) return mascotScegliFrase("filtro");
+  return mascotScegliFrase("vuoto");
 }
 
 async function mascotteAvvia() {
@@ -12287,30 +12349,28 @@ const MF_IDLE_PIENO = [
 ];
 
 const MF_IDLE_VUOTO = [
-  "Nella zona che guardi non c'è ancora niente. Ne crei uno tu?",
-  "Con questo raggio non c'è niente in programma. Un caffè, una camminata?",
-  "Nessun evento qui per ora. Ti va di inventarne uno?",
+  "Qui non ci sono eventi, per ora. Ne vuoi creare uno tu?",
+  "Nessun evento qui intorno adesso. Ti va di inventarne uno?",
+  "Ancora niente in programma qui. Possiamo rimediare: crealo tu.",
 ];
 
 const MF_IDLE_NOTO = [
   "Non so dove sei. Attiva la posizione e ti dico cosa c'è.",
   "Mi serve la tua posizione per dirti cosa c'è qui intorno.",
+  "Accendi la posizione: così ti dico cosa c'è qui vicino.",
 ];
 
-let mfIdleSacco = { fonte: null, idx: [] };
+let mfIdleUltima = "";
+try { mfIdleUltima = localStorage.getItem("fuori.mascotIdleUltima") || ""; } catch {}
 
 function mfIdleFrase(stato) {
   const fonte = stato === "si" ? MF_IDLE_PIENO : stato === "no" ? MF_IDLE_VUOTO : MF_IDLE_NOTO;
-  if (mfIdleSacco.fonte !== fonte) mfIdleSacco = { fonte, idx: [] };
-  if (!mfIdleSacco.idx.length) {
-    const idx = fonte.map((_, i) => i);
-    for (let i = idx.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [idx[i], idx[j]] = [idx[j], idx[i]];
-    }
-    mfIdleSacco.idx = idx;
-  }
-  return fonte[mfIdleSacco.idx.pop()] || "";
+  // v705: mai la stessa frase due volte di fila, neanche chiudendo e riaprendo l'app
+  const scelte = fonte.filter((x) => x !== mfIdleUltima);
+  const frase = scelte[Math.floor(Math.random() * scelte.length)] || fonte[0];
+  mfIdleUltima = frase;
+  try { localStorage.setItem("fuori.mascotIdleUltima", frase); } catch {}
+  return frase;
 }
 
 // riguarda la mappa solo se l'ultimo controllo è vecchio: niente richieste a raffica
@@ -13120,7 +13180,43 @@ const meet = {
   loaded: false,
   chat: { target: "", timer: null, last: 0, person: null },
   corrente: null,
+  fotoIdx: 0,
+  scartati: 0,
+  chats: null,
 };
+
+// i segni zodiacali: si mostrano accanto all'età, come su un profilo vero
+const MEET_SEGNI = {
+  ariete: "Ariete ♈", toro: "Toro ♉", gemelli: "Gemelli ♊", cancro: "Cancro ♋",
+  leone: "Leone ♌", vergine: "Vergine ♍", bilancia: "Bilancia ♎", scorpione: "Scorpione ♏",
+  sagittario: "Sagittario ♐", capricorno: "Capricorno ♑", acquario: "Acquario ♒", pesci: "Pesci ♓",
+};
+
+// tutte le foto di una persona: prima quella del profilo, poi quelle della community
+function meetFotoList(p) {
+  const out = [];
+  if (p && p.photo) out.push(p.photo);
+  for (const u of (p && p.photos) || []) if (u && !out.includes(u)) out.push(u);
+  return out;
+}
+
+// cambia foto nella card: -1 indietro, +1 avanti
+function meetFoto(d) {
+  const p = meet.corrente;
+  if (!p) return;
+  const foto = meetFotoList(p);
+  if (foto.length < 2) return;
+  const n = Math.min(foto.length - 1, Math.max(0, (meet.fotoIdx || 0) + d));
+  if (n === meet.fotoIdx) return;
+  meet.fotoIdx = n;
+  const box = $("#mcFotos");
+  if (box) box.querySelectorAll(".mc-foto").forEach((img, k) => img.classList.toggle("on", k === n));
+  document.querySelectorAll("#meetCard .mc-dots i").forEach((dot, k) => dot.classList.toggle("on", k === n));
+  const zl = document.querySelector("#meetCard .mc-zl");
+  const zr = document.querySelector("#meetCard .mc-zr");
+  if (zl) zl.classList.toggle("off", n <= 0);
+  if (zr) zr.classList.toggle("off", n >= foto.length - 1);
+}
 
 function meetSave() {
   try {
@@ -13187,6 +13283,8 @@ async function meetLoad() {
     meet.match = Number(d.match) || 0;
     meet.interessati = Number(d.interessati) || 0;
     meet.scelto = 0;
+    meet.fotoIdx = 0;
+    meet.scartati = Number(d.scartati) || 0;
     meet.loaded = true;
     meetChipsInteressi();
     meetPaintKm();
@@ -13197,6 +13295,10 @@ async function meetLoad() {
     if (entry) { entry.textContent = String(meet.match); entry.hidden = !meet.match; }
     const tb = $("#matchTabBadge");
     if (tb) { tb.textContent = String(meet.match); tb.hidden = !meet.match; }
+    const sn = $("#meetScartatiN");
+    if (sn) sn.textContent = String(meet.scartati || 0);
+    const cn = $("#meetChatN");
+    if (cn) cn.textContent = String((meet.chats && meet.chats.length) || meet.match || 0);
     meetPaintCard();
     const cta = $("#meetChatsBtn");
     if (pos && !localStorage.getItem("fuori.meetLocated")) {
@@ -13218,7 +13320,7 @@ function meetEmpty(testo) {
   if (!box) return;
   box.hidden = false;
   box.innerHTML = `<div class="meet-empty-ico">💛</div><b>${esc(testo)}</b>
-    <span>Allarga la zona o togli un interesse: c'è sempre qualcuno che aspetta un ciao.</span>
+    <span>Allarga la zona o togli un interesse: c'è sempre qualcuno che aspetta un ciao. Oppure tocca Ricomincia per rivedere chi hai lasciato passare.</span>
     <button class="btn primary sm" type="button" id="meetReload">Riprova</button>`;
   const b = $("#meetReload");
   if (b) b.onclick = () => {
@@ -13242,43 +13344,70 @@ function meetPaintCard() {
   }
   meet.corrente = p;
   if (az) az.hidden = false;
-  const foto = p.photo
-    ? `<img class="mc-foto" src="${esc(p.photo)}" alt="${esc(p.name)}" loading="eager" decoding="async">`
-    : `<div class="mc-foto mc-noimg"><span>${esc((p.name || "?").slice(0, 1).toUpperCase())}</span></div>`;
+  const foto = meetFotoList(p);
+  if (meet.fotoIdx >= foto.length) meet.fotoIdx = 0;
+  const idx = meet.fotoIdx || 0;
+  const imgs = foto.length
+    ? foto.map((u, k) => `<img class="mc-foto${k === idx ? " on" : ""}" src="${esc(u)}" alt="${esc(p.name || "Persona")}" loading="${k === 0 ? "eager" : "lazy"}" decoding="async">`).join("")
+    : `<div class="mc-foto mc-noimg on"><span>${esc((p.name || "?").slice(0, 1).toUpperCase())}</span></div>`;
+  const dots = foto.length > 1
+    ? `<div class="mc-dots" aria-hidden="true">${foto.map((_, k) => `<i class="${k === idx ? "on" : ""}"></i>`).join("")}</div>`
+    : "";
   const comuni = (p.shared || []).length
     ? `<div class="mc-shared"><span>In comune</span>${p.shared.map((x) => `<b>${esc(x)}</b>`).join("")}</div>`
     : `<p class="mc-noshared">Nessun interesse in comune: a volte basta un ciao.</p>`;
   deck.innerHTML = `<article class="meet-card" id="meetCard">
-    ${foto}
+    <div class="mc-fotos" id="mcFotos">${imgs}</div>
+    ${dots}
+    <button class="mc-zone mc-zl${idx <= 0 ? " off" : ""}" type="button" data-zona="prev" aria-label="Foto precedente"></button>
+    <button class="mc-zone mc-zc" type="button" data-zona="apri" aria-label="Apri il profilo di ${esc(p.name || "questa persona")}"></button>
+    <button class="mc-zone mc-zr${idx >= foto.length - 1 ? " off" : ""}" type="button" data-zona="next" aria-label="Foto successiva"></button>
     <div class="mc-veil"></div>
     ${p.verified ? `<span class="mc-ver" title="Viso verificato">✓</span>` : ""}
     <div class="mc-info">
       <h3>${esc(p.name)}${p.age ? `, ${p.age}` : ""}</h3>
-      <p class="mc-dove">📍 ${esc(meetDove(p) || "Zona Catania")}</p>
+      <p class="mc-dove">📍 ${esc(meetDove(p) || "Zona Catania")}${p.zodiac ? ` · ${esc(MEET_SEGNI[p.zodiac] || p.zodiac)}` : ""}</p>
       ${p.bio ? `<p class="mc-bio">${esc(p.bio)}</p>` : ""}
       ${comuni}
       ${(p.interests || []).length ? `<p class="mc-int">Gli piace: ${esc(p.interests.slice(0, 5).join(" · "))}</p>` : ""}
+      <p class="mc-tap">Tocca al centro per vedere tutto · ai lati per le altre foto</p>
     </div>
   </article>`;
-  // trascina la card: a sinistra passi, a destra dici ciao
+  // trascina la card: a sinistra passi, a destra dici ciao.
+  // Un tocco senza spostamento: lato sinistro = foto prima, lato destro = foto dopo, centro = profilo.
   const card = $("#meetCard");
   if (card) {
-    let x0 = null;
-    card.addEventListener("pointerdown", (e) => { x0 = e.clientX; card.classList.add("dragging"); });
+    let x0 = null, y0 = null;
+    card.addEventListener("pointerdown", (e) => { x0 = e.clientX; y0 = e.clientY; card.classList.add("dragging"); });
     card.addEventListener("pointerup", (e) => {
       card.classList.remove("dragging");
       if (x0 === null) return;
       const dx = e.clientX - x0;
-      x0 = null;
-      if (dx > 70) meetLike();
-      else if (dx < -70) meetPass();
+      const dy = Math.abs(e.clientY - (y0 === null ? e.clientY : y0));
+      const zona = e.target.closest && e.target.closest("[data-zona]");
+      x0 = null; y0 = null;
+      if (dy < 90 && dx > 70) { card.dataset.drag = "1"; meetLike(); return; }
+      if (dy < 90 && dx < -70) { card.dataset.drag = "1"; meetPass(); return; }
+      // tocco senza spostamento: se è su una zona la gestisce il click qui sotto
+      void zona;
     });
-    card.addEventListener("pointercancel", () => { x0 = null; card.classList.remove("dragging"); });
+    card.addEventListener("pointercancel", () => { x0 = null; y0 = null; card.classList.remove("dragging"); });
+    // un tocco secco: lato sinistro = foto prima, lato destro = foto dopo, centro = profilo
+    card.addEventListener("click", (e) => {
+      if (card.dataset.drag === "1") { card.dataset.drag = ""; return; }
+      const zona = e.target.closest && e.target.closest("[data-zona]");
+      if (!zona) return;
+      const z = zona.dataset.zona;
+      if (z === "prev") meetFoto(-1);
+      else if (z === "next") meetFoto(1);
+      else if (z === "apri") apriMeetPerson(p);
+    });
   }
 }
 
 function meetNext() {
   meet.scelto++;
+  meet.fotoIdx = 0;
   meetPaintCard();
 }
 
@@ -13310,6 +13439,9 @@ async function meetPass() {
   try {
     await api("/meet/pass", { method: "POST", body: JSON.stringify({ device, target: p.id }) });
   } catch {}
+  meet.scartati = (Number(meet.scartati) || 0) + 1;
+  const sn = $("#meetScartatiN");
+  if (sn) sn.textContent = String(meet.scartati);
   meetNext();
 }
 
@@ -13583,18 +13715,27 @@ function meetMostraTab(chat) {
   if (deck) deck.hidden = chat;
   if (az) az.hidden = chat || !meet.corrente || !meet.persone.length;
   if (ban) ban.hidden = chat || !ban.innerHTML;
-  if (chat) meetPaintChats();
+  if (chat) {
+    const n = $("#meetChatN");
+    if (n) n.textContent = String((meet.chats && meet.chats.length) || meet.match || 0);
+    meetPaintChats();
+  }
 }
 
-async function meetPaintChats() {
+async function meetPaintChats(riprova) {
   const box = $("#meetChatList");
   if (!box || !device) return;
-  box.innerHTML = `<p class="hint">Carico le chat…</p>`;
+  const n = $("#meetChatN");
+  if (n && meet.chats) n.textContent = String(meet.chats.length);
+  if (!box.querySelector(".match-row")) box.innerHTML = `<p class="hint">Carico le chat…</p>`;
   try {
     const d = await api("/meet/matches?device=" + encodeURIComponent(device));
     const list = d.matches || [];
-    const n = $("#meetChatN");
+    meet.chats = list;
+    if (Number.isFinite(Number(d.conteggio))) meet.match = Number(d.conteggio);
     if (n) n.textContent = String(list.length);
+    const tb = $("#matchTabBadge");
+    if (tb) { const mm = (meet.chats && meet.chats.length) || meet.match || 0; tb.textContent = String(mm); tb.hidden = !mm; }
     if (!list.length) {
       box.innerHTML = `<div class="meet-empty-ico">💬</div><b>Ancora nessuna chat</b><span>Quando fai match, qui trovi la conversazione con l'altra persona. Tocca Persone per cominciare.</span>`;
       return;
@@ -13610,7 +13751,14 @@ async function meetPaintChats() {
       };
     });
   } catch {
-    box.innerHTML = `<p class="hint">Non riesco a caricare le chat. Riprova.</p>`;
+    // un errore di rete non deve far sembrare che le chat siano zero:
+    // resta il numero vero finché non arriva il dato nuovo
+    const vero = (meet.chats && meet.chats.length) || Number(meet.match) || 0;
+    if (n) n.textContent = String(vero);
+    if (!box.querySelector(".match-row")) {
+      box.innerHTML = `<p class="hint">Non riesco a caricare le chat. Riprovo tra un attimo…</p>`;
+      if (!riprova) setTimeout(() => { const b2 = $("#meetChatList"); if (b2 && !b2.hidden) meetPaintChats(true); }, 1800);
+    }
   }
 }
 
@@ -13624,6 +13772,7 @@ function meetOpen() {
   meetMostraTab(false);
   meetChipsInteressi();
   meetPaintKm();
+  const sn = $("#meetScartatiN"); if (sn) sn.textContent = String(meet.scartati || 0);
   if (!meet.loaded) meetLoad();
   const pos = (typeof myPos !== "undefined" && myPos) || (typeof lastPos === "function" ? lastPos() : null);
   if (!pos && typeof locate === "function") {
@@ -13644,6 +13793,8 @@ function meetOpen() {
   const lista = $("#meetMatchesBtn"); if (lista) lista.onclick = () => meetMostraTab(true);
   const deckBtn = $("#meetDeckBtn"); if (deckBtn) deckBtn.onclick = () => meetMostraTab(false);
   const chatsBtn = $("#meetChatsBtn"); if (chatsBtn) chatsBtn.onclick = () => meetMostraTab(true);
+  const resetBtn = $("#meetResetBtn"); if (resetBtn) resetBtn.onclick = () => { if (typeof meetRicomincia === "function") meetRicomincia(); };
+  const scartBtn = $("#meetScartatiBtn"); if (scartBtn) scartBtn.onclick = () => { if (typeof apriScartati === "function") apriScartati(); };
   const form = $("#mchatForm"); if (form) form.onsubmit = meetSendChat;
   // appena l'app è pronta, il club si fa vedere
   setTimeout(clubLoad, 1400);
@@ -14033,6 +14184,39 @@ const T702 = {
   "foto": ["photos", "fotos", "fotos"],
   "La tua scelta:": ["Your choice:", "Tu elección:", "A sua escolha:"],
   "Aspetti la sua.": ["Waiting for theirs.", "Esperas la suya.", "À espera da dele."],
+  // v705: scritte nuove di match, profilo persona, progressi e statistiche
+  "Ricomincia": ["Start over", "Empezar de nuevo", "Recomeçar"],
+  "Scartati": ["Skipped", "Descartados", "Descartados"],
+  "Persone che hai lasciato passare": ["People you skipped", "Personas que dejaste pasar", "Pessoas que deixou passar"],
+  "Puoi rivalutarle: un cuore le rimette in gioco.": ["You can reconsider them: a heart puts them back in play.", "Puedes reevaluarlas: un corazón las vuelve a poner en juego.", "Pode reavaliá-las: um coração volta a pô-las em jogo."],
+  "Tocca al centro per vedere tutto · ai lati per le altre foto": ["Tap the centre to see everything · tap the sides for more photos", "Toca el centro para verlo todo · a los lados para más fotos", "Toque no centro para ver tudo · aos lados para mais fotos"],
+  "Si racconta": ["About me", "Sobre mí", "Sobre mim"],
+  "Cosa cerca": ["Looking for", "Busca", "Procura"],
+  "Cosa gli piace fare": ["What they like doing", "Lo que le gusta hacer", "O que gosta de fazer"],
+  "Da sapere su di me": ["Good to know", "Datos sobre mí", "Para saber sobre mim"],
+  "Città": ["City", "Ciudad", "Cidade"],
+  "Distanza": ["Distance", "Distancia", "Distância"],
+  "Segno zodiacale": ["Zodiac sign", "Signo zodiacal", "Signo do zodíaco"],
+  "Genere": ["Gender", "Género", "Género"],
+  "Su FUORI dal": ["On FUORI since", "En FUORI desde", "No FUORI desde"],
+  "Passa": ["Pass", "Pasar", "Passar"],
+  "Mi piace": ["Like", "Me gusta", "Gosto"],
+  "Le sue foto": ["Their photos", "Sus fotos", "As suas fotos"],
+  "Il tuo percorso": ["Your journey", "Tu recorrido", "O seu percurso"],
+  "Solo per te": ["Just for you", "Solo para ti", "Só para si"],
+  "La community, adesso": ["The community, right now", "La comunidad, ahora", "A comunidade, agora"],
+  "Numeri della community": ["Community numbers", "Números de la comunidad", "Números da comunidade"],
+  "Andamento nel tempo": ["Over time", "Evolución en el tiempo", "Evolução ao longo do tempo"],
+  "Eventi e categorie": ["Events and categories", "Eventos y categorías", "Eventos e categorias"],
+  "Le persone": ["People", "Personas", "Pessoas"],
+  "Chi c'è adesso": ["Who's online now", "Quién está ahora", "Quem está agora"],
+  "Cosa stanno facendo": ["What they're doing", "Qué están haciendo", "O que estão a fazer"],
+  "Chi ha votato": ["Who voted", "Quién votó", "Quem votou"],
+  "Sicurezza e avvisi": ["Security and alerts", "Seguridad y avisos", "Segurança e avisos"],
+  "Scartati": ["Skipped", "Descartados", "Descartados"],
+  "Lascia": ["Leave", "Dejar", "Deixar"],
+  "Nessuno scartato": ["Nobody skipped", "Nadie descartado", "Ninguém descartado"],
+  "Cosa dicono i numeri": ["What the numbers say", "Qué dicen los números", "O que dizem os números"],
 };
 
 function traduci702(root) {
@@ -14067,4 +14251,207 @@ function traduci702(root) {
       }).observe(document.body, { childList: true, subtree: true });
     } catch {}
   }
+})();
+/* ---------- v705: ritocchi alle persone, ai progressi e ai match ---------- */
+// Il profilo di una persona si apre a schermo pieno, come una scheda vera:
+// foto che si sfogliano, blocchi chiari e le stesse azioni della pila.
+let meetPersonFoto = 0;
+
+function apriMeetPerson(p) {
+  if (!p) return;
+  meetPersonFoto = Math.max(0, Number(meet.fotoIdx) || 0);
+  disegnaMeetPerson(p);
+  show("meetPerson");
+}
+
+function disegnaMeetPerson(p) {
+  const box = $("#meetPersonBody");
+  if (!box || !p) return;
+  const foto = meetFotoList(p);
+  if (meetPersonFoto >= foto.length) meetPersonFoto = 0;
+  const i = meetPersonFoto;
+  const dove = meetDove(p) || "Zona Catania";
+  const nome = `${esc(p.name || "Persona")}${p.age ? `, ${p.age}` : ""}`;
+  const media = foto.length
+    ? `<div class="mp-photos" id="mpPhotos">
+        ${foto.map((u, k) => `<img class="mp-foto${k === i ? " on" : ""}" src="${esc(u)}" alt="${esc(p.name || "Persona")}" loading="${k ? "lazy" : "eager"}" decoding="async">`).join("")}
+        ${foto.length > 1 ? `<div class="mp-bars" aria-hidden="true">${foto.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</div>` : ""}
+        <button class="mp-zone l" type="button" data-mp="prev" aria-label="Foto precedente"></button>
+        <button class="mp-zone r" type="button" data-mp="next" aria-label="Foto successiva"></button>
+        <div class="mp-veil"></div>
+        ${p.verified ? `<span class="mp-ver" title="Viso verificato">✓</span>` : ""}
+        <div class="mp-nome"><h2>${nome}</h2><p>📍 ${esc(dove)}</p></div>
+      </div>`
+    : `<div class="mp-photos mp-noimg">
+        <div class="mp-nome"><h2>${nome}</h2><p>📍 ${esc(dove)}</p></div>
+      </div>`;
+
+  const segno = p.zodiac ? (MEET_SEGNI[p.zodiac] || p.zodiac) : "";
+  const blocco = (emoji, titolo, testo) =>
+    testo ? `<section class="mp-block"><h3><span aria-hidden="true">${emoji}</span> ${esc(titolo)}</h3><p>${esc(testo)}</p></section>` : "";
+  const interessi = p.interests || [];
+  const comuni = new Set(p.shared || []);
+  const chips = interessi.length
+    ? `<section class="mp-block"><h3><span aria-hidden="true">✨</span> Interessi</h3>
+        <div class="mp-chips">${interessi.map((x) => `<span class="mp-chip${comuni.has(x) ? " shared" : ""}">${esc(x)}</span>`).join("")}</div>
+        ${(p.shared || []).length ? `<p class="mp-note">In comune con te: ${esc(p.shared.join(", "))}</p>` : ""}
+      </section>`
+    : "";
+  const fatti = [
+    p.city ? `<div class="mp-fact"><span aria-hidden="true">🏙</span><b>Città</b><span>${esc(p.city)}</span></div>` : "",
+    p.km !== null && p.km !== undefined ? `<div class="mp-fact"><span aria-hidden="true">🧭</span><b>Distanza</b><span>${p.km <= 1 ? "meno di 1 km" : `${p.km} km`}</span></div>` : "",
+    segno ? `<div class="mp-fact"><span aria-hidden="true">✨</span><b>Segno zodiacale</b><span>${esc(segno)}</span></div>` : "",
+    p.sex ? `<div class="mp-fact"><span aria-hidden="true">👤</span><b>Genere</b><span>${p.sex === "f" ? "Donna" : p.sex === "m" ? "Uomo" : "Non indicato"}</span></div>` : "",
+    p.since ? `<div class="mp-fact"><span aria-hidden="true">📅</span><b>Su FUORI dal</b><span>${new Date(Number(p.since)).toLocaleDateString("it-IT", { month: "long", year: "numeric" })}</span></div>` : "",
+  ].join("");
+
+  box.innerHTML = `<button class="x" data-close type="button" aria-label="Chiudi">×</button>
+    <button class="back-btn" type="button" data-close aria-label="Indietro">←</button>
+    ${media}
+    <div class="mp-body">
+      ${(p.shared || []).length ? `<div class="mp-shared">💚 Vi piace la stessa cosa: ${esc(p.shared.join(" · "))}</div>` : ""}
+      ${blocco("📝", "Si racconta", p.bio)}
+      ${blocco("🎯", "Cosa cerca", p.lookingFor)}
+      ${blocco("🎪", "Cosa gli piace fare", p.done)}
+      ${fatti ? `<section class="mp-block"><h3><span aria-hidden="true">💡</span> Da sapere su di me</h3><div class="mp-facts">${fatti}</div></section>` : ""}
+      ${chips}
+      ${(p.photos || []).length ? `<section class="mp-block"><h3><span aria-hidden="true">📸</span> Le sue foto</h3><div class="mp-grid">${p.photos.map((u) => `<button type="button" class="mp-g" data-mp-foto="${esc(u)}"><img src="${esc(u)}" alt="Foto di ${esc(p.name || "persona")}" loading="lazy" decoding="async"></button>`).join("")}</div></section>` : ""}
+    </div>
+    <div class="mp-actions">
+      <button class="mp-act no" type="button" data-mp-act="pass"><span aria-hidden="true">✕</span> Passa</button>
+      <button class="mp-act yes" type="button" data-mp-act="like">${CUORE} Mi piace</button>
+    </div>`;
+
+  // foto: sinistra indietro, destra avanti; toccare la miniatura la apre grande
+  box.querySelectorAll("[data-mp]").forEach((b) => {
+    b.onclick = () => {
+      if (foto.length < 2) return;
+      const d = b.dataset.mp === "next" ? 1 : -1;
+      meetPersonFoto = Math.min(foto.length - 1, Math.max(0, meetPersonFoto + d));
+      box.querySelectorAll(".mp-foto").forEach((im, k) => im.classList.toggle("on", k === meetPersonFoto));
+      box.querySelectorAll(".mp-bars i").forEach((dot, k) => dot.classList.toggle("on", k === meetPersonFoto));
+    };
+  });
+  box.querySelectorAll("[data-mp-foto]").forEach((b) => {
+    b.onclick = () => {
+      if (typeof vediFoto !== "function") return;
+      vediFoto(b.dataset.mpFoto, p.name || "", b.querySelector("img"));
+    };
+  });
+  const like = box.querySelector('[data-mp-act="like"]');
+  if (like) like.onclick = () => {
+    const idx = meet.persone.findIndex((x) => x.id === p.id);
+    if (idx >= 0) { meet.scelto = idx; meet.corrente = p; meet.fotoIdx = 0; }
+    hide("meetPerson");
+    meetLike();
+  };
+  const pass = box.querySelector('[data-mp-act="pass"]');
+  if (pass) pass.onclick = () => {
+    const idx = meet.persone.findIndex((x) => x.id === p.id);
+    if (idx >= 0) { meet.scelto = idx; meet.corrente = p; meet.fotoIdx = 0; }
+    hide("meetPerson");
+    meetPass();
+  };
+}
+
+/* ---------- scartati e ricomincia ---------- */
+let meetResetBusy = false;
+
+async function meetRicomincia() {
+  if (meetResetBusy || !device) return;
+  meetResetBusy = true;
+  try {
+    await api("/meet/reset", { method: "POST", body: JSON.stringify({ device }) });
+    meet.scelto = 0;
+    meet.fotoIdx = 0;
+    meet.loaded = false;
+    meet.scartati = 0;
+    const sn = $("#meetScartatiN");
+    if (sn) sn.textContent = "0";
+    toast("Fatto: puoi rivedere tutte le persone da capo.");
+    await meetLoad();
+  } catch (err) {
+    toastErr(err && err.message ? err.message : "Non riesco a ricominciare.");
+  } finally {
+    meetResetBusy = false;
+  }
+}
+
+async function apriScartati() {
+  const box = $("#meetScartatiBody");
+  if (!box) return;
+  box.innerHTML = `<p class="hint">Carico le persone…</p>`;
+  show("meetScartati");
+  await caricaScartati();
+}
+
+async function caricaScartati() {
+  const box = $("#meetScartatiBody");
+  if (!box) return;
+  try {
+    const d = await api("/meet/passes?device=" + encodeURIComponent(device));
+    const list = d.persone || [];
+    const n = $("#meetScartatiN");
+    if (n) n.textContent = String(list.length);
+    if (!list.length) {
+      box.innerHTML = `<div class="meet-empty-ico">👀</div><b>Nessuno scartato</b><span>Le persone che lasci passare finiscono qui: puoi tornare a decidere quando vuoi.</span>`;
+      return;
+    }
+    box.innerHTML = list.map((p) => `<div class="scart-row" data-s="${esc(p.id)}">
+      ${meetAvatar(p)}
+      <span class="sr-id"><b>${esc(p.name)}${p.age ? `, ${p.age}` : ""}</b><span>${esc(meetDove(p) || "Zona Catania")}</span></span>
+      <span class="sr-act">
+        <button type="button" class="sr-like" data-s-like="${esc(p.id)}" aria-label="Mi piace ${esc(p.name || "")}">${CUORE}</button>
+        <button type="button" class="sr-keep" data-s-keep="${esc(p.id)}">Lascia</button>
+      </span>
+    </div>`).join("");
+    box.querySelectorAll("[data-s-like]").forEach((b) => {
+      b.onclick = () => likeScartato(b.dataset.sLike, list, b);
+    });
+    box.querySelectorAll("[data-s-keep]").forEach((b) => {
+      b.onclick = () => {
+        const row = b.closest(".scart-row");
+        if (!row) return;
+        row.classList.add("via");
+        setTimeout(() => row.remove(), 220);
+      };
+    });
+  } catch {
+    box.innerHTML = `<p class="hint">Non riesco a caricare gli scartati. Riprova tra poco.</p>`;
+  }
+}
+
+async function likeScartato(id, list, btn) {
+  const p = list.find((x) => x.id === id);
+  if (!p) return;
+  if (btn) btn.disabled = true;
+  try {
+    const d = await api("/meet/like", { method: "POST", body: JSON.stringify({ device, target: p.id }) });
+    const row = btn && btn.closest(".scart-row");
+    if (row) { row.classList.add("via"); setTimeout(() => row.remove(), 220); }
+    if (d && d.match) {
+      meet.match++;
+      const c = $("#meetMatchCount");
+      if (c) c.textContent = String(meet.match);
+      const tb = $("#matchTabBadge");
+      if (tb) { tb.textContent = String(meet.match); tb.hidden = !meet.match; }
+      meetWin(p, { nuovo: true });
+      clubLoad();
+    } else {
+      toast("Ciao inviato. Se anche a questa persona piace, sarà un match.");
+    }
+  } catch (err) {
+    if (btn) btn.disabled = false;
+    toastErr(err && err.message ? err.message : "Non riesco a mandare il ciao.");
+  }
+}
+
+/* ---------- i progressi si aprono in una schermata intera ---------- */
+(function init705() {
+  const pb = $("#profProgressiBtn");
+  if (pb) pb.onclick = () => {
+    if (typeof caricaMioProfilo === "function") caricaMioProfilo();
+    if (typeof clubLoad === "function") clubLoad();
+    show("progressi");
+  };
 })();

@@ -29,7 +29,43 @@ const meet = {
   loaded: false,
   chat: { target: "", timer: null, last: 0, person: null },
   corrente: null,
+  fotoIdx: 0,
+  scartati: 0,
+  chats: null,
 };
+
+// i segni zodiacali: si mostrano accanto all'età, come su un profilo vero
+const MEET_SEGNI = {
+  ariete: "Ariete ♈", toro: "Toro ♉", gemelli: "Gemelli ♊", cancro: "Cancro ♋",
+  leone: "Leone ♌", vergine: "Vergine ♍", bilancia: "Bilancia ♎", scorpione: "Scorpione ♏",
+  sagittario: "Sagittario ♐", capricorno: "Capricorno ♑", acquario: "Acquario ♒", pesci: "Pesci ♓",
+};
+
+// tutte le foto di una persona: prima quella del profilo, poi quelle della community
+function meetFotoList(p) {
+  const out = [];
+  if (p && p.photo) out.push(p.photo);
+  for (const u of (p && p.photos) || []) if (u && !out.includes(u)) out.push(u);
+  return out;
+}
+
+// cambia foto nella card: -1 indietro, +1 avanti
+function meetFoto(d) {
+  const p = meet.corrente;
+  if (!p) return;
+  const foto = meetFotoList(p);
+  if (foto.length < 2) return;
+  const n = Math.min(foto.length - 1, Math.max(0, (meet.fotoIdx || 0) + d));
+  if (n === meet.fotoIdx) return;
+  meet.fotoIdx = n;
+  const box = $("#mcFotos");
+  if (box) box.querySelectorAll(".mc-foto").forEach((img, k) => img.classList.toggle("on", k === n));
+  document.querySelectorAll("#meetCard .mc-dots i").forEach((dot, k) => dot.classList.toggle("on", k === n));
+  const zl = document.querySelector("#meetCard .mc-zl");
+  const zr = document.querySelector("#meetCard .mc-zr");
+  if (zl) zl.classList.toggle("off", n <= 0);
+  if (zr) zr.classList.toggle("off", n >= foto.length - 1);
+}
 
 function meetSave() {
   try {
@@ -96,6 +132,8 @@ async function meetLoad() {
     meet.match = Number(d.match) || 0;
     meet.interessati = Number(d.interessati) || 0;
     meet.scelto = 0;
+    meet.fotoIdx = 0;
+    meet.scartati = Number(d.scartati) || 0;
     meet.loaded = true;
     meetChipsInteressi();
     meetPaintKm();
@@ -106,6 +144,10 @@ async function meetLoad() {
     if (entry) { entry.textContent = String(meet.match); entry.hidden = !meet.match; }
     const tb = $("#matchTabBadge");
     if (tb) { tb.textContent = String(meet.match); tb.hidden = !meet.match; }
+    const sn = $("#meetScartatiN");
+    if (sn) sn.textContent = String(meet.scartati || 0);
+    const cn = $("#meetChatN");
+    if (cn) cn.textContent = String((meet.chats && meet.chats.length) || meet.match || 0);
     meetPaintCard();
     const cta = $("#meetChatsBtn");
     if (pos && !localStorage.getItem("fuori.meetLocated")) {
@@ -127,7 +169,7 @@ function meetEmpty(testo) {
   if (!box) return;
   box.hidden = false;
   box.innerHTML = `<div class="meet-empty-ico">💛</div><b>${esc(testo)}</b>
-    <span>Allarga la zona o togli un interesse: c'è sempre qualcuno che aspetta un ciao.</span>
+    <span>Allarga la zona o togli un interesse: c'è sempre qualcuno che aspetta un ciao. Oppure tocca Ricomincia per rivedere chi hai lasciato passare.</span>
     <button class="btn primary sm" type="button" id="meetReload">Riprova</button>`;
   const b = $("#meetReload");
   if (b) b.onclick = () => {
@@ -151,43 +193,70 @@ function meetPaintCard() {
   }
   meet.corrente = p;
   if (az) az.hidden = false;
-  const foto = p.photo
-    ? `<img class="mc-foto" src="${esc(p.photo)}" alt="${esc(p.name)}" loading="eager" decoding="async">`
-    : `<div class="mc-foto mc-noimg"><span>${esc((p.name || "?").slice(0, 1).toUpperCase())}</span></div>`;
+  const foto = meetFotoList(p);
+  if (meet.fotoIdx >= foto.length) meet.fotoIdx = 0;
+  const idx = meet.fotoIdx || 0;
+  const imgs = foto.length
+    ? foto.map((u, k) => `<img class="mc-foto${k === idx ? " on" : ""}" src="${esc(u)}" alt="${esc(p.name || "Persona")}" loading="${k === 0 ? "eager" : "lazy"}" decoding="async">`).join("")
+    : `<div class="mc-foto mc-noimg on"><span>${esc((p.name || "?").slice(0, 1).toUpperCase())}</span></div>`;
+  const dots = foto.length > 1
+    ? `<div class="mc-dots" aria-hidden="true">${foto.map((_, k) => `<i class="${k === idx ? "on" : ""}"></i>`).join("")}</div>`
+    : "";
   const comuni = (p.shared || []).length
     ? `<div class="mc-shared"><span>In comune</span>${p.shared.map((x) => `<b>${esc(x)}</b>`).join("")}</div>`
     : `<p class="mc-noshared">Nessun interesse in comune: a volte basta un ciao.</p>`;
   deck.innerHTML = `<article class="meet-card" id="meetCard">
-    ${foto}
+    <div class="mc-fotos" id="mcFotos">${imgs}</div>
+    ${dots}
+    <button class="mc-zone mc-zl${idx <= 0 ? " off" : ""}" type="button" data-zona="prev" aria-label="Foto precedente"></button>
+    <button class="mc-zone mc-zc" type="button" data-zona="apri" aria-label="Apri il profilo di ${esc(p.name || "questa persona")}"></button>
+    <button class="mc-zone mc-zr${idx >= foto.length - 1 ? " off" : ""}" type="button" data-zona="next" aria-label="Foto successiva"></button>
     <div class="mc-veil"></div>
     ${p.verified ? `<span class="mc-ver" title="Viso verificato">✓</span>` : ""}
     <div class="mc-info">
       <h3>${esc(p.name)}${p.age ? `, ${p.age}` : ""}</h3>
-      <p class="mc-dove">📍 ${esc(meetDove(p) || "Zona Catania")}</p>
+      <p class="mc-dove">📍 ${esc(meetDove(p) || "Zona Catania")}${p.zodiac ? ` · ${esc(MEET_SEGNI[p.zodiac] || p.zodiac)}` : ""}</p>
       ${p.bio ? `<p class="mc-bio">${esc(p.bio)}</p>` : ""}
       ${comuni}
       ${(p.interests || []).length ? `<p class="mc-int">Gli piace: ${esc(p.interests.slice(0, 5).join(" · "))}</p>` : ""}
+      <p class="mc-tap">Tocca al centro per vedere tutto · ai lati per le altre foto</p>
     </div>
   </article>`;
-  // trascina la card: a sinistra passi, a destra dici ciao
+  // trascina la card: a sinistra passi, a destra dici ciao.
+  // Un tocco senza spostamento: lato sinistro = foto prima, lato destro = foto dopo, centro = profilo.
   const card = $("#meetCard");
   if (card) {
-    let x0 = null;
-    card.addEventListener("pointerdown", (e) => { x0 = e.clientX; card.classList.add("dragging"); });
+    let x0 = null, y0 = null;
+    card.addEventListener("pointerdown", (e) => { x0 = e.clientX; y0 = e.clientY; card.classList.add("dragging"); });
     card.addEventListener("pointerup", (e) => {
       card.classList.remove("dragging");
       if (x0 === null) return;
       const dx = e.clientX - x0;
-      x0 = null;
-      if (dx > 70) meetLike();
-      else if (dx < -70) meetPass();
+      const dy = Math.abs(e.clientY - (y0 === null ? e.clientY : y0));
+      const zona = e.target.closest && e.target.closest("[data-zona]");
+      x0 = null; y0 = null;
+      if (dy < 90 && dx > 70) { card.dataset.drag = "1"; meetLike(); return; }
+      if (dy < 90 && dx < -70) { card.dataset.drag = "1"; meetPass(); return; }
+      // tocco senza spostamento: se è su una zona la gestisce il click qui sotto
+      void zona;
     });
-    card.addEventListener("pointercancel", () => { x0 = null; card.classList.remove("dragging"); });
+    card.addEventListener("pointercancel", () => { x0 = null; y0 = null; card.classList.remove("dragging"); });
+    // un tocco secco: lato sinistro = foto prima, lato destro = foto dopo, centro = profilo
+    card.addEventListener("click", (e) => {
+      if (card.dataset.drag === "1") { card.dataset.drag = ""; return; }
+      const zona = e.target.closest && e.target.closest("[data-zona]");
+      if (!zona) return;
+      const z = zona.dataset.zona;
+      if (z === "prev") meetFoto(-1);
+      else if (z === "next") meetFoto(1);
+      else if (z === "apri") apriMeetPerson(p);
+    });
   }
 }
 
 function meetNext() {
   meet.scelto++;
+  meet.fotoIdx = 0;
   meetPaintCard();
 }
 
@@ -219,6 +288,9 @@ async function meetPass() {
   try {
     await api("/meet/pass", { method: "POST", body: JSON.stringify({ device, target: p.id }) });
   } catch {}
+  meet.scartati = (Number(meet.scartati) || 0) + 1;
+  const sn = $("#meetScartatiN");
+  if (sn) sn.textContent = String(meet.scartati);
   meetNext();
 }
 
@@ -492,18 +564,27 @@ function meetMostraTab(chat) {
   if (deck) deck.hidden = chat;
   if (az) az.hidden = chat || !meet.corrente || !meet.persone.length;
   if (ban) ban.hidden = chat || !ban.innerHTML;
-  if (chat) meetPaintChats();
+  if (chat) {
+    const n = $("#meetChatN");
+    if (n) n.textContent = String((meet.chats && meet.chats.length) || meet.match || 0);
+    meetPaintChats();
+  }
 }
 
-async function meetPaintChats() {
+async function meetPaintChats(riprova) {
   const box = $("#meetChatList");
   if (!box || !device) return;
-  box.innerHTML = `<p class="hint">Carico le chat…</p>`;
+  const n = $("#meetChatN");
+  if (n && meet.chats) n.textContent = String(meet.chats.length);
+  if (!box.querySelector(".match-row")) box.innerHTML = `<p class="hint">Carico le chat…</p>`;
   try {
     const d = await api("/meet/matches?device=" + encodeURIComponent(device));
     const list = d.matches || [];
-    const n = $("#meetChatN");
+    meet.chats = list;
+    if (Number.isFinite(Number(d.conteggio))) meet.match = Number(d.conteggio);
     if (n) n.textContent = String(list.length);
+    const tb = $("#matchTabBadge");
+    if (tb) { const mm = (meet.chats && meet.chats.length) || meet.match || 0; tb.textContent = String(mm); tb.hidden = !mm; }
     if (!list.length) {
       box.innerHTML = `<div class="meet-empty-ico">💬</div><b>Ancora nessuna chat</b><span>Quando fai match, qui trovi la conversazione con l'altra persona. Tocca Persone per cominciare.</span>`;
       return;
@@ -519,7 +600,14 @@ async function meetPaintChats() {
       };
     });
   } catch {
-    box.innerHTML = `<p class="hint">Non riesco a caricare le chat. Riprova.</p>`;
+    // un errore di rete non deve far sembrare che le chat siano zero:
+    // resta il numero vero finché non arriva il dato nuovo
+    const vero = (meet.chats && meet.chats.length) || Number(meet.match) || 0;
+    if (n) n.textContent = String(vero);
+    if (!box.querySelector(".match-row")) {
+      box.innerHTML = `<p class="hint">Non riesco a caricare le chat. Riprovo tra un attimo…</p>`;
+      if (!riprova) setTimeout(() => { const b2 = $("#meetChatList"); if (b2 && !b2.hidden) meetPaintChats(true); }, 1800);
+    }
   }
 }
 
@@ -533,6 +621,7 @@ function meetOpen() {
   meetMostraTab(false);
   meetChipsInteressi();
   meetPaintKm();
+  const sn = $("#meetScartatiN"); if (sn) sn.textContent = String(meet.scartati || 0);
   if (!meet.loaded) meetLoad();
   const pos = (typeof myPos !== "undefined" && myPos) || (typeof lastPos === "function" ? lastPos() : null);
   if (!pos && typeof locate === "function") {
@@ -553,6 +642,8 @@ function meetOpen() {
   const lista = $("#meetMatchesBtn"); if (lista) lista.onclick = () => meetMostraTab(true);
   const deckBtn = $("#meetDeckBtn"); if (deckBtn) deckBtn.onclick = () => meetMostraTab(false);
   const chatsBtn = $("#meetChatsBtn"); if (chatsBtn) chatsBtn.onclick = () => meetMostraTab(true);
+  const resetBtn = $("#meetResetBtn"); if (resetBtn) resetBtn.onclick = () => { if (typeof meetRicomincia === "function") meetRicomincia(); };
+  const scartBtn = $("#meetScartatiBtn"); if (scartBtn) scartBtn.onclick = () => { if (typeof apriScartati === "function") apriScartati(); };
   const form = $("#mchatForm"); if (form) form.onsubmit = meetSendChat;
   // appena l'app è pronta, il club si fa vedere
   setTimeout(clubLoad, 1400);

@@ -22,14 +22,14 @@
 <meta name="twitter:image:alt" content="FUORI — eventi in Sicilia">
 <meta name="theme-color" content="#060606">
 <meta name="color-scheme" content="dark">
-<link rel="manifest" href="/manifest.webmanifest?v=704">
+<link rel="manifest" href="/manifest.webmanifest?v=707">
 <link rel="icon" href="/icons/fuori-favicon-32.png" sizes="32x32">
 <link rel="icon" href="/icons/fuori-favicon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="/icons/fuori-app-180.png">
 <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
-<script src="/boot.js?v=704"></script>
-<link rel="stylesheet" href="/styles.css?v=704">
-<link rel="preload" as="script" href="/app.min.js?v=704">
+<script src="/boot.js?v=707"></script>
+<link rel="stylesheet" href="/styles.css?v=707">
+<link rel="preload" as="script" href="/app.min.js?v=707">
 </head>
 <body>
 
@@ -137,6 +137,7 @@
 
   <!-- la ricerca: scrivi il nome di un evento e sotto arrivano i suggerimenti -->
   <section class="esearch-wrap">
+    <label class="search-cap" for="search" data-i="search.cap">Cerca un evento per nome, posto o attività</label>
     <div class="search-row">
     <div class="esearch" id="homeSearch">
       <span class="esearch-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg></span>
@@ -147,14 +148,9 @@
     </div>
     <button class="filter-btn" id="filterBtn" type="button" aria-label="Filtri">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
+      <span class="fb-txt" data-i="filter.btn">Filtri</span>
       <span id="filterCount" class="filter-count" hidden></span>
     </button>
-    </div>
-    <div class="quick-dates" id="quickDates">
-      <button class="qdate on" type="button" data-qd="prossimi">Prossimi</button>
-      <button class="qdate" type="button" data-qd="oggi">Oggi</button>
-      <button class="qdate" type="button" data-qd="domani">Domani</button>
-      <button class="qdate" type="button" data-qd="weekend">Fine settimana</button>
     </div>
   </section>
 
@@ -471,6 +467,7 @@
     <button class="x" data-close type="button" aria-label="Chiudi">×</button>
     <h2 data-i="past.tuttiTitolo">Tutti gli eventi passati</h2>
     <p class="muted" data-i="past.tuttiSub">Tutti i ricordi della community: puoi ordinarli e filtrare.</p>
+    <label class="search-cap" for="pastSearchIn" data-i="search.pastCap">Cerca dentro gli eventi passati</label>
     <div class="esearch" id="pastSearch">
       <span class="esearch-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg></span>
       <input id="pastSearchIn" class="esearch-in" type="search" autocomplete="off" enterkeyhint="search"
@@ -912,24 +909,22 @@
         <p class="warn-red" id="photoBadBox" hidden>Questa foto non va bene: qui serve una foto vera del tuo viso, scattata a te. Caricala e verifica il viso per creare o partecipare agli eventi.</p>
         </div>
     </div>
-    <details class="prof-fold" id="profProgressi">
-      <summary><span class="pf-emoji" aria-hidden="true">🚀</span><span class="pf-t"><b>I tuoi progressi</b><span id="profFoldSum">Livello, punti, trofei e statistiche</span></span><span class="pf-go" aria-hidden="true">›</span></summary>
-      <section class="club-card" id="clubCard" hidden>
-        <div class="club-top">
-          <span class="club-lv" id="clubLv">1</span>
-          <div class="club-id"><b id="clubName">Curioso</b><span id="clubStreak">🔥 0 giorni di fila</span></div>
-          <b class="club-pts" id="clubPts">0 pt</b>
-        </div>
-        <div class="club-bar"><i id="clubFill"></i></div>
-        <p class="club-next" id="clubNext"></p>
-        <div class="club-missions" id="clubMissions"></div>
-      </section>
-      <div id="myProfileExtra"></div>
-    </details>
+    <button class="prof-link" id="profProgressiBtn" type="button">
+      <span class="pf-emoji" aria-hidden="true">🚀</span>
+      <span class="pf-t"><b>I tuoi progressi</b><span id="profFoldSum">Livello, punti, trofei e statistiche</span></span>
+      <span class="pf-go" aria-hidden="true">›</span>
+    </button>
     <div class="row">
       <label class="field"><span data-i="prof.age"></span><input id="profileAge" type="number" min="18" max="99" inputmode="numeric"></label>
       <label class="field"><span data-i="prof.sex"></span><select id="profileSex"><option value="f" data-i="reg.sexF"></option><option value="m" data-i="reg.sexC"></option><option value="n" data-i="reg.sexN"></option></select></label>
     </div>
+    <label class="field"><span>Segno zodiacale</span><select id="profileZodiac">
+      <option value="">Preferisco non dirlo</option>
+      <option value="ariete">Ariete</option><option value="toro">Toro</option><option value="gemelli">Gemelli</option>
+      <option value="cancro">Cancro</option><option value="leone">Leone</option><option value="vergine">Vergine</option>
+      <option value="bilancia">Bilancia</option><option value="scorpione">Scorpione</option><option value="sagittario">Sagittario</option>
+      <option value="capricorno">Capricorno</option><option value="acquario">Acquario</option><option value="pesci">Pesci</option>
+    </select></label>
     <label class="field"><span data-i="prof.bio"></span><textarea id="profileBio" rows="3" maxlength="280" data-ph="prof.bioPh"></textarea></label>
     <label class="field"><span data-i="prof.looking"></span><textarea id="profileLooking" rows="2" maxlength="200" data-ph="prof.lookingPh"></textarea></label>
     <label class="field"><span data-i="prof.done"></span><textarea id="profileDone" rows="2" maxlength="300" data-ph="prof.donePh"></textarea></label>
@@ -940,6 +935,26 @@
     <button class="btn ghost wide" id="statsBtn" type="button" hidden>Statistiche</button>
     <button class="btn ghost wide" id="permsBtn" type="button"><span data-i="perm.open">Autorizzazioni</span></button>
     <button class="btn ghost wide" id="logoutBtn" type="button" data-i="prof.logout">Esci</button>
+  </div>
+</div>
+
+<div class="sheet" id="progressi" hidden>
+  <div class="sheet-in">
+    <button class="x" data-close type="button" aria-label="Chiudi">×</button>
+    <button class="back-btn" type="button" data-close aria-label="Indietro">←</button>
+    <p class="kicker">Il tuo percorso</p>
+    <h2>I tuoi progressi</h2>
+      <section class="club-card" id="clubCard" hidden>
+        <div class="club-top">
+          <span class="club-lv" id="clubLv">1</span>
+          <div class="club-id"><b id="clubName">Curioso</b><span id="clubStreak">🔥 0 giorni di fila</span></div>
+          <b class="club-pts" id="clubPts">0 pt</b>
+        </div>
+        <div class="club-bar"><i id="clubFill"></i></div>
+        <p class="club-next" id="clubNext"></p>
+        <div class="club-missions" id="clubMissions"></div>
+      </section>
+    <div id="myProfileExtra"></div>
   </div>
 </div>
 
@@ -998,6 +1013,10 @@
     <div class="meet-tabs" id="meetTabs">
       <button type="button" id="meetDeckBtn" class="on" data-i="meet.tabDeck">Persone</button>
       <button type="button" id="meetChatsBtn"><span data-i="meet.tabChats">Chat</span> <b id="meetChatN">0</b></button>
+    </div>
+    <div class="meet-tools">
+      <button type="button" id="meetResetBtn" class="meet-tool"><span aria-hidden="true">↺</span> Ricomincia</button>
+      <button type="button" id="meetScartatiBtn" class="meet-tool"><span aria-hidden="true">👀</span> Scartati <b id="meetScartatiN">0</b></button>
     </div>
     <div class="meet-banner" id="meetBanner" hidden></div>
     <div class="meet-chatlist" id="meetChatList" hidden></div>
@@ -1061,6 +1080,19 @@
   </div>
 </div>
 
+<div class="sheet meet-person-sheet" id="meetPerson" hidden><div class="sheet-in" id="meetPersonBody"></div></div>
+
+<div class="sheet" id="meetScartati" hidden>
+  <div class="sheet-in">
+    <button class="x" data-close type="button" aria-label="Chiudi">×</button>
+    <button class="back-btn" type="button" data-close aria-label="Indietro">←</button>
+    <p class="kicker">Scartati</p>
+    <h2 class="meet-h2">Persone che hai lasciato passare</h2>
+    <p class="muted">Puoi rivalutarle: un cuore le rimette in gioco.</p>
+    <div id="meetScartatiBody"></div>
+  </div>
+</div>
+
 <div class="sheet meet-chat-sheet" id="meetChat" hidden>
   <div class="sheet-in">
     <button class="x" data-close type="button" aria-label="Chiudi">×</button>
@@ -1105,67 +1137,66 @@
   </div>
 </div>
 
-<div class="sheet" id="stats" hidden>
+<div class="sheet stats-sheet" id="stats" hidden>
   <div class="sheet-in">
     <button class="x" data-close type="button" aria-label="Chiudi">×</button>
     <p class="kicker">Solo per te</p>
     <h2>La community, adesso</h2>
     <p class="muted">Numeri delle altre persone. Tu e l'assistente restate fuori; una persona conta una volta sola anche se cambia telefono.</p>
-    <div id="statsAdesso"></div>
+    <div id="statsAdesso" class="st-card st-now"></div>
     <div class="seg" id="statsRange">
       <button type="button" data-d="7" class="on">7 giorni</button>
       <button type="button" data-d="30">30 giorni</button>
     </div>
 
-    <!-- v618: tutto raggruppato e chiudibile, così non diventa un muro di numeri -->
-    <details class="st-group" open>
-      <summary><span>Chi c'è adesso</span><i class="st-n" id="statsOnlineN"></i></summary>
+    <section class="st-card">
+      <h3 class="st-card-t">Chi c'è adesso <i class="st-n" id="statsOnlineN"></i></h3>
       <div id="statsOnline"></div>
-    </details>
+    </section>
 
-    <details class="st-group" open>
-      <summary><span>Chi ha votato</span><i class="st-n" id="statsVotiN"></i></summary>
+    <section class="st-card">
+      <h3 class="st-card-t">Chi ha votato <i class="st-n" id="statsVotiN"></i></h3>
       <div id="statsVoti"></div>
-    </details>
+    </section>
 
-    <details class="st-group" open>
-      <summary><span>Cosa stanno facendo</span><i class="st-n" id="statsLiveN"></i></summary>
+    <section class="st-card">
+      <h3 class="st-card-t">Cosa stanno facendo <i class="st-n" id="statsLiveN"></i></h3>
       <div id="statsLive"></div>
-    </details>
+    </section>
 
-    <details class="st-group">
-      <summary><span>Numeri della community</span></summary>
+    <section class="st-card">
+      <h3 class="st-card-t">Numeri della community</h3>
       <div id="statsLetture"></div>
       <div class="nums" id="statsNums"></div>
-    </details>
+    </section>
 
-    <details class="st-group">
-      <summary><span>Andamento nel tempo</span></summary>
-      <details class="st-sub"><summary>Persone diverse, giorno per giorno</summary><div id="statsSerie"></div></details>
-      <details class="st-sub"><summary>Settimana, mesi e anni</summary><div id="statsTrend"></div></details>
-    </details>
+    <section class="st-card">
+      <h3 class="st-card-t">Andamento nel tempo</h3>
+      <div id="statsSerie"></div>
+      <div id="statsTrend"></div>
+    </section>
 
-    <details class="st-group">
-      <summary><span>Eventi e categorie</span></summary>
-      <details class="st-sub"><summary>Gli eventi che si stanno riempiendo</summary><div id="statsTop" class="stat-block"></div></details>
-      <details class="st-sub"><summary>Categorie, zone, età, generi, lingue</summary><div id="statsCharts"></div></details>
-    </details>
+    <section class="st-card">
+      <h3 class="st-card-t">Eventi e categorie</h3>
+      <div id="statsTop" class="stat-block"></div>
+      <div id="statsCharts"></div>
+    </section>
 
-    <details class="st-group">
-      <summary><span>Le persone</span></summary>
+    <section class="st-card">
+      <h3 class="st-card-t">Le persone</h3>
       <div id="statsMood" class="stat-block"></div>
-      <h3 class="stat-block-t">Chi c'è</h3>
+      <h4 class="stat-block-t">Chi c'è</h4>
       <p class="muted">Tutte le persone in un posto solo: dentro puoi ordinarle e filtrare per foto e verifica.</p>
       <div id="statsPeople"></div>
-    </details>
+    </section>
 
-    <details class="st-group">
-      <summary><span>Sicurezza e avvisi</span></summary>
+    <section class="st-card">
+      <h3 class="st-card-t">Sicurezza e avvisi</h3>
       <div id="statsSecurity" class="stat-block"></div>
       <div id="faceBox"></div>
       <div id="pushBox"></div>
       <div id="segnalazioniBox"></div>
-    </details>
+    </section>
     <button class="btn ghost wide" id="fotoDaVerificare" type="button" hidden>Foto da verificare</button>
     <button class="btn ghost wide" id="statsRefresh" type="button">Aggiorna adesso</button>
   </div>
@@ -1619,6 +1650,6 @@
 </div>
 
 <div class="toast" id="toast" hidden></div>
-<script src="/app.min.js?v=704" defer></script>
+<script src="/app.min.js?v=707" defer></script>
 </body>
 </html>

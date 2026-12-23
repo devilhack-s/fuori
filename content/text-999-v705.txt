@@ -1,0 +1,4 @@
+# v705: etichette sopra le ricerche e il filtro unico
+search.cap|Cerca un evento per nome, posto o attività|Search events by name, place or activity|Busca eventos por nombre, lugar o actividad|Pesquise eventos por nome, lugar ou atividade
+search.pastCap|Cerca dentro gli eventi passati|Search past events|Buscar en eventos pasados|Pesquisar nos eventos passados
+filter.btn|Filtri|Filters|Filtros|Filtros

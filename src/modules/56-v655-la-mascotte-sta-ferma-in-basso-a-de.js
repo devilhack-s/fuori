@@ -32,30 +32,28 @@ const MF_IDLE_PIENO = [
 ];
 
 const MF_IDLE_VUOTO = [
-  "Nella zona che guardi non c'è ancora niente. Ne crei uno tu?",
-  "Con questo raggio non c'è niente in programma. Un caffè, una camminata?",
-  "Nessun evento qui per ora. Ti va di inventarne uno?",
+  "Qui non ci sono eventi, per ora. Ne vuoi creare uno tu?",
+  "Nessun evento qui intorno adesso. Ti va di inventarne uno?",
+  "Ancora niente in programma qui. Possiamo rimediare: crealo tu.",
 ];
 
 const MF_IDLE_NOTO = [
   "Non so dove sei. Attiva la posizione e ti dico cosa c'è.",
   "Mi serve la tua posizione per dirti cosa c'è qui intorno.",
+  "Accendi la posizione: così ti dico cosa c'è qui vicino.",
 ];
 
-let mfIdleSacco = { fonte: null, idx: [] };
+let mfIdleUltima = "";
+try { mfIdleUltima = localStorage.getItem("fuori.mascotIdleUltima") || ""; } catch {}
 
 function mfIdleFrase(stato) {
   const fonte = stato === "si" ? MF_IDLE_PIENO : stato === "no" ? MF_IDLE_VUOTO : MF_IDLE_NOTO;
-  if (mfIdleSacco.fonte !== fonte) mfIdleSacco = { fonte, idx: [] };
-  if (!mfIdleSacco.idx.length) {
-    const idx = fonte.map((_, i) => i);
-    for (let i = idx.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [idx[i], idx[j]] = [idx[j], idx[i]];
-    }
-    mfIdleSacco.idx = idx;
-  }
-  return fonte[mfIdleSacco.idx.pop()] || "";
+  // v705: mai la stessa frase due volte di fila, neanche chiudendo e riaprendo l'app
+  const scelte = fonte.filter((x) => x !== mfIdleUltima);
+  const frase = scelte[Math.floor(Math.random() * scelte.length)] || fonte[0];
+  mfIdleUltima = frase;
+  try { localStorage.setItem("fuori.mascotIdleUltima", frase); } catch {}
+  return frase;
 }
 
 // riguarda la mappa solo se l'ultimo controllo è vecchio: niente richieste a raffica

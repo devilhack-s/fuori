@@ -22,14 +22,20 @@ function scordaPannello(id) {
   if (statoUI.s.length !== prima) salvaStato();
 }
 
-// lascio un segnale nella storia solo se c'è qualcosa da chiudere
+// v705: una schermata = una voce nella storia. "Indietro" toglie sempre e solo
+// quella in cima: prima una sola voce copriva tutto e si tornava alla home.
+let storiaPila = [];
+function spingiStato(st) {
+  try { history.pushState(st, ""); } catch {}
+  storiaPila.push(st);
+  segnaleStoria = true;
+}
 function assicuraSegnale() {
-  if (segnaleStoria) return;
+  // resta per compatibilità: ora ogni show/vista spinge il suo stato
   if (!strati.length && view === "home") return;
-  try {
-    history.pushState({ fuori: "pannello" }, "");
-    segnaleStoria = true;
-  } catch {}
+  if (storiaPila.length) return;
+  const id = strati[strati.length - 1] || view;
+  spingiStato({ fuori: strati.length ? "sheet" : "view", id, v: view, stack: strati.slice() });
 }
 
 function show(id) {
@@ -45,10 +51,12 @@ function show(id) {
   tuneFields(el);
   sendView(id);
   openSheets.add(id);
-  if (!gia) strati = strati.filter((x) => x !== id).concat(id);
+  if (!gia) {
+    strati = strati.filter((x) => x !== id).concat(id);
+    spingiStato({ fuori: "sheet", id, stack: strati.slice() });
+  }
   document.body.style.overflow = "hidden";
   document.body.classList.add("has-sheet");
-  assicuraSegnale();
   // v639: la mascotte si affaccia sul pannello appena aperto e dice cosa si fa
   mascotteSegui();
   mfHint(id);
@@ -62,17 +70,22 @@ function hide(id, daIndietro) {
   }
   const el = document.getElementById(id);
   if (el) el.hidden = true;
+  const eraInCima = strati.length > 0 && strati[strati.length - 1] === id;
   openSheets.delete(id);
   strati = strati.filter((x) => x !== id);
   scordaPannello(id);
   // v639: chiuso il pannello torna al suo posto (o su quello sotto)
   mascotteSegui();
-  // chiuso col dito l'ultimo pannello: tolgo anche il segnale, così la storia resta pulita
-  if (!strati.length && segnaleStoria && !daIndietro) {
-    segnaleStoria = false;
-    ignoraIndietro++;
-    try { history.back(); } catch { ignoraIndietro--; }
+  // chiuso col dito: tolgo dalla storia solo la voce di QUESTA schermata
+  if (eraInCima && !daIndietro) {
+    const st = storiaPila[storiaPila.length - 1];
+    if (st && st.fuori === "sheet" && st.id === id) {
+      storiaPila.pop();
+      ignoraIndietro++;
+      try { history.back(); } catch { ignoraIndietro--; }
+    }
   }
+  if (!strati.length && view === "home") segnaleStoria = false;
   if (!openSheets.size) {
     document.body.style.overflow = "";
     document.body.classList.remove("has-sheet");

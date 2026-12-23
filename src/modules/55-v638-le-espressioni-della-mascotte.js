@@ -240,7 +240,7 @@ function mascotteRispondi(si) {
     return;
   }
   if (mascotViciniStato === "no") {
-    toast("Qui non c'è ancora niente in programma. Puoi crearlo tu.");
+    toast(mascotScegliFrase("vuoto"));
   } else {
     toast("Guarda la lista: gli eventi della zona sono lì.");
   }
@@ -299,18 +299,51 @@ async function mascotteCerca() {
   }
 }
 
+// v705: frasi brevi e chiare, mai due volte di fila neanche riaprendo l'app
+const MASCOT_GIRO = {
+  uno: [
+    "C'è un evento qui vicino. Vuoi vederlo?",
+    "Ho trovato un evento qui vicino. Lo apriamo?",
+    "Un evento qui vicino: ti va di dare un'occhiata?",
+  ],
+  molti: [
+    "Ci sono {n} eventi qui vicino. Vuoi vederli?",
+    "Ho trovato {n} eventi qui vicino. Te li mostro?",
+    "{n} eventi qui vicino: dai un'occhiata?",
+  ],
+  filtro: [
+    "Con questo filtro non esce niente. Toglielo e guarda tutta la zona.",
+    "Il filtro che hai acceso nasconde tutto. Prova a toglierlo.",
+  ],
+  vuoto: [
+    "Qui non ci sono eventi, per ora. Vuoi crearne uno tu?",
+    "Nessun evento qui intorno adesso. Ti va di crearne uno?",
+    "Ancora niente in programma qui. Lo creiamo insieme?",
+  ],
+  pos: [
+    "Non so dove sei: attiva la posizione e ti dico cosa c'è intorno.",
+    "Accendi la posizione e ti dico cosa c'è qui vicino.",
+    "Mi serve la tua posizione per dirti cosa c'è qui intorno.",
+  ],
+};
+
+function mascotScegliFrase(tipo) {
+  const lista = MASCOT_GIRO[tipo] || [""];
+  let ultima = "";
+  try { ultima = localStorage.getItem("fuori.mascotUltima") || ""; } catch {}
+  const scelte = lista.filter((x) => x !== ultima);
+  const frase = scelte[Math.floor(Math.random() * scelte.length)] || lista[0];
+  try { localStorage.setItem("fuori.mascotUltima", frase); } catch {}
+  return frase;
+}
+
 function mascotteFrase(n) {
   // "?" vuol dire che non lo so: non invento, dico che mi serve la posizione
-  if (n === null) return "Non so dove sei: attiva la posizione e ti dico cosa c'è intorno.";
-  if (n > 0) {
-    // "vicino" solo se c'è davvero un raggio: senza filtro la zona è tutta quella che vedi
-    const dove = "qui vicino";
-    return n === 1 ? `C'è un evento ${dove}. Vuoi vederlo?` : `Ci sono ${n} eventi ${dove}. Vuoi vederli?`;
-  }
+  if (n === null) return mascotScegliFrase("pos");
+  if (n > 0) return mascotScegliFrase(n === 1 ? "uno" : "molti").replace("{n}", String(n));
   // con un filtro acceso il vuoto può essere del filtro, non della zona
-  if (cat || actFilter) return "Con questo filtro non c'è niente. Toglilo e guarda tutta la zona.";
-  // qui non c'è davvero nulla: una frase, non un tema
-  return "Qui non c'è ancora niente in programma. Vuoi crearlo tu?";
+  if (cat || actFilter) return mascotScegliFrase("filtro");
+  return mascotScegliFrase("vuoto");
 }
 
 async function mascotteAvvia() {

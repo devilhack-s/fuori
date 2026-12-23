@@ -39,7 +39,7 @@ const SCHEMA_V = 14;
 
 // la versione dell'app: la aggiorna build.sh da sola leggendo src/app.js.
 // I telefoni la chiedono ogni minuto e, se è cambiata, si aggiornano da soli.
-const CLIENT_V = "704";
+const CLIENT_V = "707";
 
 async function initDb(env) {
   if (ready) return;
@@ -403,6 +403,7 @@ async function initDb(env) {
     ["bio", "TEXT"],
     ["looking_for", "TEXT"],
     ["done", "TEXT"],
+    ["zodiac", "TEXT"],
     ["photo", "TEXT"],
     ["email_verified", "INTEGER NOT NULL DEFAULT 0"],
     ["phone_verified", "INTEGER NOT NULL DEFAULT 0"],
@@ -1621,6 +1622,7 @@ function publicProfile(row, counts) {
     bio: row.bio || "",
     lookingFor: row.looking_for || "",
     done: row.done || "",
+    zodiac: row.zodiac || "",
     photo: row.photo ? `/api/photo/${row.photo}` : "",
     // la spunta è quella accanto al nome: la verifica del viso. Così profilo,
     // scheda e trofei dicono tutti la stessa cosa.
@@ -1646,6 +1648,7 @@ function personOf(row) {
     bio: row.bio || "",
     lookingFor: row.looking_for || "",
     done: row.done || "",
+    zodiac: row.zodiac || "",
     photo: row.photo ? `/api/photo/${row.photo}` : "",
     interests: safeList(row.interests),
     locale: row.locale || "it",
@@ -1717,6 +1720,10 @@ async function saveProfile(env, request) {
   if (body.bio !== undefined) set("bio", text(body.bio ?? "", 0, 300) ?? "");
   if (body.lookingFor !== undefined) set("looking_for", text(body.lookingFor ?? "", 0, 200) ?? "");
   if (body.done !== undefined) set("done", text(body.done ?? "", 0, 200) ?? "");
+  if (body.zodiac !== undefined) {
+    const z = String(body.zodiac || "").toLowerCase().slice(0, 16);
+    set("zodiac", ["", "ariete", "toro", "gemelli", "cancro", "leone", "vergine", "bilancia", "scorpione", "sagittario", "capricorno", "acquario", "pesci"].includes(z) ? z : "");
+  }
   if (body.age !== undefined) {
     const age = Number(body.age);
     if (Number.isFinite(age) && age >= 18 && age <= 99) set("age", Math.round(age));
@@ -8558,12 +8565,32 @@ function meetPerson(row, km, miei) {
     city: String(row.city || "").slice(0, 40),
     photo: row.photo ? `/api/photo/${row.photo}` : "",
     verified: Boolean(row.verified_face),
-    bio: String(row.bio || "").slice(0, 220),
-    interests: suoi.slice(0, 8),
+    bio: String(row.bio || "").slice(0, 300),
+    lookingFor: String(row.looking_for || "").slice(0, 200),
+    done: String(row.done || "").slice(0, 200),
+    zodiac: String(row.zodiac || "").slice(0, 16),
+    interests: suoi.slice(0, 12),
     shared: comuni.slice(0, 5),
+    photos: [],
     since: d,
     km: km === null ? null : km,
   };
+}
+
+// le foto della community di una persona: servono per il carosello dei match
+async function meetPhotos(env, devices) {
+  const ids = [...new Set((devices || []).filter(Boolean).map(String))];
+  if (!ids.length) return {};
+  const segni = ids.map(() => "?").join(",");
+  const { results } = await env.DB.prepare(
+    `SELECT device, photo FROM posts WHERE device IN (${segni}) AND COALESCE(photo, '') <> '' ORDER BY created_at DESC`
+  ).bind(...ids).all().catch(() => ({ results: [] }));
+  const out = {};
+  for (const r of results || []) {
+    const arr = (out[r.device] = out[r.device] || []);
+    if (arr.length < 8) arr.push(`/api/photo/${r.photo}`);
+  }
+  return out;
 }
 
 async function meetWhere(env, request) {
@@ -8631,10 +8658,15 @@ async function meetList(env, url) {
     `SELECT COUNT(*) AS n FROM meet_likes a
      WHERE a.b = ? AND NOT EXISTS (SELECT 1 FROM meet_likes b WHERE b.a = a.b AND b.b = a.a)`
   ).bind(device).first().catch(() => null);
+  const scartati = await env.DB.prepare(`SELECT COUNT(*) AS n FROM meet_pass WHERE a = ?`).bind(device).first().catch(() => null);
+  const persone = out.slice(0, 30);
+  const foto = await meetPhotos(env, persone.map((p) => p.id));
+  for (const p of persone) p.photos = foto[p.id] || [];
   return json({
-    persone: out.slice(0, 30),
+    persone,
     match: Number(conta?.n) || 0,
     interessati: Number(aspettano?.n) || 0,
+    scartati: Number(scartati?.n) || 0,
     interessi: miei,
     filtri: { sex: sesso === "f" || sesso === "m" ? sesso : "", etaMin, etaMax, km: kmMax },
   });
@@ -8738,7 +8770,39 @@ async function meetMatches(env, url) {
     return { ...p, lastAt: ultimi[pair] || Number(r.match_at) || 0, lastText: frasi[pair] || "", miaIdea: mia, suaIdea: sua, insieme: Boolean(mia && mia === sua) };
   });
   matches.sort((a, b) => b.lastAt - a.lastAt);
+  const fotoMatch = await meetPhotos(env, matches.slice(0, 40).map((p) => p.id));
+  for (const p of matches) p.photos = fotoMatch[p.id] || [];
   return json({ matches });
+}
+
+// riparte da capo: le persone lasciate passare tornano nella pila
+async function meetReset(env, request) {
+  await ensureMeet(env).catch(() => {});
+  const b = (await request.json().catch(() => null)) || {};
+  const device = String(b.device || "").slice(0, 64);
+  if (!device) return bad("device");
+  await env.DB.prepare(`DELETE FROM meet_pass WHERE a = ?`).bind(device).run().catch(() => {});
+  return json({ ok: true });
+}
+
+// le persone che hai lasciato passare: puoi rivalutarle quando vuoi
+async function meetPasses(env, url) {
+  await ensureMeet(env).catch(() => {});
+  const device = String(url.searchParams.get("device") || "").slice(0, 64);
+  if (!device) return bad("device");
+  const io = await personFor(env, device).catch(() => null);
+  const miei = io ? listaSicura(io.interests) : [];
+  const { results } = await env.DB.prepare(
+    `SELECT l.*, p.at AS pass_at
+       FROM meet_pass p JOIN leads l ON l.device = p.b
+      WHERE p.a = ? AND COALESCE(l.first_name, '') <> ''
+        AND NOT EXISTS (SELECT 1 FROM meet_likes k WHERE k.a = p.a AND k.b = p.b)
+      ORDER BY p.at DESC LIMIT 60`
+  ).bind(device).all().catch(() => ({ results: [] }));
+  const out = (results || []).map((r) => meetPerson(r, null, miei));
+  const foto = await meetPhotos(env, out.slice(0, 40).map((p) => p.id));
+  for (const p of out) p.photos = foto[p.id] || [];
+  return json({ persone: out });
 }
 
 async function meetIdea(env, request) {
@@ -8892,6 +8956,8 @@ async function api(request, env, url, ctx) {
     if (parts[2] === "idea" && method === "POST") return meetIdea(env, request);
     if (parts[2] === "chat") return meetChat(env, request, url);
     if (parts[2] === "where" && method === "POST") return meetWhere(env, request);
+    if (parts[2] === "reset" && method === "POST") return meetReset(env, request);
+    if (parts[2] === "passes" && method === "GET") return meetPasses(env, url);
   }
   if (parts[1] === "club" && method === "GET") return clubGet(env, url);
 
@@ -9104,6 +9170,14 @@ async function api(request, env, url, ctx) {
 // senza che il padrone debba premere niente.
 const SISTEMATE = {
   notifica: 249, // avvisi: permesso chiesto dall'app, invii tracciati, errori raccolti
+  // v705: gli errori raccolti dalle versioni vecchie (dati mancanti, rete, tempo,
+  // memoria, casi non riconosciuti) sono stati sistemati nelle versioni 702-705.
+  // Le segnalazioni automatiche aperte di queste famiglie si chiudono da sole.
+  dato: 705,
+  rete: 705,
+  memoria: 705,
+  tempo: 705,
+  altro: 705,
 };
 const ARCHIVIA_DOPO = 30 * 24 * 60 * 60 * 1000; // un mese senza che ricapiti
 

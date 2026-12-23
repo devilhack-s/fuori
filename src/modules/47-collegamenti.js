@@ -206,7 +206,7 @@ function bind() {
   const matchB = $("#matchBtn");
   if (matchB) matchB.onclick = () => { if (typeof meetOpen === "function") meetOpen(); else openFav(); };
   const favProf = $("#favFromProfile");
-  if (favProf) favProf.onclick = () => { hide("profile"); openFav(); };
+  if (favProf) favProf.onclick = () => { openFav(); };
   wireNav();
   $("#moreBtn").onclick = () => loadEvents(false);
   const pickLang = (e) => {
@@ -359,9 +359,9 @@ function bind() {
   $("#toRegister").onclick = () => { hide("login"); openRegister(); };
   $("#toLogin").onclick = () => { hide("register"); openLogin($("#regForm").email.value); };
   $("#logoutBtn").onclick = logout;
-  $("#interestsBtn").onclick = () => { hide("profile"); openInterests(); };
-  if ($("#permsBtn")) $("#permsBtn").onclick = () => { hide("profile"); openPerms(); };
-  if ($("#verifyBtn")) $("#verifyBtn").onclick = () => { hide("profile"); openVerify(); };
+  $("#interestsBtn").onclick = () => { openInterests(); };
+  if ($("#permsBtn")) $("#permsBtn").onclick = () => { openPerms(); };
+  if ($("#verifyBtn")) $("#verifyBtn").onclick = () => { openVerify(); };
   if ($("#vOpen")) $("#vOpen").onclick = () => vStart();
   if ($("#vDone")) $("#vDone").onclick = () => vSend();
   if ($("#vPick"))
@@ -370,7 +370,7 @@ function bind() {
       e.target.value = "";
       if (f) vFromFile(f);
     };
-  if ($("#statsBtn")) $("#statsBtn").onclick = () => { hide("profile"); openStats(); };
+  if ($("#statsBtn")) $("#statsBtn").onclick = () => { openStats(); };
   // il tasto "aggiorna" rifaceva tutto il pannello a ogni tocco, senza dire
   // niente: si toccava tre volte perché sembrava non rispondere
   const ric = $("#statsRefresh");

@@ -45,6 +45,7 @@ function openProfile() {
   set("#profileDone", person.done);
   set("#profileAge", person.age);
   $("#profileSex").value = person.sex || "n";
+  const pz = $("#profileZodiac"); if (pz) pz.value = person.zodiac || "";
   const img = $("#profilePhoto");
   if (person.photo) { img.src = person.photo; img.style.display = "block"; } else { img.removeAttribute("src"); img.style.display = "none"; }
   renderProfileBadges();
@@ -65,6 +66,7 @@ async function saveProfile() {
     done: $("#profileDone").value.trim(),
     age: Number($("#profileAge").value) || null,
     sex: $("#profileSex").value,
+    zodiac: ($("#profileZodiac") && $("#profileZodiac").value) || "",
     device,
   };
   try {
