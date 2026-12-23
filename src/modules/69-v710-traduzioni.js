@@ -355,6 +355,7 @@ const T710 = {
   "Dove sei nato": ["Where you were born","Donde naciste","Onde você nasceu"],
   "Due righe per far capire subito di cosa si tratta": ["Two lines to immediately understand what it is about","Dos líneas para entender inmediatamente de qué se trata.","Duas linhas para entender imediatamente do que se trata"],
   "Esplora la mappa": ["Explore the map","Explora el mapa","Explorar o mapa"],
+  "Eventi e posti vicino a te": ["Events and places near you","Eventos y lugares cerca de ti","Eventos e lugares perto de você"],
   "Fai un match": ["Make a match","Hacer una combinación","Faça uma combinação"],
   "Foto dopo": ["Photo later","Foto más tarde","Foto mais tarde"],
   "Foto prima": ["Photo before","Foto antes","Foto antes"],

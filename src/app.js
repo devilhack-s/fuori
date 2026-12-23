@@ -5,7 +5,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const VERSION = "731";
+const VERSION = "732";
 // se arrivi da un link d'invito, il codice resta con te fino all'iscrizione
 const inviteFromUrl = (new URLSearchParams(location.search).get("invite") || "").trim();
 const LOCALES = { it: "it-IT", en: "en-GB", es: "es-ES", pt: "pt-BR" };
@@ -13326,7 +13326,7 @@ function pioggiaPillole() {
     for (const c of colonne) {
       const d = Math.abs(c.x - meta) / Math.max(1, meta);
       const alfa = 0.08 + 0.7 * d;
-      ctx.fillStyle = c.x < meta ? "rgba(255,112,92," + alfa + ")" : "rgba(122,206,255," + alfa + ")";
+      ctx.fillStyle = c.x < meta ? "rgba(215,255,62," + alfa + ")" : "rgba(176,224,128," + alfa + ")";
       ctx.fillText(CAR[Math.floor(Math.random() * CAR.length)], c.x, c.y);
       c.y += c.v;
       if (c.y > H + 20) {
@@ -16145,6 +16145,7 @@ const T710 = {
   "Dove sei nato": ["Where you were born","Donde naciste","Onde você nasceu"],
   "Due righe per far capire subito di cosa si tratta": ["Two lines to immediately understand what it is about","Dos líneas para entender inmediatamente de qué se trata.","Duas linhas para entender imediatamente do que se trata"],
   "Esplora la mappa": ["Explore the map","Explora el mapa","Explorar o mapa"],
+  "Eventi e posti vicino a te": ["Events and places near you","Eventos y lugares cerca de ti","Eventos e lugares perto de você"],
   "Fai un match": ["Make a match","Hacer una combinación","Faça uma combinação"],
   "Foto dopo": ["Photo later","Foto más tarde","Foto mais tarde"],
   "Foto prima": ["Photo before","Foto antes","Foto antes"],

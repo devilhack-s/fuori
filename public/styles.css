@@ -3488,3 +3488,188 @@ body.has-sheet{overflow:hidden!important;overscroll-behavior:none}
 .prof-sugg .sugg-i b{font-size:13.5px;font-weight:600;line-height:1.25;color:inherit}
 .prof-sugg .sugg-i.on{background:#1f2414;color:#eaff9a}
 .prof-sugg .sugg-i:active{background:#252b16}
+
+/* ================= v732: home e profilo più curati, con la giusta aria ================= */
+
+/* --- Crea / Partecipa: due tasti nuovi, lime e scuro, niente rosso/blu lucido --- */
+.hand-row.pills-hero{
+  display:grid!important;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch;
+  height:auto!important;aspect-ratio:auto!important;max-height:none!important;margin:16px 0 2px!important;padding:0;
+  overflow:visible!important;isolation:isolate;mask-image:none!important;-webkit-mask-image:none!important;
+}
+.hand-row.pills-hero .pills-glow{display:none!important}
+.hand-row.pills-hero .hero-pill{
+  position:relative;display:flex!important;flex-direction:row!important;align-items:center;justify-content:flex-start!important;
+  gap:10px;width:100%;min-height:72px;height:auto;padding:12px 13px!important;margin:0;
+  border-radius:20px!important;font-family:inherit!important;text-align:left;transform:none!important;
+  filter:none!important;overflow:hidden!important;isolation:isolate;transition:transform .15s ease,filter .18s ease,box-shadow .2s ease;
+}
+.hand-row.pills-hero .hero-pill::before,
+.hand-row.pills-hero .hero-pill::after{display:none!important;content:none!important}
+.hand-row.pills-hero .hero-pill .hp-ico{
+  width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;border-radius:12px;
+}
+.hand-row.pills-hero .hero-pill .hp-ico svg{width:19px;height:19px;display:block}
+.hand-row.pills-hero .hero-pill .hp-txt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
+.hand-row.pills-hero .hero-pill .hp-main{
+  font-size:15.5px!important;font-weight:850!important;line-height:1.1!important;letter-spacing:-.01em!important;
+  text-transform:none!important;text-shadow:none!important;color:inherit!important;white-space:nowrap;
+}
+.hand-row.pills-hero .hero-pill .hp-sub{
+  font-size:11px!important;font-weight:600!important;line-height:1.15!important;letter-spacing:0!important;
+  text-transform:none!important;text-shadow:none!important;color:inherit!important;opacity:.78!important;white-space:nowrap;
+}
+.hand-row.pills-hero .hero-pill.hero-make{
+  background:linear-gradient(145deg,#ecff8e 0%,#cdf53e 48%,#a9df00 100%)!important;
+  color:#0c1200!important;border:1px solid rgba(255,255,255,.38)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 10px 24px rgba(0,0,0,.32),0 0 22px rgba(200,255,46,.12)!important;
+}
+.hand-row.pills-hero .hero-pill.hero-make .hp-ico{
+  background:rgba(10,16,0,.12);border:1px solid rgba(10,16,0,.14);color:#0b1200;
+}
+.hand-row.pills-hero .hero-pill.hero-find{
+  background:radial-gradient(120% 130% at 0% 0%,rgba(215,255,62,.12) 0%,transparent 52%),linear-gradient(150deg,#1c2018 0%,#12150f 58%,#0c0e0b 100%)!important;
+  color:#f3f9e5!important;border:1px solid rgba(215,255,62,.28)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 10px 24px rgba(0,0,0,.32)!important;
+}
+.hand-row.pills-hero .hero-pill.hero-find .hp-ico{
+  background:rgba(215,255,62,.11);border:1px solid rgba(215,255,62,.26);color:#d7ff3e;
+}
+.hand-row.pills-hero .hero-pill.hero-find .hp-sub{color:#c4cfae!important;opacity:1!important}
+.hand-row.pills-hero .hero-pill.hero-make:active{transform:scale(.975)!important;filter:brightness(.97)!important}
+.hand-row.pills-hero .hero-pill.hero-find:active{transform:scale(.975)!important;filter:brightness(1.08)!important}
+@media (max-width:360px){
+  .hand-row.pills-hero{gap:8px}
+  .hand-row.pills-hero .hero-pill{padding:11px 10px!important;gap:8px;min-height:68px}
+  .hand-row.pills-hero .hero-pill .hp-ico{width:32px;height:32px;flex-basis:32px;border-radius:11px}
+  .hand-row.pills-hero .hero-pill .hp-main{font-size:14px!important}
+  .hand-row.pills-hero .hero-pill .hp-sub{font-size:10px!important}
+}
+
+/* --- Condividi / Lascia un parere: due pillole morbide e compatte --- */
+.hero-social{display:grid!important;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px!important;align-items:stretch;background:none!important;border:0!important}
+.hero-social .hero-share{
+  position:relative;display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  width:100%;min-height:42px;margin:0;padding:8px 6px;
+  border:1px solid rgba(255,255,255,.09)!important;border-radius:999px!important;
+  background:linear-gradient(160deg,#171a12 0%,#0e100c 60%,#0a0c09 100%)!important;
+  color:#e9efdc!important;font-size:clamp(10px,2.75vw,11.5px);font-weight:650;line-height:1.1;letter-spacing:0;
+  text-align:center;white-space:nowrap!important;text-shadow:none!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 4px 12px rgba(0,0,0,.22)!important;
+  overflow:hidden;transition:transform .14s ease,border-color .16s ease,background .16s ease;
+}
+.hero-social .hero-share span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hero-social .hero-share svg{
+  width:22px;height:22px;padding:5px;flex:0 0 22px;border-radius:50%;
+  background:rgba(215,255,62,.10);border:1px solid rgba(215,255,62,.18);color:#d7ff3e!important;
+}
+.hero-social .hero-share::before,.hero-social .hero-share::after{display:none!important;content:none!important}
+.hero-social .hero-share:active{
+  transform:scale(.985);border-color:rgba(215,255,62,.34)!important;
+  background:linear-gradient(160deg,#202514 0%,#13170e 100%)!important;color:#f4ffd6!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 4px 12px rgba(0,0,0,.22)!important;
+}
+@media (max-width:360px){.hero-social .hero-share{padding:8px 5px;gap:4px}.hero-social .hero-share svg{width:22px;height:22px;flex-basis:22px;padding:5px}}
+
+/* --- Esplora la mappa: sopra le categorie, scura ed elegante --- */
+.matrix-wrap .map-btn.big{
+  position:relative;display:flex!important;align-items:center;justify-content:flex-start!important;gap:12px;
+  width:100%;min-height:58px!important;margin:0 0 14px!important;padding:10px 12px 10px 11px!important;
+  border:1px solid rgba(215,255,62,.2)!important;border-radius:18px!important;
+  background:
+    radial-gradient(120% 140% at 0% 0%,rgba(215,255,62,.13) 0%,transparent 52%),
+    linear-gradient(135deg,#1a2016 0%,#10140d 55%,#0a0c09 100%)!important;
+  color:#f5f9ea!important;font-size:14.5px!important;font-weight:750!important;letter-spacing:-.005em!important;
+  text-align:left;overflow:hidden;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 10px 22px rgba(0,0,0,.32)!important;
+}
+.matrix-wrap .map-btn.big::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(108deg,transparent 0 64%,rgba(255,255,255,.035) 64% 65%,transparent 65%);
+}
+.matrix-wrap .map-btn.big .map-ico{
+  width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:12px;
+  background:rgba(215,255,62,.10);border:1px solid rgba(215,255,62,.24);color:#d7ff3e;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08);font-size:0;
+}
+.matrix-wrap .map-btn.big .map-ico svg{width:20px;height:20px;display:block}
+.matrix-wrap .map-btn.big .map-txt{display:flex;flex-direction:column;gap:1px;min-width:0}
+.matrix-wrap .map-btn.big .map-txt b{font-size:14.5px;font-weight:750;color:#f5f9ea;letter-spacing:-.005em;line-height:1.15}
+.matrix-wrap .map-btn.big .map-txt i{font-style:normal;font-size:11px;font-weight:500;color:#aeb89d;line-height:1.2}
+.matrix-wrap .map-btn.big .map-go{
+  width:30px;height:30px;margin-left:auto;flex:0 0 30px;display:grid;place-items:center;border-radius:50%;
+  background:rgba(255,255,255,.05);color:#d7ff3e!important;font-size:20px;font-weight:700;line-height:1;opacity:1;
+}
+.matrix-wrap .map-btn.big:active{transform:scale(.992);filter:brightness(1.07)}
+
+/* --- Profilo: un filo di respiro in più nelle sezioni --- */
+#profile .pf-info,#profile .pf-hobby{margin:12px 0 14px;padding:14px;border-radius:18px}
+#profile .pf-hobby-top{margin-bottom:10px}
+#profile .pf-hobby-top b{font-size:15px}
+#profile .pf-info .mp-chips{margin-bottom:10px;gap:8px}
+#profile .mp-chip{font-size:13px;padding:7px 11px}
+#profile .pf-info .btn,#profile .pf-hobby .btn{min-height:44px;font-size:13.5px;border-radius:14px}
+
+/* --- Hobby, generi musicali e lingue: pannello comodo, né stretto né enorme --- */
+.hobby-sheet .sheet-in{
+  height:auto;max-height:80vh;min-height:min(48vh,440px);display:flex;flex-direction:column;overflow:hidden;
+  padding:20px 16px calc(16px + var(--safe));border-radius:26px 26px 0 0;
+  background:linear-gradient(180deg,#11140d 0%,#0b0c09 42%);
+}
+.hobby-sheet .hb-head{align-items:center;gap:12px;padding-right:42px;margin:0 0 14px}
+.hobby-sheet .hb-head h2{margin:0;font-size:25px;font-weight:850;letter-spacing:-.03em;line-height:1.1;color:#fff}
+#hobbyCount,#musicCount,#lingueCount{
+  display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:27px;padding:0 10px;
+  border-radius:999px;border:1px solid rgba(215,255,62,.26);background:rgba(215,255,62,.08);
+  font-size:12.5px;font-weight:800;color:#eaff9a;white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+.hobby-sheet .hb-chosen{
+  display:flex;flex-wrap:wrap;gap:7px;overflow-y:auto;overflow-x:hidden;max-height:106px;
+  margin:0 0 12px;padding:0;flex:0 0 auto;scrollbar-width:thin;scrollbar-color:#3a4126 transparent;
+}
+.hobby-sheet .hb-ch{
+  flex:0 0 auto;white-space:nowrap;gap:6px;padding:8px 12px;border-radius:999px;
+  background:var(--lime);color:#0b0f00;font-size:13px;font-weight:750;line-height:1.15;
+  box-shadow:0 4px 12px rgba(215,255,62,.14);
+}
+.hobby-sheet .hb-ch i{font-size:15px;opacity:.65}
+.hobby-sheet .hb-none{display:block;padding:1px 2px;font-size:12.5px;color:#939d86}
+.hobby-sheet .hb-search{
+  display:flex;align-items:center;gap:9px;flex:0 0 auto;padding:12px 14px;margin:0 0 12px;
+  border-radius:16px;border:1px solid #2a2f22;background:#14170f;
+}
+.hobby-sheet .hb-search-ico{display:grid;place-items:center;flex:0 0 auto;color:#b6c39e}
+.hobby-sheet .hb-search-ico svg{width:18px;height:18px;display:block}
+.hobby-sheet .hb-search input{flex:1;min-width:0;font-size:15px;color:#f3f7e9;background:none;border:0;outline:none}
+.hobby-sheet .hb-search input::placeholder{color:#9da68f}
+.hobby-sheet .hb-cats{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding:0 0 12px;margin:0;flex:0 0 auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.hobby-sheet .hb-cats::-webkit-scrollbar{display:none}
+.hobby-sheet .hb-cat{
+  flex:0 0 auto;white-space:nowrap;padding:9px 14px;border-radius:999px;
+  border:1px solid #2c3223;background:#161a11;color:#e4ead7;font:inherit;font-size:13px;font-weight:700;line-height:1.15;
+}
+.hobby-sheet .hb-cat.on{background:var(--lime);border-color:var(--lime);color:#0b0f00;font-weight:850;box-shadow:0 4px 14px rgba(215,255,62,.16)}
+.hobby-sheet .hb-cat:active{transform:scale(.97)}
+#hobbyGroups,#musicGroups,#lingueGroups{
+  flex:1 1 auto;min-height:0;height:auto;overflow-y:auto;overflow-x:hidden;align-content:flex-start;
+  padding:0 3px 16px 0;scrollbar-width:thin;scrollbar-color:#3a4126 transparent;-webkit-overflow-scrolling:touch;
+}
+#hobbyGroups::-webkit-scrollbar,#musicGroups::-webkit-scrollbar,#lingueGroups::-webkit-scrollbar,
+.hobby-sheet .hb-chosen::-webkit-scrollbar{width:4px}
+#hobbyGroups::-webkit-scrollbar-thumb,#musicGroups::-webkit-scrollbar-thumb,#lingueGroups::-webkit-scrollbar-thumb,
+.hobby-sheet .hb-chosen::-webkit-scrollbar-thumb{background:#3a4126;border-radius:99px}
+.hobby-sheet .hb-group h3{
+  font-size:13px;font-weight:800;letter-spacing:.02em;text-transform:none;color:#dfe8c2;
+  margin:14px 2px 9px;
+}
+.hobby-sheet .hb-group:first-child h3{margin-top:2px}
+.hobby-sheet .hb-items{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;overflow:visible;padding:0 0 2px}
+.hobby-sheet .hb-item{
+  flex:0 0 auto;white-space:nowrap;min-height:38px;padding:9px 13px;border-radius:999px;
+  border:1px solid #2d3225;background:#171a12;color:#edf1e4;font:inherit;font-size:13.5px;font-weight:600;line-height:1.2;
+}
+.hobby-sheet .hb-item.on{background:var(--lime);border-color:var(--lime);color:#0b0f00;font-weight:750;box-shadow:0 4px 12px rgba(215,255,62,.16)}
+.hobby-sheet .hb-item:active{transform:scale(.97)}
+@media (min-width:900px){
+  .hobby-sheet .sheet-in{border-radius:24px;border-bottom:1px solid var(--line)}
+}

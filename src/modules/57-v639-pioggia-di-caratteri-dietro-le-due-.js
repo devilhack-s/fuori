@@ -58,7 +58,7 @@ function pioggiaPillole() {
     for (const c of colonne) {
       const d = Math.abs(c.x - meta) / Math.max(1, meta);
       const alfa = 0.08 + 0.7 * d;
-      ctx.fillStyle = c.x < meta ? "rgba(255,112,92," + alfa + ")" : "rgba(122,206,255," + alfa + ")";
+      ctx.fillStyle = c.x < meta ? "rgba(215,255,62," + alfa + ")" : "rgba(176,224,128," + alfa + ")";
       ctx.fillText(CAR[Math.floor(Math.random() * CAR.length)], c.x, c.y);
       c.y += c.v;
       if (c.y > H + 20) {
