@@ -105,7 +105,10 @@ function hide(id, daIndietro) {
   if (id === "detail") active = null;
   if (id === "crop") {
     cropState = null;
-    if (person) setTimeout(() => show("profile"), 0);
+    if (person) setTimeout(() => {
+      const torna = typeof cropReturn !== "undefined" && openSheets.has(cropReturn) ? cropReturn : "profile";
+      show(torna);
+    }, 0);
   }
 }
 

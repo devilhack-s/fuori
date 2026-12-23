@@ -113,6 +113,7 @@ async function saveProfile() {
 }
 
 let cropState = null;
+let cropReturn = "profile";
 let photoAskPer = "main";
 
 // il pannello per la foto: principale (viso) oppure una delle altre del profilo
@@ -124,8 +125,16 @@ function openPhotoAsk(target) {
   if (p) p.textContent = extra
     ? "Scegli come aggiungere la nuova foto al profilo."
     : "Scegli come prendere la nuova foto del viso.";
-  hide("crop");
   show("photoAsk");
+}
+
+function openPhotoAlbum() {
+  if (!person) return;
+  photoEditIdx = -1;
+  pfSavingPhoto = false;
+  window.__pfPhotoNoClick = false;
+  renderProfilePhotos();
+  show("photoAlbum");
 }
 
 let photoEditIdx = -1;
@@ -172,6 +181,22 @@ function renderProfilePhotos() {
   const editing = photoEditIdx >= 0;
   const count = $("#profilePhotosCount");
   if (count) count.textContent = `${lista.length}/9`;
+  const albumCount = $("#profileAlbumCount");
+  if (albumCount) albumCount.textContent = `${lista.length}/9`;
+  const albumSub = $("#profileAlbumSub");
+  if (albumSub) albumSub.textContent = lista.length ? "Apri l'album" : "Aggiungi la prima foto";
+  const albumIco = $("#profileAlbumIco"), albumImg = $("#profileAlbumImg");
+  if (albumIco && albumImg) {
+    if (person?.photo) {
+      albumImg.src = person.photo;
+      albumImg.hidden = false;
+      albumIco.style.display = "none";
+    } else {
+      albumImg.removeAttribute("src");
+      albumImg.hidden = true;
+      albumIco.style.display = "";
+    }
+  }
   grid.classList.toggle("editing", editing);
   grid.classList.toggle("empty", lista.length === 0);
   grid.oncontextmenu = (e) => e.preventDefault();
@@ -207,12 +232,6 @@ function renderProfilePhotos() {
     if (!person?.photo) { openPhotoAsk("main"); return; }
     if (profilePhotoList().length >= 9) { toast("Puoi mettere al massimo 9 foto nel profilo."); return; }
     openPhotoAsk("extra");
-  };
-  const title = $("#profilePhotosTitle");
-  if (title) title.onclick = () => {
-    if (photoEditIdx >= 0) return;
-    const first = grid.querySelector("img");
-    if (first) vediFoto(first.currentSrc || first.src, first.alt || "", first);
   };
   const tools = $("#profilePhotoTools");
   if (tools) tools.hidden = !editing;
@@ -342,7 +361,8 @@ function openCrop(file, target) {
       cropState = { img, z: 1, ox: 0, oy: 0, target: target === "extra" ? "extra" : "main" };
       const zoom = $("#cropZoom");
       if (zoom) zoom.value = "1";
-      hide("profile");
+      // il ritaglio torna al pannello da cui è partito: l'album oppure il profilo
+      cropReturn = openSheets.has("photoAlbum") ? "photoAlbum" : "profile";
       show("crop");
       requestAnimationFrame(() => drawCrop());
       // se il telefono sa trovarmi la faccia, la metto al centro e la ingrandisco io:

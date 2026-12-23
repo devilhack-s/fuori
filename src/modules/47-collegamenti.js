@@ -614,13 +614,15 @@ function bind() {
   const photoPick = $("#photoPick");
   if (photoPick) {
     photoPick.onclick = (e) => {
-      if (e.target.closest("#photoCamBtn")) return;
+      if (e.target.closest("#photoCamBtn") || e.target.closest("#photoInput") || e.target.closest("#photoCamInput")) return;
       if (person?.photo) {
         const first = $("#profilePhotosGrid img");
         vediFoto(person.photo, "La tua foto", first || $("#profilePhoto"));
       }
     };
   }
+  const albumBtn = $("#profileAlbumBtn");
+  if (albumBtn) albumBtn.onclick = (e) => { e.preventDefault(); openPhotoAlbum(); };
   const camBtn = $("#photoCamBtn");
   if (camBtn) camBtn.onclick = (e) => { e.stopPropagation(); openPhotoAsk("main"); };
   const fromCam = $("#photoFromCam");
