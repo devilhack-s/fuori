@@ -22,14 +22,14 @@
 <meta name="twitter:image:alt" content="FUORI — eventi in Sicilia">
 <meta name="theme-color" content="#060606">
 <meta name="color-scheme" content="dark">
-<link rel="manifest" href="/manifest.webmanifest?v=738">
+<link rel="manifest" href="/manifest.webmanifest?v=739">
 <link rel="icon" href="/icons/fuori-favicon-32.png" sizes="32x32">
 <link rel="icon" href="/icons/fuori-favicon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="/icons/fuori-app-180.png">
 <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
-<script src="/boot.js?v=738"></script>
-<link rel="stylesheet" href="/styles.css?v=738">
-<link rel="preload" as="script" href="/app.min.js?v=738">
+<script src="/boot.js?v=739"></script>
+<link rel="stylesheet" href="/styles.css?v=739">
+<link rel="preload" as="script" href="/app.min.js?v=739">
 </head>
 <body>
 
@@ -851,7 +851,7 @@
       <div class="help-sec" id="guida-profilo">
         <h3>👤 PROFILO, PUNTI E TROFEI</h3>
         <p class="body">Completa il profilo con età, genere, segno zodiacale, lavoro, formazione, città natale, altezza, abitudini, famiglia, bio, cosa cerchi e cosa sai fare. Mentre scrivi, alcuni campi ti suggeriscono le parole giuste. Scegli anche lingue, generi musicali preferiti e hobby dai pannelli dedicati, con ricerca e categorie.</p>
-        <p class="body">Nella parte alta trovi <b>Le tue foto</b> con il conteggio, per esempio 2/9: toccalo per aprire l'album in sovraimpressione. Lì vedi le tue foto e il riquadro <b>Aggiungi</b> finché non arrivi a 9. Tocca una foto per vederla grande; tieni premuta una foto per spostarla a sinistra o a destra oppure eliminarla.</p>
+        <p class="body">Nella parte alta trovi <b>Guarda tutte le foto</b> con il conteggio, per esempio 2/9: toccalo per aprire l'album in sovraimpressione. Le foto scorrono in formato 9:16; in fondo trovi <b>Aggiungi</b> finché non arrivi a 9. Tieni premuta una foto per spostarla o eliminarla.</p>
         <p class="body">La verifica del viso conferma che la foto è davvero tua: serve per partecipare e organizzare eventi. Se cambi la foto principale, rifai il selfie.</p>
         <p class="body">Dentro <b>I tuoi progressi</b> trovi il tuo livello (da Curioso a Leggenda FUORI), i punti, i giorni di fila, le missioni del giorno, i trofei e le statistiche delle tue foto.</p>
         <p class="body">Guadagni punti dicendo ciao, facendo match, scrivendo ai match, scegliendo un'idea insieme, creando o frequentando eventi e pubblicando foto.</p>
@@ -960,7 +960,7 @@
           <svg id="profileAlbumIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="8.6" cy="9.6" r="1.5"/><path d="m5.5 16.5 4-4 2.8 2.8 2.1-2.1 3.9 3.9"/></svg>
           <img id="profileAlbumImg" alt="" data-nozoom hidden>
         </span>
-        <span class="pf-album-txt"><b>Le tue foto</b><i id="profileAlbumSub">Apri l'album</i></span>
+        <span class="pf-album-txt"><b id="profileAlbumLabel">Guarda tutte le foto</b></span>
         <span class="pf-album-count" id="profileAlbumCount">0/9</span>
         <span class="pf-album-go" aria-hidden="true">›</span>
       </button>
@@ -1108,14 +1108,24 @@
 
 <div class="sheet photo-album-sheet" id="photoAlbum" hidden>
   <div class="sheet-in">
-    <button class="x" data-close type="button" aria-label="Chiudi">×</button>
-    <p class="kicker">Il tuo profilo</p>
-    <div class="album-head">
-      <h2>Le tue foto</h2>
-      <span class="album-count" id="profilePhotosCount">0/9</span>
+    <div class="album-top">
+      <div class="album-title">
+        <p class="kicker">Il tuo profilo</p>
+        <div class="album-head">
+          <h2>Le tue foto</h2>
+          <span class="album-count" id="profilePhotosCount">0/9</span>
+        </div>
+      </div>
+      <button class="x album-x" data-close type="button" aria-label="Chiudi">×</button>
     </div>
-    <p class="muted album-hint">Tocca una foto per vederla grande. Tieni premuta una foto per spostarla o eliminarla.</p>
-    <div id="profilePhotosGrid" class="pf-photos-grid"></div>
+    <p class="muted album-hint">Scorri per vedere tutte le tue foto. Tieni premuta una foto per spostarla o eliminarla.</p>
+    <div class="album-stage">
+      <div id="profilePhotosGrid" class="pf-photos-grid"></div>
+      <div class="album-pager" id="profileAlbumPager" hidden>
+        <span class="album-dots" id="profileAlbumDots"></span>
+        <span class="album-pos" id="profileAlbumPos"></span>
+      </div>
+    </div>
     <div id="profilePhotoTools" class="pf-photo-tools" hidden>
       <span class="pf-photo-tools-t" id="profilePhotoToolsMsg">Sposta o elimina</span>
       <div class="pf-photo-tools-btns">
@@ -1851,6 +1861,6 @@
 </div>
 
 <div class="toast" id="toast" hidden></div>
-<script src="/app.min.js?v=738" defer></script>
+<script src="/app.min.js?v=739" defer></script>
 </body>
 </html>
